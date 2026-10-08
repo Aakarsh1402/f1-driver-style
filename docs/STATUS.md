@@ -8,7 +8,7 @@ One line per task card in docs/PLAN.md §6: `card | status | date | note`.
 | P0.2 Environment | in progress | 2026-10-08 | machine A done; Neel's machine pending |
 | P0.3 Agent rules and tracking files | done | 2026-10-08 | |
 | P1.1 Session manifest and frozen T1/T2a splits | done | 2026-10-08 | 370 rows; folds = Appendix G0 |
-| P1.2 Paced, resumable downloader | todo | | |
+| P1.2 Paced, resumable downloader | done | 2026-10-08 | quick + kill tests pass; full run started (A and B) |
 | P1.3 Merge the two halves | todo | | |
 | P1.4 Data QA notebook | todo | | |
 | P1.5 The 2026 season (for E25 only) | todo | | |

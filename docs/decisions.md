@@ -24,3 +24,10 @@ the date, what was decided, why, and who agreed.
 - **Why:** the hard link saves 619 MB. The fixed path means scripts behave the same whatever folder
   they are run from.
 - **Who:** Aakarsh.
+
+## 2026-10-08: both download halves run on machine A tonight
+- **What:** `scripts/01_download.py --machine A B` fetches all 293 remaining sessions on Aakarsh's
+  laptop, newest season first, at the usual 350 calls/hour. It runs as one process, so the budget is
+  never shared between two downloaders. P1.3 then reduces to giving Neel one tarball of `data/raw`.
+- **Why:** it is simpler than coordinating two laptops tonight. About 10 h unattended fits overnight.
+- **Who:** Aakarsh.
