@@ -16,3 +16,11 @@ the date, what was decided, why, and who agreed.
 - **Power:** long runs need mains power with the performance profile. On battery with power-saver,
   training was ~3× slower (PLAN §2.2 row 10).
 - Machine B (Neel) is added here when his environment is set up.
+
+## 2026-10-08: pilot files are hard-linked, and data/ is anchored at the repo root
+- **What:** `scripts/00_manifest.py` hard-links the 77 pilot sessions into `data/raw/` (it copies only
+  if they sit on a different filesystem). `paths.DATA` defaults to `<repo>/data`, not a path relative
+  to the current folder.
+- **Why:** the hard link saves 619 MB. The fixed path means scripts behave the same whatever folder
+  they are run from.
+- **Who:** Aakarsh.

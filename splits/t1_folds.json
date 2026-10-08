@@ -1,0 +1,197 @@
+{
+ "0": {
+  "test": [
+   "Hockenheim",
+   "Jeddah",
+   "Montréal",
+   "Sochi",
+   "Spielberg",
+   "Yas Island"
+  ],
+  "val": [
+   "Melbourne",
+   "Miami",
+   "Singapore"
+  ],
+  "train": [
+   "Austin",
+   "Baku",
+   "Barcelona",
+   "Budapest",
+   "Imola",
+   "Istanbul",
+   "Las Vegas",
+   "Le Castellet",
+   "Lusail",
+   "Mexico City",
+   "Monaco",
+   "Monza",
+   "Mugello",
+   "Nürburgring",
+   "Portimão",
+   "Sakhir",
+   "Shanghai",
+   "Silverstone",
+   "Spa-Francorchamps",
+   "Suzuka",
+   "São Paulo",
+   "Zandvoort"
+  ]
+ },
+ "1": {
+  "test": [
+   "Budapest",
+   "Istanbul",
+   "Melbourne",
+   "Miami",
+   "Silverstone",
+   "Singapore"
+  ],
+  "val": [
+   "Barcelona",
+   "Mexico City",
+   "Suzuka"
+  ],
+  "train": [
+   "Austin",
+   "Baku",
+   "Hockenheim",
+   "Imola",
+   "Jeddah",
+   "Las Vegas",
+   "Le Castellet",
+   "Lusail",
+   "Monaco",
+   "Montréal",
+   "Monza",
+   "Mugello",
+   "Nürburgring",
+   "Portimão",
+   "Sakhir",
+   "Shanghai",
+   "Sochi",
+   "Spa-Francorchamps",
+   "Spielberg",
+   "São Paulo",
+   "Yas Island",
+   "Zandvoort"
+  ]
+ },
+ "2": {
+  "test": [
+   "Barcelona",
+   "Las Vegas",
+   "Le Castellet",
+   "Mexico City",
+   "Sakhir",
+   "Suzuka"
+  ],
+  "val": [
+   "Baku",
+   "Lusail",
+   "Zandvoort"
+  ],
+  "train": [
+   "Austin",
+   "Budapest",
+   "Hockenheim",
+   "Imola",
+   "Istanbul",
+   "Jeddah",
+   "Melbourne",
+   "Miami",
+   "Monaco",
+   "Montréal",
+   "Monza",
+   "Mugello",
+   "Nürburgring",
+   "Portimão",
+   "Shanghai",
+   "Silverstone",
+   "Singapore",
+   "Sochi",
+   "Spa-Francorchamps",
+   "Spielberg",
+   "São Paulo",
+   "Yas Island"
+  ]
+ },
+ "3": {
+  "test": [
+   "Austin",
+   "Baku",
+   "Lusail",
+   "Mugello",
+   "Nürburgring",
+   "São Paulo",
+   "Zandvoort"
+  ],
+  "val": [
+   "Imola",
+   "Monaco",
+   "Shanghai"
+  ],
+  "train": [
+   "Barcelona",
+   "Budapest",
+   "Hockenheim",
+   "Istanbul",
+   "Jeddah",
+   "Las Vegas",
+   "Le Castellet",
+   "Melbourne",
+   "Mexico City",
+   "Miami",
+   "Montréal",
+   "Monza",
+   "Portimão",
+   "Sakhir",
+   "Silverstone",
+   "Singapore",
+   "Sochi",
+   "Spa-Francorchamps",
+   "Spielberg",
+   "Suzuka",
+   "Yas Island"
+  ]
+ },
+ "4": {
+  "test": [
+   "Imola",
+   "Monaco",
+   "Monza",
+   "Portimão",
+   "Shanghai",
+   "Spa-Francorchamps"
+  ],
+  "val": [
+   "Jeddah",
+   "Montréal",
+   "Sochi"
+  ],
+  "train": [
+   "Austin",
+   "Baku",
+   "Barcelona",
+   "Budapest",
+   "Hockenheim",
+   "Istanbul",
+   "Las Vegas",
+   "Le Castellet",
+   "Lusail",
+   "Melbourne",
+   "Mexico City",
+   "Miami",
+   "Mugello",
+   "Nürburgring",
+   "Sakhir",
+   "Silverstone",
+   "Singapore",
+   "Spielberg",
+   "Suzuka",
+   "São Paulo",
+   "Yas Island",
+   "Zandvoort"
+  ]
+ }
+}
