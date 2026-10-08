@@ -7,3 +7,12 @@ the date, what was decided, why, and who agreed.
 - **What:** `docs/PLAN.md` (v2) is the plan; §0.3 lists its changes from v1.
 - **Why:** v2 was re-verified end to end on the pilot data. Its Appendix B code runs as printed.
 - **Who:** Aakarsh, Neel.
+
+## 2026-10-08: machine A (Aakarsh)
+- **CPU:** Intel(R) Core(TM) Ultra 9 185H, 22 threads.
+- **RAM:** 30 GB.
+- **GPU:** no NVIDIA GPU (integrated: Intel Corporation Meteor Lake-P [Intel Arc Graphics] (rev 08);Intel Corporation Device 7e3d (rev 20)).
+- **Software:** Ubuntu, Python 3.10.16 (miniconda base), torch 2.8.0 (the CUDA build, running on the CPU).
+- **Power:** long runs need mains power with the performance profile. On battery with power-saver,
+  training was ~3× slower (PLAN §2.2 row 10).
+- Machine B (Neel) is added here when his environment is set up.
