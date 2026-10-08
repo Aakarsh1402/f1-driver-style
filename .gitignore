@@ -1,0 +1,8 @@
+data/
+runs/
+*.npz
+*.npy
+*.pt
+__pycache__/
+.ipynb_checkpoints/
+ff1_cache*/
