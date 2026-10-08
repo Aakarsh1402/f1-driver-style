@@ -1,0 +1,50 @@
+# Status
+
+One line per task card in docs/PLAN.md §6: `card | status | date | note`.
+
+| Card | Status | Date | Note |
+|---|---|---|---|
+| P0.1 Create the repo and skeleton | done | 2026-10-08 | layout, stubs, plan copy |
+| P0.2 Environment | todo | | |
+| P0.3 Agent rules and tracking files | done | 2026-10-08 | |
+| P1.1 Session manifest and frozen T1/T2a splits | todo | | |
+| P1.2 Paced, resumable downloader | todo | | |
+| P1.3 Merge the two halves | todo | | |
+| P1.4 Data QA notebook | todo | | |
+| P1.5 The 2026 season (for E25 only) | todo | | |
+| P2.1 Lap table and R-lap arrays | todo | | |
+| P2.2 Lap features check and centring | todo | | |
+| P2.3 Braking zones | todo | | |
+| P2.4 Season tables and the teammate graph | todo | | |
+| P2.5 T2b and T3 split files | todo | | |
+| P3.1 `evaluate.py` | todo | | |
+| P3.2 Table generator | todo | | |
+| P4.1 E01: pace baseline and per-pair classical models on T1 | todo | | |
+| P4.2 E02: global masked logistic regression (C2) | todo | | |
+| P4.3 Classical controls (E05, E06, E07) | todo | | |
+| P4.4 Zone features and eigen-braking-zones (E08, E09) | todo | | |
+| P4.5 E15: 1-NN and the DTW window sweep on T2b | todo | | |
+| P5.1 Torch dataset | todo | | |
+| P5.2 E03: CNN (M1) on T1 | todo | | |
+| P5.3 CNN controls, E23 and seeds | todo | | |
+| P5.4 E04: patch Transformer (M2) and InceptionTime-lite (M1b) | todo | | |
+| P5.5 E10: car confound (T4) | todo | | |
+| P5.6 E26 (optional): zone-set attention model (M3) | todo | | |
+| P6.1 Mid-eval tables | todo | | |
+| P6.2 Mid-eval slides | todo | | |
+| P6.3 Rehearsal and viva prep | todo | | |
+| P7.1 E11: masked-reconstruction pretraining (M4) | todo | | |
+| P7.2 E12: learning curves (the data-efficiency axis) | todo | | |
+| P7.3 E13: triplet style embedding (M5) | todo | | |
+| P7.4 E14 (optional): contrastive pretraining and the augmentation study | todo | | |
+| P8.1 E16: unseen circuit and future season (T2a) | todo | | |
+| P8.2 E17–E19: Q3 | todo | | |
+| P8.3 E25: does style survive the 2026 regulation reset? | todo | | |
+| P9.1 E20: integrated gradients (M6) | todo | | |
+| P9.2 E21: single-zone accuracy (classical) | todo | | |
+| P9.3 E22 and case studies | todo | | |
+| P10.1 Freeze and final runs | todo | | |
+| P10.2 Tables and figures | todo | | |
+| P10.3 Report | todo | | |
+| P10.4 Slides and video | todo | | |
+| P10.5 Repo cleanup | todo | | |
