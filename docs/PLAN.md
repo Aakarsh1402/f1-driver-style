@@ -508,7 +508,7 @@ f1-driver-style/
 
 | Module | Owner | Public functions (signatures are part of the contract) |
 |---|---|---|
-| `paths.py` | A | `DATA = Path(os.environ.get("F1STYLE_DATA", "data"))`, `RAW = DATA/"raw"`, `PROC = DATA/"processed"`, `RUNS`, `RESULTS`, `SPLITS` |
+| `paths.py` | A | `ROOT` (the repo), `DATA = Path(os.environ.get("F1STYLE_DATA", ROOT / "data"))`, `RAW = DATA/"raw"`, `PROC = DATA/"processed"`, `RUNS`, `RESULTS`, `SPLITS`, `PILOT` (the 77 pilot sessions; `$F1STYLE_PILOT`) |
 | `ids.py` | A | `ALIAS`, `FOLD_GROUP`, `LINEAGE` (B10), `circuit_key(location, event_name)`, `session_id(year, rnd, ses)`, `lap_uid(session_id, driver, lap)` |
 | `manifest.py` | A | `build_manifest(years=range(2018, 2026)) -> DataFrame` (D1), `load_manifest()`, `save_manifest(df)` |
 | `download.py` | A | `fetch_one(year, rnd, ses, raw_dir) -> None` (prints one JSON line), `wait_for_budget(ledger, budget=350, worst_case=22)`, `run(machine, budget, quick)` (B1). Also `python -m f1style.download one Y R S` |
@@ -1289,8 +1289,12 @@ cut.
 | Optional E14 + E26 | ~4 h |
 | **Total** | **~40 CPU-hours**, about 12 nights over 6 weeks. Colab/Ada are optional |
 
-RAM stays under 8 GB. Disk: raw ~2 GB, processed ~2.5 GB (`X_lap` 2.0 GB, `X_zone` ~0.3 GB),
-checkpoints < 1 GB.
+RAM stays under 8 GB. Disk:
+- raw ~2.6 GB (the 77 pilot sessions are hard-linked, not copied);
+- processed ~3.4 GB (`X_lap` 2.0 GB; `X_zone` ~1.3 GB, i.e. ~1.3M windows × 100 × 5 float16);
+- 2026 data and checkpoints < 1.5 GB.
+
+About 7 GB in total; 22 GB were free on 8 Oct.
 
 ---
 
