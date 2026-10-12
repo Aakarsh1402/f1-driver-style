@@ -12,6 +12,7 @@ import json
 import os
 import pickle
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -36,6 +37,8 @@ def fetch_one(year, rnd, ses, raw_dir):
     """Fetch one session into raw_dir as {stem}.npz + {stem}.pkl and print one JSON status line."""
     import fastf1
     import fastf1.req as req
+    import urllib3.util.connection
+    urllib3.util.connection.HAS_IPV6 = False             # IPv4 only: on a phone hotspot IPv6 connects hang forever
     cache = tempfile.mkdtemp(prefix="ff1_")             # fresh cache per session, deleted below
     fastf1.Cache.enable_cache(cache); fastf1.set_log_level("ERROR")
     calls = [0]; orig = req._SessionWithRateLimiting.send
@@ -84,6 +87,25 @@ def wait_for_budget(ledger, budget=350, worst_case=22):
         time.sleep(60)
 
 
+def online(host="livetiming.formula1.com"):
+    try:
+        with socket.socket(socket.AF_INET) as s:          # IPv4, like the fetch itself
+            s.settimeout(10); s.connect((host, 443))
+        return True
+    except OSError:
+        return False
+
+
+def wait_for_network():
+    """After a suspend or a wifi switch the network is gone for a minute; every session tried in that
+    minute fails in ~1 s (7 did on 9 Oct) and burns one of its 3 attempts. Wait instead."""
+    if not online():
+        print(f"{time.strftime('%H:%M')} network down, waiting", flush=True)
+        while not online():
+            time.sleep(30)
+        print(f"{time.strftime('%H:%M')} network back", flush=True)
+
+
 def _take_lock():
     """Refuse to start if another downloader is alive: two would share one hourly budget."""
     if LOCK.exists():
@@ -112,17 +134,21 @@ def run(machines=("A",), budget=350, quick=False):
         t_start = time.time()
         for n, i in enumerate(todo.index, 1):
             y, rnd, ses = int(m.at[i, "year"]), int(m.at[i, "rnd"]), m.at[i, "ses"]
-            wait_for_budget(LEDGER, budget)
-            t0 = time.time()
-            try:
-                p = subprocess.run([sys.executable, "-m", "f1style.download", "one", str(y), str(rnd), ses],
-                                   cwd=ROOT, timeout=900, capture_output=True, text=True)
-                lines = p.stdout.strip().splitlines()
-                out = json.loads(lines[-1]) if lines else dict(status="failed:child_crash", calls=22, error=p.stderr[-200:])
-            except subprocess.TimeoutExpired:            # one hung connection once stalled the pilot for 5 min
-                out = dict(status="failed:timeout", calls=22)
-            led = pd.DataFrame({"t": [time.time()], "calls": [out.get("calls", 22)]})
-            led.to_csv(LEDGER, mode="a", header=not LEDGER.exists(), index=False)
+            while True:
+                wait_for_network()
+                wait_for_budget(LEDGER, budget)
+                t0 = time.time()
+                try:
+                    p = subprocess.run([sys.executable, "-m", "f1style.download", "one", str(y), str(rnd), ses],
+                                       cwd=ROOT, timeout=900, capture_output=True, text=True)
+                    lines = p.stdout.strip().splitlines()
+                    out = json.loads(lines[-1]) if lines else dict(status="failed:child_crash", calls=22, error=p.stderr[-200:])
+                except subprocess.TimeoutExpired:        # one hung connection once stalled the pilot for 5 min
+                    out = dict(status="failed:timeout", calls=22)
+                led = pd.DataFrame({"t": [time.time()], "calls": [out.get("calls", 22)]})
+                led.to_csv(LEDGER, mode="a", header=not LEDGER.exists(), index=False)
+                if out["status"] == "ok" or online():
+                    break                                # a real failure; if the network dropped, try again
             m.at[i, "status"] = out["status"]
             m.at[i, "attempts"] = int(m.at[i, "attempts"]) + 1
             for k in ("laps", "drivers", "has_pos", "has_corners", "calls"):

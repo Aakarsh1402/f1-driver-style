@@ -14,7 +14,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from f1style import manifest as mf                                             # noqa: E402
-from f1style.download import LEDGER, LOCK, MAX_BUDGET                          # noqa: E402
+from f1style.download import LEDGER, LOCK, MAX_BUDGET, online                  # noqa: E402
 from f1style.paths import RUNS                                                 # noqa: E402
 
 LOG = RUNS / "download_AB.log"
@@ -42,12 +42,15 @@ def state():
     led = pd.read_csv(LEDGER) if LEDGER.exists() else pd.DataFrame(columns=["t", "calls"])
     now = time.time()
     used = int(led.loc[led.t > now - 3600, "calls"].sum())
-    per_session = led.calls.mean() if len(led) else 12.0
+    per_session = led.calls.tail(20).mean() if len(led) else 12.0     # older seasons need more calls per session
     # the budget caps us at 350 calls/h; slow servers can make it slower than that, so take the slower rate
     rate = MAX_BUDGET / per_session                                   # sessions per hour allowed
-    recent = led[led.t > now - 3600]
-    if len(led) and now - led.t.min() > 1800 and len(recent) > 0:
-        rate = min(rate, len(recent) / min(1.0, (now - led.t.min()) / 3600))
+    # measure only this run: counting from before a pause made the estimate read 98 h on 9 Oct
+    since = now - LOCK.stat().st_mtime if LOCK.exists() else 0
+    window = min(3600, since)
+    recent = led[led.t > now - window]
+    if since > 1800 and len(recent) > 0:
+        rate = min(rate, len(recent) / (window / 3600))
     hours = todo / rate if rate > 0 else float("nan")
     return m, ok, failed, todo, used, hours
 
@@ -58,7 +61,7 @@ def summary():
         return f"Running: {ok}/{len(m)} sessions ok, {failed} failed, {todo} to go (~{hours:.1f} h left)"
     if todo == 0:
         return f"Finished: {ok}/{len(m)} sessions ok, {failed} failed"
-    return f"Stopped: {ok}/{len(m)} ok, {failed} failed, {todo} still to fetch. Restart: python scripts/01_download.py --machine A B"
+    return f"Stopped: {ok}/{len(m)} ok, {failed} failed, {todo} still to fetch. Resume: bash runs/start_download.sh"
 
 
 def show():
@@ -69,7 +72,8 @@ def show():
     last = LOG.read_text().strip().splitlines()[-1] if LOG.exists() and LOG.stat().st_size else ""
     age = (now - LOG.stat().st_mtime) / 60 if LOG.exists() else float("nan")
     if running():
-        doing = "waiting for the hourly call budget" if used + 22 > MAX_BUDGET else "fetching the next session"
+        doing = ("waiting for the network" if not online() else
+                 "waiting for the hourly call budget" if used + 22 > MAX_BUDGET else "fetching the next session")
         lines.append(f"Now: {doing} · calls in the last hour {used}/{MAX_BUDGET}")
         lines.append(f"Last finished ({age:.0f} min ago): {last[:110]}")
         finish = time.strftime("%a %H:%M", time.localtime(now + hours * 3600))
@@ -96,7 +100,10 @@ if args.summary:
 elif args.watch:
     try:
         while True:
-            print("\033[2J\033[H" + show(), flush=True)                  # clear the screen, then redraw
+            try:
+                print("\033[2J\033[H" + show(), flush=True)              # clear the screen, then redraw
+            except Exception as e:                       # e.g. the ledger read mid-append; keep the window alive
+                print(f"{time.strftime('%H:%M:%S')} could not read the status ({e}); retrying", flush=True)
             time.sleep(args.watch)
     except KeyboardInterrupt:
         pass
