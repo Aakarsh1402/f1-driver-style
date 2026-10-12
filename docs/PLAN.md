@@ -16,18 +16,19 @@ NVIDIA GPU). The scripts are in `~/ff1_pilot_research/feasibility_2026-09-25/` (
 
 ## 0. How to use this document
 
-### 0.1 Reading order
+### 0.1 Humans
 Read §1–§3 once. Then work from the calendar (§5) and the task cards (§6). Before the mid-eval and
 before the final, each of you must be able to explain the other's half (§9.5).
 
-Each of you owns your cards: you implement them, read the diff, run the "Done when" checks, and
-commit from **your** laptop under **your** name (§4.5).
+The code is written by coding agents (Claude Code) working from the task cards (§0.2). Each of you
+owns your cards: you start the agent, read its diff, run the "Done when" checks, and the commit goes
+out under **your** name from **your** laptop, never the agent's (§4.5).
 
-### 0.2 Working on a task card
+### 0.2 Coding agents
 1. Before touching code, read these:
    - §3, the fixed decisions (the contract);
    - §4, the repository and its conventions;
-   - Appendix A, the working rules (`CONTRIBUTING.md`);
+   - Appendix A, the agent rules (`AGENTS.md`, loaded through the committed `CLAUDE.md`);
    - Appendix B, the reference code.
 2. Do **one task card at a time** (§6), in calendar order (§5). Every card has the same fields:
    - **Owner** and **Needs** (the cards that must be done first);
@@ -464,8 +465,8 @@ classical model C2, so the two branches differ only in the representation.
    - breaking the policy costs **25%**.
 
    So: **one commit per task card, pushed the same day**, by both authors.
-5. **No trailer lines in commits:** no `Co-Authored-By` or similar (§4.5). AI use is disclosed
-   the A1 way: a committed `claude_code_chat_history.md` plus a README paragraph.
+5. **No AI trailers in commits:** no `Co-Authored-By`, no `Claude-Session`, no "Generated with" (§4.5).
+   AI use is disclosed the A1 way: a committed `claude_code_chat_history.md` plus a README paragraph.
 6. **TA mapping:** Sai Aditya. The TAs' list misspells the title ("Telling *Errors* Apart …") and
    Aakarsh's name ("Aakash"). Ask Sai Aditya to correct both, so the evaluation sheet matches the
    proposal ("Telling Drivers Apart from F1 Telemetry: Driving Style vs. Car Performance").
@@ -496,8 +497,8 @@ written by hand (B8, B9), which also keeps the code explainable at the viva.
 ### 4.3 Layout and module interfaces
 ```
 f1-driver-style/
-  README.md  CONTRIBUTING.md  requirements.txt  .gitignore  claude_code_chat_history.md
-  docs/        PLAN.md (this file)  STATUS.md  decisions.md  viva_notes.md
+  README.md  AGENTS.md  CLAUDE.md  requirements.txt  .gitignore  claude_code_chat_history.md
+  docs/        PLAN.md (this file)  STATUS.md  decisions.md  viva_notes.md  NEEL_SETUP.md (temporary)
   f1style/     the library (owner in brackets)
   scripts/     thin CLIs, run in the order of Appendix E
   tests/       plain assert scripts: python tests/test_evaluate.py
@@ -553,10 +554,11 @@ f1-driver-style/
   - it's fine, even good, to keep a first attempt that didn't work next to the fix (the 200-point
     grid in E23, pair-classifier transfer in E18).
 
-### 4.5 Commit authorship
-Every commit is authored by the person who owns the card, from their own laptop. On GitHub each
-commit shows **one** author, `Aakarsh1402 authored` or `neel-r-3 authored`, and nothing else. Set
-this up once per laptop, as part of P0.2:
+### 4.5 Commit authorship: the agents write, the commits are ours
+Coding agents (Claude Code) write the code, but every commit is authored by the person who owns the
+card and whose laptop the agent runs on. On GitHub each commit shows **one** author, `Aakarsh1402
+authored` or `neel-r-3 authored`, never "… and claude authored". Set this up once per laptop, as
+part of P0.2 (Neel: `docs/NEEL_SETUP.md` walks through it):
 
 1. **Git identity** in the clone. The commit picks it up; nobody passes `--author`.
 
@@ -565,26 +567,20 @@ this up once per laptop, as part of P0.2:
    | Aakarsh | `Aakarsh Mishra` | `aakarsh.mishra@research.iiit.ac.in` (already set) |
    | Neel | `Neel Rajesh` | `224919053+neel-r-3@users.noreply.github.com`, his GitHub no-reply address; it links to `neel-r-3` without verifying another email. A verified address on his account also works |
 
-2. **Editor settings.** Turn off any automatic co-author or "generated with" lines in commits and
-   PR descriptions. For Claude Code, in `~/.claude/settings.json`:
+2. **Turn off Claude Code's attribution** in `~/.claude/settings.json` (user-level, so it covers
+   every repo on that laptop):
    ```json
    "includeCoAuthoredBy": false,
    "attribution": {"commit": "", "pr": ""}
    ```
-   It also reads a `CLAUDE.md` in the repo root. Keep a local one that loads the working rules, and
-   keep it out of git through `.git/info/exclude` (local, unlike `.gitignore`):
-   ```bash
-   printf '@CONTRIBUTING.md\n' > CLAUDE.md
-   echo CLAUDE.md >> .git/info/exclude
-   ```
-3. **A local `commit-msg` hook.** It lives in `.git/hooks/` and is not committed. It rejects trailer
-   lines, and any author other than the two of us:
+3. **A local `commit-msg` hook as a safety net.** It lives in `.git/hooks/` and is not committed.
+   It rejects AI trailer lines, and any author other than the two of us:
    ```bash
    cat > .git/hooks/commit-msg <<'EOF'
    #!/bin/bash
-   # Reject trailer lines and commits under any identity but ours (PLAN §4.5).
+   # Reject AI trailer lines and commits under any identity but ours (PLAN §4.5).
    if grep -qiE '^(co-authored-by|claude-session):|generated with \[?claude|🤖' "$1"; then
-       echo "commit-msg: trailer line in the message; remove it" >&2; exit 1
+       echo "commit-msg: AI trailer line in the message; remove it" >&2; exit 1
    fi
    case "$(git var GIT_AUTHOR_IDENT)" in
        "Aakarsh Mishra <aakarsh.mishra@research.iiit.ac.in>"*|"Neel Rajesh <224919053+neel-r-3@users.noreply.github.com>"*) ;;
@@ -594,12 +590,15 @@ this up once per laptop, as part of P0.2:
    chmod +x .git/hooks/commit-msg
    ```
    If Neel uses a different email, change his line on both laptops.
-4. **Each person commits only their own cards**, from their own laptop, and never with
-   `--no-verify`.
+4. **Agent rules** (Appendix A, rule 5). Claude Code reads the committed `CLAUDE.md`, which imports
+   `AGENTS.md`, so every session on either laptop starts with the rules loaded.
+   - An agent commits only on its owner's laptop, and only that owner's cards.
+   - It never passes `--no-verify`.
+   - Pull-request descriptions carry no "Generated with" line either.
 5. **Before every push**, read the diff; you must be able to explain it in the viva (§9.5). After
    the push, this prints nothing:
    ```bash
-   git log origin/main --format='%an <%ae>%n%b' | grep -iE 'co-authored|anthropic'
+   git log origin/main --format='%an <%ae>%n%b' | grep -iE 'co-authored|claude|anthropic'
    ```
 6. **Disclosure stays as in §4.1 item 5.**
 
@@ -667,20 +666,20 @@ naming the card.
   1. Add `requirements.txt` (§4.2).
   2. On both machines: `python -c "import fastf1, torch, sklearn, scipy; print(torch.__version__)"`.
   3. Record each machine's CPU, threads, RAM, GPU and power profile in `docs/decisions.md`.
-  4. Set up commit authorship on both laptops (§4.5: identity, editor settings, hook).
+  4. Set up commit authorship on both laptops (§4.5: identity, Claude Code setting, hook).
 - Out: `requirements.txt`; a `docs/decisions.md` entry per machine.
 - Done when: both machines print the torch version without errors, and the specs are recorded.
   Neel's spec entry is his first commit, and GitHub shows it as `neel-r-3 authored` alone.
 - Commit: `Add pinned requirements and record both machines' specs`
 
-**P0.3 Working rules and tracking files.** Owner A. Needs: P0.1.
+**P0.3 Agent rules and tracking files.** Owner A. Needs: P0.1.
 - Steps:
-  1. Create `CONTRIBUTING.md` (Appendix A, verbatim).
+  1. Create `AGENTS.md` (Appendix A, verbatim) and `CLAUDE.md` (one line: `@AGENTS.md`).
   2. Create `docs/STATUS.md`: a header, then one line per card, `P2.1 | todo | | `.
   3. Create `docs/decisions.md`. Its first entry: "Plan v2 adopted (7 Oct); see PLAN.md §0.3".
-- Out: `CONTRIBUTING.md`, `docs/STATUS.md`, `docs/decisions.md`.
+- Out: `AGENTS.md`, `CLAUDE.md`, `docs/STATUS.md`, `docs/decisions.md`.
 - Done when: all three are committed, and `STATUS.md` lists every card in §6.
-- Commit: `Add working rules, status tracker and decision log`
+- Commit: `Add agent rules, status tracker and decision log`
 
 ### Phase P1: data acquisition (the critical path)
 
@@ -1284,6 +1283,7 @@ listed below. Tag `v1.0-results`.
 **P10.5 Repo cleanup.**
 - README: a results summary, reproduction steps (Appendix E) and the AI-usage paragraph.
 - Export `claude_code_chat_history.md` the A1 way.
+- Delete `docs/NEEL_SETUP.md` (temporary onboarding notes).
 - Reproduction check: a fresh clone plus `--quick` for every script, on Neel's machine.
 - Needs: P10.3, P10.4.
 - Done when: the fresh-clone check passes on Neel's machine, and the `git log` trailer check in Appendix F returns nothing.
@@ -1489,29 +1489,30 @@ Drive and link it from the README and the report's title page.
   - …
 
 ---
-## Appendix A: `CONTRIBUTING.md` (copy verbatim into the repo)
+## Appendix A: `AGENTS.md` (copy verbatim into the repo)
 
 ```markdown
-# Working rules for this repository
+# Rules for coding agents in this repository
 
 1. Read docs/PLAN.md §3 (fixed decisions), §4 (conventions) and Appendix B (reference code) first.
    Do not change splits, metrics, lap filters, IDs or the input definition. If a change seems
-   necessary, stop and write the proposal in docs/decisions.md for both of us to decide.
+   necessary, stop and write the proposal in docs/decisions.md for the humans to decide.
 2. Work on one task card (docs/PLAN.md §6) at a time. When its "Done when" checks pass, update
    docs/STATUS.md and commit.
 3. Port Appendix B code as printed; it was executed as written. Don't redesign it.
 4. Run every data/model script with --subset pilot first and compare with Appendix G. A mismatch
    beyond the stated tolerance is a bug: find it before running on full data.
-5. Git: commit only your own cards, from your own laptop, under the repository's git config
-   identity (PLAN §4.5). No Co-Authored-By or other trailer lines, "Generated with ..." lines or
-   emojis, in commits or PR descriptions; no --author / --trailer / GIT_AUTHOR_* overrides and no
-   --no-verify. If the commit-msg hook rejects a commit, fix the message. Subject: imperative, <= 70 chars, names the task (e.g. "Add 2.3
+5. Git: you commit as the human who owns this laptop, through the repository's git config
+   identity only (PLAN §4.5). Commit only that person's cards. Never add Co-Authored-By,
+   Claude-Session, "Generated with ..." lines or emojis, in commits or PR descriptions; never use
+   --author / --trailer / GIT_AUTHOR_* overrides or --no-verify. If the commit-msg hook rejects a
+   commit, fix the message. Subject: imperative, <= 70 chars, names the task (e.g. "Add 2.3
    braking-zone detection ..."). Body: wrapped at 80 columns, explains why.
 6. Never commit data/, runs/, *.npz, *.npy, *.pt, FastF1 caches or notebook outputs over 1 MB.
    Never keep anything you need in /tmp (it is wiped on reboot).
 7. Libraries: numpy, pandas, scipy, matplotlib, scikit-learn, torch, fastf1. Nothing else without a
-   decision entry. Code stays plain: short functions, plain names, comments that say why,
-   no framework layers.
+   decision entry. Code should read like a strong student's: short functions, plain names, comments
+   that say why, no framework layers.
 8. Every script supports --quick (finishes in < 2 min) and --subset pilot. Run --quick before any
    full run.
 9. Never use test-fold results to choose anything. Hyperparameters and early stopping use the
