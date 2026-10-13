@@ -56,14 +56,14 @@ If conda isn't installed, install Miniconda first.
 **Don't run the downloader.** Aakarsh has already fetched every 2018–25 session (369 of 370), and
 the API budget is shared. Get his tarball `f1_data_2018-25.tar` instead:
 
-- **Google Drive:** LINK TO BE ADDED.
-  - If the link is shared as "Anyone with the link", Claude can download it directly. FILE_ID is the
-    part of the link between `/d/` and `/view`:
+- **Google Drive:** https://drive.google.com/file/d/1suOTa2o4S4Fsw8uJ1NshO4XNvIgWaARb/view?usp=sharing
+  - The link is shared as "Anyone with the link", so Claude can download it directly. The file is
+    2,546,728,960 bytes:
     ```bash
     curl -L -o ~/Downloads/f1_data_2018-25.tar \
-      "https://drive.usercontent.google.com/download?id=FILE_ID&export=download&confirm=t"
+      "https://drive.usercontent.google.com/download?id=1suOTa2o4S4Fsw8uJ1NshO4XNvIgWaARb&export=download&confirm=t"
     ```
-  - Otherwise, download it in the browser and click "Download anyway" at the virus-scan warning.
+  - Or open the link in a browser and click "Download anyway" at the virus-scan warning.
 - **In person:** if Aakarsh hands it over on a pen drive or by cable, skip the download.
 
 Then, from the repo root:
