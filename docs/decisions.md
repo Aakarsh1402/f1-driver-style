@@ -51,3 +51,26 @@ the date, what was decided, why, and who agreed.
   (Monza) fails, twice, with DataNotLoadedError, as the feasibility check predicted; it is excluded.
   The progress window's time estimate now counts only the current run, because a pause read as a
   slow hour and showed 98 h.
+
+## 2026-10-13: the lap table is built per subset, and what the full build shows
+- **What:** `scripts/02_build_dataset.py --subset pilot` writes to `data/processed/pilot/`, the full
+  build to `data/processed/`, `--quick` to `data/processed/quick/`. Downstream scripts take the same
+  `--subset` flag and read the matching folder (`paths.proc`).
+- **Why:** the pilot can't be cut out of the full table afterwards. Membership (≥ 3 team-sessions)
+  and therefore `pair_season` depend on which sessions are in the build, and Appendix G was measured
+  on the 77 pilot sessions alone.
+- **Pilot:** every Appendix G1 count matches exactly (54,064 relaxed, 47,230 clean, 768
+  team-sessions, 35 pair-seasons). The lap table and `X_lap` are identical to the 7 Oct reference
+  build, value for value. `load_laps` reads with `float_precision="round_trip"`; the default parser
+  was off in the last digit.
+- **Full data (367 of 369 sessions, 138 s on battery):** 181,865 relaxed and 151,100 clean laps,
+  within 15% of the expected 195k. Two sessions give no laps:
+  - 2018 R02 (Bahrain) R: the raw file has lap timing but no car data for any driver;
+  - 2021 R12 (Spa) R: the rain race behind the safety car, so no lap passes the status check.
+- **Clean R laps per race** against the plan's 843 (measured on 2023-25): 2023-25 at 1.00-1.02,
+  2019 0.90, 2022 0.88, but 2018 0.80, 2020 0.81 and 2021 0.82, just outside the ±15% band. The
+  funnel shows the gap comes from the `slow` filter (wet or mixed races, where the dry fastest lap
+  makes whole stints "slow") and from more safety-car laps, not from the telemetry checks. The
+  exceptions at the telemetry step are 2018 Bahrain (above) and 2021 R20 R, which loses 57% of its
+  laps there; P1.4 looks at it.
+- **Who:** Aakarsh.

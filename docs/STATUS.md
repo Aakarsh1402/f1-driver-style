@@ -12,7 +12,7 @@ One line per task card in docs/PLAN.md §6: `card | status | date | note`.
 | P1.3 Merge the two halves | in progress | 2026-10-13 | one laptop fetched both halves; sha1 added; tarball on Drive, Neel to extract |
 | P1.4 Data QA notebook | todo | | |
 | P1.5 The 2026 season (for E25 only) | todo | | |
-| P2.1 Lap table and R-lap arrays | todo | | |
+| P2.1 Lap table and R-lap arrays | done | 2026-10-13 | pilot = G1 exactly; full 181,865 relaxed in 138 s |
 | P2.2 Lap features check and centring | todo | | |
 | P2.3 Braking zones | todo | | |
 | P2.4 Season tables and the teammate graph | todo | | |
