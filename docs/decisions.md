@@ -101,3 +101,23 @@ the date, what was decided, why, and who agreed.
   run because it takes seconds; on the full data it is recorded again when E02 runs there.
 - **Why:** §3.8; no test-fold number is used to choose it.
 - **Who:** Aakarsh.
+
+## 2026-10-13: frozen T2b and T3 split files (P2.5)
+- **T2b:** 450 (pair, circuit, y → y+1) tests over 29 circuits, written from the full data with
+  the §3.6 rule (both drivers have clean R laps at c in y and y+1; median clean R lap length within
+  1%; 2020 Sakhir Outer out). By season pair: 2018→19 32, 2019→20 49, 2020→21 20, 2021→22 80,
+  2022→23 66, 2023→24 162, 2024→25 41. A circuit raced twice in one season (2020-21 Spielberg)
+  is one row; E15 draws its laps from both races.
+- **Skipped as layout changes** (measured median clean R lap length, y → y+1):
+  - Yas Island 2020→21: −5.20% (the 2021 redesign);
+  - Singapore 2022→23: −2.48% (turns 16-19 removed);
+  - Barcelona 2020→21: +1.16% (the turn 10 reprofile).
+- **Not caught:** Barcelona 2022→23, the removal of the final chicane, measures +0.14%; the real
+  change is about −0.4% and sits inside the noise of the integrated distance (Barcelona 2021→22
+  measures −0.88% with no layout change). §1's table names "Barcelona 2023" as an example of a
+  skip, but the 1% rule as fixed in §3.6 keeps it, and I did not change the rule. E15 can drop
+  that row in a sensitivity check if it looks odd.
+- **T3:** the 11 predictable first-time pairings of P2.4: 2021 NOR/RIC, PER/VER; 2022 ALB/LAT;
+  2023 ALO/STR, GAS/OCO, RIC/TSU; 2025 ALB/SAI, HAM/LEC, LAW/VER, TSU/VER, COL/GAS. The pilot
+  subset has none (it starts in 2023 with no earlier graph), so `--subset pilot` only prints.
+- **Who:** Aakarsh.

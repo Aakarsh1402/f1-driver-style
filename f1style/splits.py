@@ -31,7 +31,7 @@ def t2a():
 
 def write_split(name, obj):
     path = SPLITS / name
-    text = json.dumps(obj, indent=1, ensure_ascii=False) + "\n"
+    text = obj.to_csv(index=False) if name.endswith(".csv") else json.dumps(obj, indent=1, ensure_ascii=False) + "\n"
     if path.exists() and path.read_text() != text:
         raise RuntimeError(f"{path} already exists with different content; split files are never regenerated")
     path.write_text(text)
@@ -41,9 +41,25 @@ def load_split(name):
     return json.loads((SPLITS / name).read_text())
 
 
-def t2b_pairs(*args, **kwargs):
-    raise NotImplementedError("P2.5")
+def t2b_pairs(laps, tol=0.01):
+    """T2b (§3.6): a pair (lineage, A, B) racing at circuit c in season y and again in y+1, both with clean R laps
+    in a scorable team-session. Skipped if the circuit's median clean R lap length changed by more than 1% (a
+    layout change); the 2020 Sakhir Outer race is out. Returns (pairs, layout changes that were skipped)."""
+    r = laps[laps.clean & (laps.ses == "R") & laps.pair_season.notna() & (laps.circuit != "Sakhir Outer")]
+    length = r.groupby(["circuit", "year"]).length_m.median()
+    both = r.groupby(["circuit", "year", "pair_season"]).driver.nunique()
+    both = both[both == 2].reset_index()
+    ps = both.pair_season.str.split("_")
+    both = both.assign(lineage=ps.str[1], A=ps.str[2], B=ps.str[3])[["circuit", "year", "lineage", "A", "B"]]
+    nxt = both.assign(year=both.year - 1)                              # the same pair one season later
+    pairs = both.merge(nxt, on=["circuit", "year", "lineage", "A", "B"])
+    change = np.array([length[(c, y + 1)] / length[(c, y)] - 1 for c, y in zip(pairs.circuit, pairs.year)])
+    skipped = pairs.assign(change=change)[np.abs(change) > tol].drop_duplicates(["circuit", "year"])
+    keep = pairs[np.abs(change) <= tol].sort_values(["circuit", "year", "lineage"]).reset_index(drop=True)
+    return keep, skipped[["circuit", "year", "change"]].reset_index(drop=True)
 
 
-def t3_seasons(*args, **kwargs):
-    raise NotImplementedError("P2.5")
+def t3_seasons(pairings):
+    """T3 (§3.6): season -> the predictable first-time pairings [A, B] (from lineups.q3_pairings)."""
+    p = pairings[pairings.predictable]
+    return {str(s): [[a, b] for a, b in zip(g.A, g.B)] for s, g in p.groupby("season")}
