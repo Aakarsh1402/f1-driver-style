@@ -13,7 +13,7 @@ One line per task card in docs/PLAN.md §6: `card | status | date | note`.
 | P1.4 Data QA notebook | todo | | |
 | P1.5 The 2026 season (for E25 only) | todo | | |
 | P2.1 Lap table and R-lap arrays | done | 2026-10-13 | pilot = G1 exactly; full 181,865 relaxed in 138 s |
-| P2.2 Lap features check and centring | todo | | |
+| P2.2 Lap features check and centring | done | 2026-10-13 | pilot medians = G2; max NaN share 0.13% (full) |
 | P2.3 Braking zones | todo | | |
 | P2.4 Season tables and the teammate graph | todo | | |
 | P2.5 T2b and T3 split files | todo | | |

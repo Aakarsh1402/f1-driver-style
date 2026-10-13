@@ -18,3 +18,8 @@ def proc(subset=None):
     The pilot is built separately, not filtered from the full table, because membership and pair-seasons
     depend on which sessions are present (§3.5) and Appendix G was measured on the pilot alone."""
     return PROC / subset if subset else PROC
+
+
+def results(subset=None):
+    """Results for a subset: results/ for the full data, results/pilot/ for the pilot regression check."""
+    return RESULTS / subset if subset else RESULTS
