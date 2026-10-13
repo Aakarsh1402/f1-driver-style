@@ -93,3 +93,11 @@ the date, what was decided, why, and who agreed.
 - Hand checks pass: 2019 Gasly/Albon swap after R12; 2023 AlphaTauri de Vries R01-R10, Ricciardo
   R11-R22 (7 rounds, the wrist injury), Lawson R13-R17; 2025 Lawson/Tsunoda swap after R02.
 - **Who:** Aakarsh.
+
+## 2026-10-13: C2's λ = 1e-5
+- **What:** E02's L2 strength, chosen once on fold 0's validation circuits by masked accuracy and
+  then fixed for every fold: λ = 0 → 0.8220, **1e-5 → 0.8221**, 1e-4 → 0.8151, 1e-3 → 0.8044
+  (pilot subset, the same as Appendix G3). `scripts/10_classical.py` repeats this choice on every
+  run because it takes seconds; on the full data it is recorded again when E02 runs there.
+- **Why:** §3.8; no test-fold number is used to choose it.
+- **Who:** Aakarsh.

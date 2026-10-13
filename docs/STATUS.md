@@ -20,7 +20,7 @@ One line per task card in docs/PLAN.md §6: `card | status | date | note`.
 | P3.1 `evaluate.py` | done | 2026-10-13 | tests pass; ~5 s per 43k-lap summary; Neel to review |
 | P3.2 Table generator | todo | | |
 | P4.1 E01: pace baseline and per-pair classical models on T1 | done | 2026-10-13 | pilot = G3 (max diff 0.0005); full data next |
-| P4.2 E02: global masked logistic regression (C2) | todo | | |
+| P4.2 E02: global masked logistic regression (C2) | done | 2026-10-13 | pilot = G3; λ = 1e-5 |
 | P4.3 Classical controls (E05, E06, E07) | todo | | |
 | P4.4 Zone features and eigen-braking-zones (E08, E09) | todo | | |
 | P4.5 E15: 1-NN and the DTW window sweep on T2b | todo | | |

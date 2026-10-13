@@ -1,11 +1,14 @@
 """Classical models: per-pair C0/C1, the global teammate-masked LR (C2), centring (PLAN §3.8, B5)."""
 import numpy as np
 import pandas as pd
+import torch
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
+
+from .models import masked_ce
 
 
 def teammate_mask(laps, drivers):
@@ -23,12 +26,20 @@ def centre(laps, cols):
     return (laps[cols] - mean.reindex(laps.session_id).to_numpy()).fillna(0.0)
 
 
-def fit_c2(*args, **kwargs):
-    raise NotImplementedError("P4.2")
+def fit_c2(X, y, mask, lam):
+    """Global teammate-masked logistic regression: W (n_features, n_drivers), no bias, L-BFGS."""
+    W = torch.zeros(X.shape[1], mask.shape[1], requires_grad=True)
+    Xt, yt, mt = torch.tensor(X, dtype=torch.float32), torch.tensor(y), torch.tensor(mask)
+    opt = torch.optim.LBFGS([W], max_iter=200, line_search_fn="strong_wolfe")
+    def closure():
+        opt.zero_grad(); loss = masked_ce(Xt @ W, yt, mt) + lam * (W ** 2).sum(); loss.backward(); return loss
+    opt.step(closure)
+    return W.detach().numpy()
 
 
-def c2_scores(*args, **kwargs):
-    raise NotImplementedError("P4.2")
+def c2_scores(X, W, a, b):                            # a, b: driver indices of each lap's A and B
+    L = X @ W
+    return L[np.arange(len(X)), a] - L[np.arange(len(X)), b]
 
 
 def fit_pair_models(train, test, feats, seed=0):

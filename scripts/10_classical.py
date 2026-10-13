@@ -1,8 +1,9 @@
-"""P4.1: classical models on T1 (unseen circuits). E01 = pace baseline C0 and per-pair C1.
+"""P4.1/P4.2: classical models on T1 (unseen circuits). E01 = pace baseline C0 and per-pair C1; E02 = global
+teammate-masked logistic regression C2.
 
-    python scripts/10_classical.py --exp E01 --subset pilot     (compare with PLAN Appendix G3)
-    python scripts/10_classical.py --exp E01                    (full data)
-    python scripts/10_classical.py --exp E01 --subset pilot --quick   (fold 0, 50 draws, nothing kept)
+    python scripts/10_classical.py --exp E01 E02 --subset pilot     (compare with PLAN Appendix G3)
+    python scripts/10_classical.py --exp E01 E02                    (full data)
+    python scripts/10_classical.py --exp E01 E02 --subset pilot --quick   (fold 0, 50 draws, nothing kept)
 """
 import argparse
 import sys
@@ -10,26 +11,31 @@ import tempfile
 import time
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+import torch
+from sklearn.preprocessing import StandardScaler
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from f1style import evaluate as ev, laps as lp, splits                        # noqa: E402
-from f1style.classical import centre, fit_pair_models                         # noqa: E402
+from f1style.classical import c2_scores, centre, fit_c2, fit_pair_models, teammate_mask   # noqa: E402
 from f1style.features import STYLE                                            # noqa: E402
 from f1style.paths import proc, results                                       # noqa: E402
 
+LAMBDAS = (0.0, 1e-5, 1e-4, 1e-3)                    # PLAN §3.8
 # PLAN Appendix G3 (pilot subset): single-lap / same-lap pairs, for R, Q and R clean air
 G3 = {"C0": [(.530, .592), (.554, .618), (.521, .604)], "C1-LR": [(.851, .926), (.770, .848), (.841, .910)],
       "C1-LDA": [(.857, .932), (.779, .841), (.846, .915)], "C1-SVM": [(.838, .913), (.777, .843), (.830, .897)],
-      "C1-RF": [(.836, .910), (.761, .825), (.829, .895)]}
+      "C1-RF": [(.836, .910), (.761, .825), (.829, .895)], "C2": [(.834, .923), (.764, .818), (.831, .915)]}
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--exp", nargs="+", choices=["E01"], required=True)
+ap.add_argument("--exp", nargs="+", choices=["E01", "E02"], required=True)
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="fold 0 only, 50 bootstrap/permutation draws, output discarded")
 ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--folds", default="0-4", help="e.g. 0-4 or 0,2")
 args = ap.parse_args()
+torch.set_num_threads(8)
 run_folds = [0] if args.quick else (list(range(int(args.folds[0]), int(args.folds[-1]) + 1)) if "-" in args.folds
                                     else [int(k) for k in args.folds.split(",")])
 out = Path(tempfile.mkdtemp(prefix="f1q_")) if args.quick else results(args.subset)
@@ -41,7 +47,9 @@ sc = ev.scored_laps(laps, folds)
 split_of = sc.set_index("lap_uid").split
 c = laps[laps.clean].copy()
 c[STYLE + ["lap_time_s"]] = centre(c, STYLE + ["lap_time_s"]).to_numpy()   # centred by the session's clean laps
-print(f"{len(c)} clean laps, {laps.driver.nunique()} drivers, scored set {len(sc)} laps ({time.time() - t0:.0f} s)")
+drivers = sorted(laps.driver.unique()); D = {d: i for i, d in enumerate(drivers)}
+mask = teammate_mask(c, drivers); c["row"] = np.arange(len(c))
+print(f"{len(c)} clean laps, {len(drivers)} drivers, scored set {len(sc)} laps ({time.time() - t0:.0f} s)")
 
 
 def train_val_test(k):
@@ -52,12 +60,32 @@ def train_val_test(k):
     return tr, va, te
 
 
+def pick_lambda():
+    """λ for C2 from fold 0's validation circuits only (masked accuracy), then fixed for every fold."""
+    tr, va, _ = train_val_test(0)
+    ss = StandardScaler().fit(tr[STYLE]); acc = {}
+    for lam in LAMBDAS:
+        W = fit_c2(ss.transform(tr[STYLE]), tr.driver.map(D).to_numpy(), mask[tr.row], lam)
+        L = ss.transform(va[STYLE]) @ W; L[~mask[va.row]] = -np.inf
+        acc[lam] = float((L.argmax(1) == va.driver.map(D).to_numpy()).mean())
+    print("E02 lambda on fold-0 validation:", {k: round(v, 4) for k, v in acc.items()}, "->", max(acc, key=acc.get))
+    return max(acc, key=acc.get)
+
+
+lam = pick_lambda() if "E02" in args.exp else None
 for k in run_folds:
     tk = time.time(); tr, va, te = train_val_test(k)
     if "E01" in args.exp:
         P = fit_pair_models(tr, te, STYLE, seed=args.seed)
         for model, g in P.groupby("model"):
             ev.write_preds(g.assign(split=g.lap_uid.map(split_of)), "E01", model, "style", k, args.seed, out=out)
+    if "E02" in args.exp:
+        ss = StandardScaler().fit(tr[STYLE])
+        W = fit_c2(ss.transform(tr[STYLE]), tr.driver.map(D).to_numpy(), mask[tr.row], lam)
+        a = te.pair_season.str.split("_").str[2].map(D).to_numpy(); b = te.pair_season.str.split("_").str[3].map(D).to_numpy()
+        s = c2_scores(ss.transform(te[STYLE]), W, a, b)
+        ev.write_preds(pd.DataFrame({"lap_uid": te.lap_uid.to_numpy(), "s": s, "split": te.ses.to_numpy()}),
+                       "E02", "C2", "style", k, args.seed, out=out)
     print(f"fold {k}: {len(tr)} training laps, {len(te)} test laps, {time.time() - tk:.0f} s")
 
 scored = sc[sc.fold.isin(run_folds)] if args.quick else sc
@@ -68,7 +96,7 @@ for exp in args.exp:
     if not set(scored.fold) <= have:
         print(f"{exp}: folds {sorted(set(scored.fold) - have)} have no predictions yet; summary skipped"); continue
     rows.append(ev.summarise_exp(exp, laps, scored, out=out, n_boot=draws, n_perm=draws))
-print(f"\nE01 done in {time.time() - t0:.0f} s{' (quick: output discarded)' if args.quick else ''}\n")
+print(f"\nE01/E02 done in {time.time() - t0:.0f} s{' (quick: output discarded)' if args.quick else ''}\n")
 if rows:
     T = pd.concat(rows).pivot_table(index=["model", "split"], columns="metric",
                                      values=["value", "ci_lo", "ci_hi", "perm_p", "n_laps"], aggfunc="first")
