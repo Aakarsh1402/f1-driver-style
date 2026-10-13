@@ -1,8 +1,20 @@
 """Classical models: per-pair C0/C1, the global teammate-masked LR (C2), centring (PLAN §3.8, B5)."""
+import numpy as np
+import pandas as pd
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
 
 
-def teammate_mask(*args, **kwargs):
-    raise NotImplementedError("P4.1")
+def teammate_mask(laps, drivers):
+    D = {d: i for i, d in enumerate(drivers)}
+    mask = np.zeros((len(laps), len(drivers)), bool)
+    drv = laps.driver.to_numpy()
+    for _, rows in laps.groupby("team_session").indices.items():
+        mask[np.ix_(rows, sorted({D[d] for d in drv[rows]}))] = True
+    return mask
 
 
 def centre(laps, cols):
@@ -11,13 +23,27 @@ def centre(laps, cols):
     return (laps[cols] - mean.reindex(laps.session_id).to_numpy()).fillna(0.0)
 
 
-def fit_pair_models(*args, **kwargs):
-    raise NotImplementedError("P4.1")
-
-
 def fit_c2(*args, **kwargs):
-    raise NotImplementedError("P4.1")
+    raise NotImplementedError("P4.2")
 
 
 def c2_scores(*args, **kwargs):
-    raise NotImplementedError("P4.1")
+    raise NotImplementedError("P4.2")
+
+
+def fit_pair_models(train, test, feats, seed=0):
+    """Per pair-season C0/C1. Each model scores ONLY its own pair-season's test laps (v1's bug was not doing this)."""
+    makers = {"C1-LR": lambda: LogisticRegression(C=0.3, max_iter=2000), "C1-LDA": LinearDiscriminantAnalysis,
+              "C1-SVM": lambda: SVC(C=1, gamma="scale"),
+              "C1-RF": lambda: RandomForestClassifier(300, min_samples_leaf=5, random_state=seed, n_jobs=8)}
+    out = []
+    for ps, g in train[train.pair_season.notna()].groupby("pair_season"):
+        t = test[test.pair_season == ps]
+        y = (g.driver == ps.split("_")[2]).to_numpy()
+        if len(g) < 100 or len(t) == 0 or y.all() or not y.any():
+            continue
+        for name, cols, make in [("C0", ["lap_time_s"], LogisticRegression)] + [(n, feats, m) for n, m in makers.items()]:
+            sc = StandardScaler().fit(g[cols]); m = make().fit(sc.transform(g[cols]), y); Z = sc.transform(t[cols])
+            s = m.predict_proba(Z)[:, 1] - 0.5 if name == "C1-RF" else m.decision_function(Z)
+            out.append(pd.DataFrame({"lap_uid": t.lap_uid.to_numpy(), "model": name, "s": s}))
+    return pd.concat(out, ignore_index=True)

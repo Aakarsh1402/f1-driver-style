@@ -115,6 +115,13 @@ def write_preds(df, exp_id, model, variant, fold, seed, subset=None, out=None):
     return f
 
 
+def _any_eligible(q, min_laps=20):
+    if len(q) == 0:
+        return False
+    t = _counts(q).groupby("pair_season").sum()
+    return bool(((t.nA >= min_laps) & (t.nB >= min_laps)).any())
+
+
 def summarise_exp(exp_id, laps, scored, subset=None, out=None, n_boot=1000, n_perm=1000):
     """Summarise every prediction file of one experiment into summary.csv (D4), one row per metric.
 
@@ -137,7 +144,11 @@ def summarise_exp(exp_id, laps, scored, subset=None, out=None, n_boot=1000, n_pe
             raise ValueError(f"{exp_id} {model}/{variant}/s{seed} scores some laps twice")
         e = join_laps(g[["lap_uid", "s"]], laps)
         for split, q in [("R", e[e.ses == "R"]), ("Q", e[e.ses == "Q"]), ("R_clean_air", e[(e.ses == "R") & e.clean_air])]:
-            r = summarise(q, n_boot=n_boot, n_perm=n_perm)
+            if not _any_eligible(q):                  # e.g. Q laps of a single fold; summarise needs >= 1
+                r = dict.fromkeys(["single", "single_lo", "single_hi", "pairs", "pairs_lo", "pairs_hi", "perm_p"],
+                                  np.nan) | dict(n_pair_seasons=0, n_laps=0, n_pairs=0)
+            else:
+                r = summarise(q, n_boot=n_boot, n_perm=n_perm)
             base = dict(exp_id=exp_id, model=model, variant=variant, seed=seed, split=split, perm_p=r["perm_p"],
                         n_pair_seasons=r["n_pair_seasons"], n_laps=r["n_laps"], n_pairs=r["n_pairs"],
                         git_commit=commit, date=date)
