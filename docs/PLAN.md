@@ -625,9 +625,9 @@ has new cards, so each person commits at least twice a week (the course's commit
 |---|---|---|---|
 | **W0** Wed 7 – Sun 11 Oct | P0.1–P0.3; P1.1 manifest + frozen T1/T2a splits; P1.2 downloader, then **start download A (2022–25) at once**. Then P2.1, P2.2, P2.4, P3.1, P4.1 and P4.2 on `--subset pilot` | P0.2; **start download B (2018–21)**; P5.1, P5.2 on the pilot subset | **Gate 1 Sun 11 Oct:** both downloads finished; Appendix G reproduced for E01–E03 |
 | **W1** 12 – 18 Oct | P1.3 merge, P1.4 QA; full P2.1–P2.4; P2.5 T2b/T3 files; full E01, E02; P4.3 (E05–E07); P2.3 braking zones | Full E03 (seed 0); P5.3 (CNN E05–E07, E23); P5.5 E10 | **Gate 2 Sun 18 Oct:** E01–E07, E10, E23 on full data |
-| **W2** 19 – 25 Oct | P4.4 E08 + E09; P8.1 E16 (C2); P6.1 mid-eval tables | P5.4 E04 (Transformer + InceptionTime-lite); P7.1 E11 SSL (overnight); P8.1 E16 (M1) | **Gate 3 Sun 25 Oct:** E04, E08, E09, E11, E16 in `summary.csv` |
-| **W3** 26 Oct – 1 Nov | **Mid-eval week.** Mon 26: freeze the mid-eval numbers; Tue 27: slides (P6.2); Wed 28: rehearsal (P6.3). Then P4.5 E15 | P7.2 E12 learning curves | **Mid-evaluation** (slot TBA) |
-| **W4** 2 – 8 Nov | P8.2 classical half (E17 C2, E18, E19) | P7.3 E13; P8.2 E17 (M1) | Q3 table exists |
+| **W2** 19 – 25 Oct | P4.4 E08 + E09; P6.1 mid-eval tables | P5.4 E04 (Transformer + InceptionTime-lite) | **Gate 3 Sun 25 Oct:** E04, E08, E09 in `summary.csv` |
+| **W3** 26 Oct – 1 Nov | **Mid-eval week.** Mon 26: freeze the mid-eval numbers; Tue 27: slides (P6.2); Wed 28: rehearsal (P6.3). Then P4.5 E15 | After the freeze: P7.1 E11 SSL (overnight) | **Mid-evaluation** (slot TBA) |
+| **W4** 2 – 8 Nov | P8.1 E16 (C2); P8.2 classical half (E17 C2, E18, E19) | P7.2 E12 learning curves; P8.1 E16 (M1); P7.3 E13; P8.2 E17 (M1) | Q3 table exists |
 | **W5** 9 – 15 Nov | Mon 9: P1.5, fetch the 2026 sessions done by Sun 8 Nov; P8.3 E25 (C2); P9.2 E21; P9.3 E22 | P8.3 E25 (M1); P9.1 E20; optional extras (P5.6 E26, P7.4 E14) only if Gate 3 was met on time; P10.1 seeds overnight | **Gate 4 Sun 15 Nov: experiments frozen.** Each person reviews the other's code |
 | **W6** 16 – 22 Nov | P10.2 tables and figures; P10.3 report, **full draft Sun 22 Nov** | E24 cost table; report §5, §6.3–6.6; P10.4 slide outline | Draft done before the exam week |
 | **W7** 23 – 30 Nov | Light (other end-sems): proofreading, figure fixes | Light: slide draft | — |
@@ -1306,12 +1306,12 @@ listed below. Tag `v1.0-results`.
 | E08 | Zone features | T1 | C1-LR, C2 | Table 1 | A | W2 | core |
 | E09 | Eigen-braking-zones | T1 | C3 | F-PCA | A | W2 | core |
 | E10 | Car confound | T4 | M1, C2 (unmasked) | F8 | N, A | W1 | never cut |
-| E11 | SSL pretraining | T1 | M4 | Table 3 | N | W2 | never cut |
-| E12 | Learning curves | T1 | C2, M1, M4 | F7 | N | W3 | never cut |
+| E11 | SSL pretraining | T1 | M4 | Table 3 | N | W3 | never cut |
+| E12 | Learning curves | T1 | C2, M1, M4 | F7 | N | W4 | never cut |
 | E13 | Style embedding | T1 | M5 | Table 3, F9 | N | W4 | core |
 | E14 | Augmentation / contrastive study | T1 | contrastive | backup slide | N | W5 | optional |
 | E15 | Nearest neighbour / DTW probe | T2b | C4 | F13 | A | W3 | core |
-| E16 | Unseen circuit + future season | T2a | C2, M1 | Table 1 column | A, N | W2 | core |
+| E16 | Unseen circuit + future season | T2a | C2, M1 | Table 1 column | A, N | W4 | core |
 | E17 | Q3 first-time pairings | T3 | C2, M1 × 2 variants | Table 4, F10 | A, N | W4 | never cut |
 | E18 | Q3 pair transfer (confounded first attempt) | T3-style | C1-LR | Table 4 note | A | W4 | core |
 | E19 | Stayer stability control | T3-style | C1-LR | Table 4 | A | W4 | core |
@@ -1402,10 +1402,10 @@ Ask Sai Aditya early about the expected format and length, and adjust this outli
 6. **Modern results.** CNN vs Transformer vs InceptionTime-lite vs classical, with CIs (F4) and cost.
 7. **Is it really style?** Clean air, race→quali, S/T/B-only, the grid ablation, the permutation p
    (F6).
-8. **Transfer so far.** Unseen circuit + future season (E16), and the first SSL results (E11).
-9. **What we changed from the proposal and why** (4 lines).
-10. **Plan to the final.**
-    - learning curves and the style embedding;
+8. **What we changed from the proposal and why** (4 lines).
+9. **Plan to the final.**
+    - SSL pretraining (E11), learning curves and the style embedding;
+    - unseen circuit + future season (E16);
     - Q3: first-time pairings (n ≈ 16) and the 2026 regulation reset (E25);
     - integrated-gradients track maps;
     - the timeline to the first week of December.
@@ -2302,7 +2302,7 @@ python scripts/60_tables.py
 **Mid-eval (end of October; numbers frozen Mon 26 Oct).**
 - [ ] Appendix G reproduced on the pilot subset (E01, E02, E03)
 - [ ] Full data built (Gate 2), and the Gate 3 experiments in `summary.csv`
-- [ ] E01–E07, E10, E23, E04, E08, E09, E11 and E16 in `summary.csv`
+- [ ] E01–E07, E10, E23, E04, E08 and E09 in `summary.csv`
 - [ ] A pace-only row in every table
 - [ ] Permutation p reported
 - [ ] Slides use numbers from `results/` only

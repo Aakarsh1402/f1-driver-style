@@ -150,3 +150,14 @@ the date, what was decided, why, and who agreed.
   - `style_uncentred` 0.816 / 0.784, and Q 0.687 / 0.689: session centring is worth about 5
     points on R and 10 on Q.
 - **Who:** Aakarsh.
+
+## 2026-10-13: mid-eval scope; E11 and E16 move after the freeze
+- **What:** E11 (SSL pretraining) now starts after the Mon 26 Oct freeze, and E12 (learning
+  curves, which needs E11) and E16 (unseen circuit + future season) move to W4. Gate 3 is
+  E04, E08 and E09. The mid-eval slides drop the "transfer so far" slide; E11 and E16 go under
+  "plan to the final".
+- **Why:** the mid-eval answers Q1 and Q2 in full: classical vs modern on unseen circuits, plus the
+  traffic, quali, feature and car controls. Transfer and data efficiency (E11, E12, E16, then Q3
+  and the 2026 reset) form the second half of the project and are presented at the final. This
+  also keeps W2 to the cards the mid-eval needs.
+- **Who:** Aakarsh.
