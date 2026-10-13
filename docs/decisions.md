@@ -121,3 +121,15 @@ the date, what was decided, why, and who agreed.
   2023 ALO/STR, GAS/OCO, RIC/TSU; 2025 ALB/SAI, HAM/LEC, LAW/VER, TSU/VER, COL/GAS. The pilot
   subset has none (it starts in 2023 with no earlier graph), so `--subset pilot` only prints.
 - **Who:** Aakarsh.
+
+## 2026-10-13: E01 and E02 on the full data; C2's λ = 0 there
+- **λ:** on the full data, fold 0's validation picks λ = 0 (0.8341; 1e-5 → 0.8312, 1e-4 → 0.8236,
+  1e-3 → 0.8063), not the pilot's 1e-5. The rule (§3.8) is the same, so the full-data E02 uses
+  λ = 0. With ~97k training laps per fold, the L2 term has little left to do.
+- **Results** (137,684 scored laps; R: 126,343 laps in 86 pair-seasons; 626 s on battery):
+  C0 0.520, C1-LR 0.872 [0.862, 0.880] / 0.944 pairs, C1-LDA 0.874, C1-SVM 0.862, C1-RF 0.855,
+  C2 0.836 [0.827, 0.843] / 0.922. Every §3.9 classical target holds: both branches ≥ 0.80,
+  pace-only ≤ 0.60, p ≤ 0.001, clean air within 0.3 points of all laps, Q ≥ 0.75 (C1-LR 0.787,
+  C2 0.775). All the C1 numbers are 1-3 points above the pilot's, which fits the larger
+  training sets.
+- **Who:** Aakarsh.
