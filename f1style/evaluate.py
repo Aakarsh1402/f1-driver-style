@@ -156,14 +156,28 @@ def summarise_exp(exp_id, laps, scored, subset=None, out=None, n_boot=1000, n_pe
             rows.append(dict(base, metric="pairs", value=r["pairs"], ci_lo=r["pairs_lo"], ci_hi=r["pairs_hi"]))
     new = pd.DataFrame(rows)[["exp_id", "model", "variant", "seed", "split", "metric", "value", "ci_lo", "ci_hi",
                               "perm_p", "n_pair_seasons", "n_laps", "n_pairs", "git_commit", "date"]]
-    f = root / "summary.csv"
+    _save_rows(root / "summary.csv", new)
+    return new
+
+
+def copy_split(exp_id, sources, split, subset=None, out=None):
+    """E05/E06: already-summarised experiments' rows for one split, filed again under exp_id (no retraining)."""
+    f = (out or results(subset)) / "summary.csv"
+    s = pd.read_csv(f)
+    new = s[s.exp_id.isin(sources) & (s.split == split)].assign(exp_id=exp_id)
+    if not len(new):
+        raise ValueError(f"{exp_id}: no {split} rows of {sources} in {f}; summarise them first")
+    _save_rows(f, new)
+    return new
+
+
+def _save_rows(f, new):
     if f.exists():                                    # a rerun replaces its own rows, nothing else
         old = pd.read_csv(f)
         key = ["exp_id", "model", "variant", "seed", "split", "metric"]
         old = old[~old.set_index(key).index.isin(new.set_index(key).index)]
         new = pd.concat([old, new], ignore_index=True)
     new.to_csv(f, index=False)
-    return new[new.exp_id == exp_id]
 
 
 def nway_metrics(p, laps):

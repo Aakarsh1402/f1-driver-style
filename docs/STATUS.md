@@ -21,7 +21,7 @@ One line per task card in docs/PLAN.md §6: `card | status | date | note`.
 | P3.2 Table generator | done | 2026-10-13 | pilot E01.md, E02.md = G3 |
 | P4.1 E01: pace baseline and per-pair classical models on T1 | done | 2026-10-13 | pilot = G3 (max diff 0.0005); full C1-LR 0.872, C0 0.520 |
 | P4.2 E02: global masked logistic regression (C2) | done | 2026-10-13 | pilot = G3 (λ 1e-5); full 0.836 (λ 0) |
-| P4.3 Classical controls (E05, E06, E07) | todo | | |
+| P4.3 Classical controls (E05, E06, E07) | done | 2026-10-13 | pilot E05/E06 = G3; full: clean air 0.870, Q 0.787, pedal-only 0.787 (C1-LR) |
 | P4.4 Zone features and eigen-braking-zones (E08, E09) | todo | | |
 | P4.5 E15: 1-NN and the DTW window sweep on T2b | todo | | |
 | P5.1 Torch dataset | todo | | |

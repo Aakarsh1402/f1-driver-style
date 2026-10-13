@@ -37,15 +37,17 @@ def cell(r, ci=True):
 
 def table(summary, exp):
     t = summary[summary.exp_id == exp]
+    cols = [(sp, n) for sp, n in SPLITS if sp in set(t.split)]        # E05/E06 hold one split each
+    main, name = cols[0]
     lines = [f"# {exp}", "", "Single-lap accuracy [95% circuit-bootstrap CI] / same-lap pair accuracy, pooled over the "
-             "test folds. p is the permutation p of the single-lap number on R.", "",
-             "| model | variant | seed | " + " | ".join(n for _, n in SPLITS) + " | p (R) | laps (R) |",
-             "|---|---|---|" + "---|" * len(SPLITS) + "---|---|"]
+             f"test folds. p is the permutation p of the single-lap number on {name}.", "",
+             "| model | variant | seed | " + " | ".join(n for _, n in cols) + f" | p ({name}) | laps ({name}) |",
+             "|---|---|---|" + "---|" * len(cols) + "---|---|"]
     order = lambda m: (m != "C0", m)                  # the pace-only row always comes first
     for (model, variant, seed), g in sorted(t.groupby(["model", "variant", "seed"]), key=lambda x: order(x[0][0])):
         by = {(r.split, r.metric): r for r in g.itertuples()}
-        cells = [cell({m: by.get((sp, m)) for m in ("single", "pairs")}, ci=(sp == "R")) for sp, _ in SPLITS]
-        r = by.get(("R", "single"))
+        cells = [cell({m: by.get((sp, m)) for m in ("single", "pairs")}, ci=(sp == main)) for sp, _ in cols]
+        r = by.get((main, "single"))
         p = "–" if r is None or pd.isna(r.perm_p) else ("≤ 0.001" if r.perm_p <= 1 / 1001 + 1e-12 else f"{r.perm_p:.3f}")
         lines.append(f"| {model} | {variant} | {seed} | " + " | ".join(cells) + f" | {p} | "
                      f"{'–' if r is None else f'{int(r.n_laps):,}'} |")

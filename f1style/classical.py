@@ -42,7 +42,7 @@ def c2_scores(X, W, a, b):                            # a, b: driver indices of 
     return L[np.arange(len(X)), a] - L[np.arange(len(X)), b]
 
 
-def fit_pair_models(train, test, feats, seed=0):
+def fit_pair_models(train, test, feats, seed=0, models=("C0", "C1-LR", "C1-LDA", "C1-SVM", "C1-RF")):
     """Per pair-season C0/C1. Each model scores ONLY its own pair-season's test laps (v1's bug was not doing this)."""
     makers = {"C1-LR": lambda: LogisticRegression(C=0.3, max_iter=2000), "C1-LDA": LinearDiscriminantAnalysis,
               "C1-SVM": lambda: SVC(C=1, gamma="scale"),
@@ -54,6 +54,8 @@ def fit_pair_models(train, test, feats, seed=0):
         if len(g) < 100 or len(t) == 0 or y.all() or not y.any():
             continue
         for name, cols, make in [("C0", ["lap_time_s"], LogisticRegression)] + [(n, feats, m) for n, m in makers.items()]:
+            if name not in models:
+                continue
             sc = StandardScaler().fit(g[cols]); m = make().fit(sc.transform(g[cols]), y); Z = sc.transform(t[cols])
             s = m.predict_proba(Z)[:, 1] - 0.5 if name == "C1-RF" else m.decision_function(Z)
             out.append(pd.DataFrame({"lap_uid": t.lap_uid.to_numpy(), "model": name, "s": s}))

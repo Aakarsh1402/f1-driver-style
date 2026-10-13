@@ -133,3 +133,20 @@ the date, what was decided, why, and who agreed.
   C2 0.775). All the C1 numbers are 1-3 points above the pilot's, which fits the larger
   training sets.
 - **Who:** Aakarsh.
+
+## 2026-10-13: classical controls E05-E07 (P4.3)
+- **E05/E06 are views, not runs.** `summarise_exp` already scores every model on R, Q and R clean
+  air, so E05 and E06 are E01/E02's clean-air and Q rows filed again under their own IDs
+  (`evaluate.copy_split`). M1's E05/E06 rows (P5.3) are added the same way from E03.
+- **E07's C2 λ** is chosen per feature family on fold 0's validation, as for E02. It is 0 for every
+  family on the full data (and on the pilot, except `style`, 1e-5).
+- **The uncentred variant** fills a missing feature with the session mean, as `centre` does.
+- **Full-data results** (C1-LR / C2 single-lap on R, then Q):
+  - `style` 0.872 / 0.836 (Q 0.787 / 0.775), equal to E01/E02 to every digit, as it should be;
+  - `pedal` (9) 0.787 / 0.768, and it holds on Q (0.746 / 0.744);
+  - `gear_rpm` (3) 0.789 / 0.716, but it drops most on Q (0.673 / 0.627): shift points depend
+    on the engine mode, and quali and race modes differ;
+  - `style_pace` (15) 0.876 / 0.843: pace adds under a point once style is in;
+  - `style_uncentred` 0.816 / 0.784, and Q 0.687 / 0.689: session centring is worth about 5
+    points on R and 10 on Q.
+- **Who:** Aakarsh.
