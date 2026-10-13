@@ -1,0 +1,109 @@
+"""Checks for f1style/evaluate.py (PLAN P3.1), on the pilot lap table with synthetic scores.
+
+    python scripts/02_build_dataset.py --subset pilot      (once)
+    python tests/test_evaluate.py
+"""
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from f1style import evaluate as ev, laps as lp, splits                        # noqa: E402
+from f1style.paths import proc                                                # noqa: E402
+
+laps = lp.load_laps(proc("pilot"))
+folds = splits.load_split("t1_folds.json")
+t0 = time.time(); sc = ev.scored_laps(laps, folds)
+print(f"scored set: {len(sc)} laps ({time.time() - t0:.1f} s), by split {sc.split.value_counts().to_dict()}")
+assert len(sc) == 44967 and sc.lap_uid.is_unique                                # Appendix G3
+
+
+def is_a(q):
+    return q.driver.to_numpy() == q.pair_season.str.split("_").str[2].to_numpy()
+
+
+def eligible_ref(q):
+    """The slow reference, restricted to pair-seasons with >= 20 laps of each driver (as summarise does)."""
+    ref = ev.pair_metrics(q).set_index("pair_season")
+    cnt = q.groupby(["pair_season", is_a(q)]).size().unstack()
+    return ref.loc[cnt.index[(cnt[True] >= 20) & (cnt[False] >= 20)]]
+
+
+# 1-5: the four synthetic score sets of the plan, each against the reference to 1e-9
+base = ev.join_laps(sc[sc.split == "R"][["lap_uid"]].assign(s=0.0), laps)
+A = is_a(base); rng = np.random.default_rng(1)
+cases = [("perfect", np.where(A, 1.0, -1.0)), ("flipped", np.where(A, -1.0, 1.0)), ("random", rng.normal(size=len(base))),
+         ("ties30", np.where(rng.random(len(base)) < 0.3, 0.0, np.where(A, 1.0, -1.0)))]
+res = {}
+for name, s in cases:
+    q = base.assign(s=s); t0 = time.time(); r = ev.summarise(q); dt = time.time() - t0
+    ref = eligible_ref(q)
+    assert abs(r["single"] - ref.single.mean()) < 1e-9 and abs(r["pairs"] - ref.pairs.mean()) < 1e-9, name
+    assert dt <= 30, f"{name}: summarise took {dt:.1f} s on {len(q)} laps"
+    res[name] = r
+    print(f"{name:8s} single {r['single']:.4f} [{r['single_lo']:.4f}, {r['single_hi']:.4f}] pairs {r['pairs']:.4f} "
+          f"p {r['perm_p']:.4f} | {r['n_laps']} laps, {r['n_pair_seasons']} pair-seasons | {dt:.1f} s, = reference")
+assert res["perfect"]["single"] == 1 and res["perfect"]["pairs"] == 1
+assert res["flipped"]["single"] == 0 and res["flipped"]["pairs"] == 0
+assert abs(res["random"]["single"] - 0.5) < 0.02 and res["random"]["perm_p"] > 0.05
+assert abs(res["ties30"]["single"] - 0.85) < 0.01
+assert res["perfect"]["perm_p"] == 1 / 1001                                     # the floor, "p <= 0.001"
+assert res["perfect"]["n_laps"] == 43313 and res["perfect"]["n_pair_seasons"] == 34   # Appendix G3
+q = ev.join_laps(sc[sc.split == "Q"][["lap_uid"]].assign(s=0.0), laps)
+r = ev.summarise(q.assign(s=np.where(is_a(q), 1.0, -1.0)), n_boot=10, n_perm=10)
+assert r["n_laps"] == 1520 and r["n_pair_seasons"] == 10, r                     # Appendix G3
+
+# 6: a lap whose teammate has no lap with the same key is left out of the pairs, not paired with anything
+q = base.assign(s=np.where(A, 1.0, -1.0))
+q = q[A | (np.random.default_rng(2).random(len(q)) > 0.3)]                     # drop ~30% of B's laps
+r = ev.summarise(q, n_boot=10, n_perm=10); ref = eligible_ref(q)
+assert r["n_pairs"] == ref.n_pairs.sum() < res["perfect"]["n_pairs"] and r["pairs"] == 1, (r, ref.n_pairs.sum())
+print(f"pairs without a partner skipped: {res['perfect']['n_pairs']} -> {r['n_pairs']} pairs")
+
+# 7: prediction files round trip, and a model that misses a scored lap is an error
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    for k in range(5):
+        f = ev.join_laps(sc[sc.fold == k][["lap_uid", "split"]].assign(s=0.0), laps)
+        good = np.where(is_a(f), 1.0, -1.0)
+        ev.write_preds(f.assign(s=good), "TEST", "good", "x", k, 0, out=tmp)
+        ev.write_preds(f.assign(s=-good), "TEST", "bad", "x", k, 0, out=tmp)
+    out = ev.summarise_exp("TEST", laps, sc, out=tmp, n_boot=20, n_perm=20).set_index(["model", "split", "metric"])
+    assert out.loc[("good", "R", "single"), "value"] == 1 and out.loc[("bad", "R", "single"), "value"] == 0
+    assert out.loc[("good", "R_clean_air", "single"), "n_laps"] < out.loc[("good", "R", "single"), "n_laps"]
+    ev.summarise_exp("TEST", laps, sc, out=tmp, n_boot=20, n_perm=20)           # a rerun replaces its rows
+    import pandas as pd
+    assert len(pd.read_csv(tmp / "summary.csv")) == 2 * 3 * 2
+    (tmp / "preds" / "TEST__bad__x__f4__s0.csv.gz").unlink()
+    try:
+        ev.summarise_exp("TEST", laps, sc, out=tmp, n_boot=20, n_perm=20)
+        raise AssertionError("a model with missing scored laps must raise")
+    except ValueError as e:
+        print("missing laps raise:", str(e)[:70], "...")
+
+# 8: N-way metrics on synthetic logits
+drivers = sorted(laps.driver.unique())
+q = laps[laps.lap_uid.isin(sc.lap_uid)].sample(3000, random_state=0)
+onehot = (q.driver.to_numpy()[:, None] == np.array(drivers)[None]).astype(float)
+P = q[["lap_uid"]].assign(**{f"logit_{d}": onehot[:, i] for i, d in enumerate(drivers)})
+m, conf = ev.nway_metrics(P, laps)
+assert m["top1"] == 1 and m["top3"] == 1 and np.isnan(m["teammate_share"])
+mate = {(ts, d): o for ts, g in laps.drop_duplicates(["team_session", "driver"]).groupby("team_session")
+        for d in g.driver for o in g.driver if o != d}
+wrong = np.array([[float(d == mate.get((ts, t))) for d in drivers] for ts, t in zip(q.team_session, q.driver)])
+m, _ = ev.nway_metrics(q[["lap_uid"]].assign(**{f"logit_{d}": 2 * wrong[:, i] + onehot[:, i] for i, d in enumerate(drivers)}), laps)
+assert m["top1"] == 0 and m["top3"] == 1 and m["teammate_share"] == 1 and 0 < m["chance_share"] < 0.1
+print(f"nway: one-hot -> top1 1.0; teammate ranked first -> top1 0, teammate share 1.0 (chance {m['chance_share']:.3f})")
+
+# 9: retrieval metrics on synthetic embeddings
+rng = np.random.default_rng(0); y = rng.integers(0, 20, 4000); ses = rng.integers(0, 40, 4000)
+Z = np.eye(20)[y] + 0.05 * rng.normal(size=(4000, 20))
+r = ev.retrieval_metrics(Z[:2000], y[:2000], Z[2000:], y[2000:], ses[2000:], n_query=500)
+assert r["knn10"] == 1 and r["map"] > 0.99, r
+r = ev.retrieval_metrics(rng.normal(size=(2000, 20)), y[:2000], rng.normal(size=(2000, 20)), y[2000:], ses[2000:], n_query=500)
+assert r["knn10"] < 0.15 and r["map"] < 0.15, r
+print("retrieval: clean embeddings -> knn10 1.0, mAP > 0.99; random -> both near chance")
+print("\nall evaluate checks passed")

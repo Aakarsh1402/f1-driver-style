@@ -1,33 +1,210 @@
 """The one evaluator every model goes through: scored laps, pair metrics, CIs, permutation test (PLAN §3.7, B6)."""
+import subprocess
+import time
+
+import numpy as np
+import pandas as pd
+
+from .paths import ROOT, results
 
 
-def scored_laps(*args, **kwargs):
-    raise NotImplementedError("P3.1")
+def scored_laps(laps, folds, min_train=100):
+    """T1 scored set: clean R/Q test laps whose pair-season has >= 100 clean R+S training laps in that fold."""
+    c = laps[laps.clean]; out = []
+    for k, f in folds.items():
+        n = c[c.ses.isin(["R", "S"]) & c.fold_group.isin(f["train"])].pair_season.value_counts()
+        te = c[c.fold_group.isin(f["test"]) & c.ses.isin(["R", "Q"]) & c.pair_season.isin(n.index[n >= min_train])]
+        out.append(pd.DataFrame({"lap_uid": te.lap_uid.to_numpy(), "fold": int(k), "split": te.ses.to_numpy()}))
+    return pd.concat(out, ignore_index=True)
 
 
-def pair_metrics(*args, **kwargs):
-    raise NotImplementedError("P3.1")
+def hit(x):                                           # a lap or pair is right if x > 0; a tie counts half
+    return (x > 0) + 0.5 * (x == 0)
 
 
-def summarise(*args, **kwargs):
-    raise NotImplementedError("P3.1")
+def pair_metrics(p):
+    """Reference (slow) version. p: pair_season, team_session, fold_group, driver, key, s (A minus B)."""
+    out = []
+    for ps, g in p.groupby("pair_season"):
+        isA = (g.driver == ps.split("_")[2]).to_numpy()
+        a = g[isA].set_index(["team_session", "key"]).s; b = g[~isA].set_index(["team_session", "key"]).s
+        j = a.to_frame("a").join(b.to_frame("b"), how="inner")
+        out.append(dict(pair_season=ps, single=0.5 * (hit(g.s[isA]).mean() + hit(-g.s[~isA]).mean()),
+                        pairs=hit(j.a - j.b).mean() if len(j) else np.nan, n=len(g), n_pairs=len(j)))
+    return pd.DataFrame(out)
 
 
-def pair_table(*args, **kwargs):
-    raise NotImplementedError("P3.1")
+def _counts(p):
+    """Per (fold_group, pair_season): laps and hits of A and B, same-lap pairs and pair hits."""
+    isA = p.driver.to_numpy() == p.pair_season.str.split("_").str[2].to_numpy()
+    p = p.assign(isA=isA, ok=hit(np.where(isA, p.s, -p.s)))
+    g = p.groupby(["fold_group", "pair_season", "isA"]).ok.agg(["size", "sum"]).unstack("isA", fill_value=0)
+    a = p[p.isA].set_index(["team_session", "key"]); b = p[~p.isA].set_index(["team_session", "key"])
+    j = a[["fold_group", "pair_season", "s"]].join(b[["s"]].rename(columns={"s": "sb"}), how="inner")
+    pr = j.assign(win=hit(j.s - j.sb)).groupby(["fold_group", "pair_season"]).win.agg(["size", "sum"])
+    st = pd.DataFrame({"nA": g[("size", True)], "cA": g[("sum", True)], "nB": g[("size", False)], "cB": g[("sum", False)]})
+    return st.join(pr.rename(columns={"size": "nP", "sum": "cP"})).fillna(0)
 
 
-def nway_metrics(*args, **kwargs):
-    raise NotImplementedError("P3.1")
+def _macro(M):                                        # M: (..., n_pair_seasons, 6) summed counts
+    with np.errstate(invalid="ignore", divide="ignore"):
+        single = 0.5 * (M[..., 1] / M[..., 0] + M[..., 3] / M[..., 2]); pairs = M[..., 5] / M[..., 4]
+    return np.nanmean(single, -1), np.nanmean(pairs, -1)
 
 
-def retrieval_metrics(*args, **kwargs):
-    raise NotImplementedError("P3.1")
+def summarise(p, n_boot=1000, n_perm=1000, seed=0, min_laps=20):
+    """Macro single-lap and same-lap-pair accuracy over eligible pair-seasons, circuit bootstrap CIs, permutation p."""
+    rng = np.random.default_rng(seed)
+    st = _counts(p); tot = st.groupby("pair_season").sum()
+    keep = tot.index[(tot.nA >= min_laps) & (tot.nB >= min_laps)]
+    st = st[st.index.get_level_values("pair_season").isin(keep)]
+    grp = st.index.get_level_values("fold_group").unique()
+    T = np.zeros((len(grp), len(keep), 6))
+    T[grp.get_indexer(st.index.get_level_values("fold_group")), keep.get_indexer(st.index.get_level_values("pair_season"))] = \
+        st[["nA", "cA", "nB", "cB", "nP", "cP"]].to_numpy()
+    single, pairs = _macro(T.sum(0))
+    W = rng.multinomial(len(grp), np.ones(len(grp)) / len(grp), size=n_boot)   # how often each circuit is drawn
+    bs, bp = _macro(np.einsum("bc,cpk->bpk", W, T))
+    q = p[p.pair_season.isin(keep)].reset_index(drop=True)                      # permutation test
+    ts = pd.factorize(q.team_session)[0]; code, names = pd.factorize(q.pair_season)
+    isA = q.driver.to_numpy() == names.str.split("_").str[2].to_numpy()[code]
+    sv = q.s.to_numpy(); pos, neg = hit(sv), hit(-sv)
+    order = np.argsort(ts, kind="stable"); null = np.empty(n_perm)
+    for k in range(n_perm):
+        perm = np.lexsort((rng.random(len(q)), ts))  # positions grouped by team-session, shuffled within
+        lab = np.empty(len(q), bool); lab[perm] = isA[order]                    # same label counts per team-session
+        ok = np.where(lab, pos, neg)
+        nA = np.bincount(code, lab, len(names)); cA = np.bincount(code, lab * ok, len(names))
+        nB = np.bincount(code, ~lab, len(names)); cB = np.bincount(code, ~lab * ok, len(names))
+        with np.errstate(invalid="ignore", divide="ignore"):
+            null[k] = np.nanmean(0.5 * (cA / nA + cB / nB))
+    return dict(single=single, single_lo=np.percentile(bs, 2.5), single_hi=np.percentile(bs, 97.5),
+                pairs=pairs, pairs_lo=np.nanpercentile(bp, 2.5), pairs_hi=np.nanpercentile(bp, 97.5),
+                perm_p=(1 + np.sum(null >= single)) / (n_perm + 1), n_pair_seasons=len(keep),
+                n_laps=int(T[..., [0, 2]].sum()), n_pairs=int(T[..., 4].sum()))
 
 
-def write_preds(*args, **kwargs):
-    raise NotImplementedError("P3.1")
+def join_laps(pred, laps):
+    """What summarise needs: the prediction joined to the lap table, key = lap for R/S and push_k for Q."""
+    p = pred.merge(laps[["lap_uid", "pair_season", "team_session", "fold_group", "driver", "ses", "lap", "push_k",
+                         "clean_air"]], on="lap_uid")
+    p["key"] = np.where(p.ses == "Q", p.push_k, p.lap)
+    return p
 
 
-def summarise_exp(*args, **kwargs):
-    raise NotImplementedError("P3.1")
+def pair_table(p, min_laps=20):
+    """Per pair-season accuracies (the rows behind the macro means), for per-pairing tables such as Q3."""
+    t = _counts(p).groupby("pair_season").sum()
+    with np.errstate(invalid="ignore", divide="ignore"):
+        t["single"] = 0.5 * (t.cA / t.nA + t.cB / t.nB); t["pairs"] = t.cP / t.nP
+    t["eligible"] = (t.nA >= min_laps) & (t.nB >= min_laps)
+    return t.reset_index()[["pair_season", "single", "pairs", "nA", "nB", "nP", "eligible"]]
+
+
+def git_commit():
+    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+
+
+def write_preds(df, exp_id, model, variant, fold, seed, subset=None, out=None):
+    """One prediction file per (exp, model, variant, fold, seed) (D3). df needs lap_uid, s and split."""
+    d = (out or results(subset)) / "preds"; d.mkdir(parents=True, exist_ok=True)
+    f = d / f"{exp_id}__{model}__{variant}__f{fold}__s{seed}.csv.gz"
+    df = df.assign(exp_id=exp_id, model=model, variant=variant, fold=int(fold), seed=int(seed))
+    cols = ["lap_uid", "s", "exp_id", "model", "variant", "fold", "seed", "split"]
+    df[cols + [c for c in df.columns if c.startswith("logit_")]].to_csv(f, index=False)
+    return f
+
+
+def summarise_exp(exp_id, laps, scored, subset=None, out=None, n_boot=1000, n_perm=1000):
+    """Summarise every prediction file of one experiment into summary.csv (D4), one row per metric.
+
+    Groups by (model, variant, seed); keeps the scored laps only, and a scored lap a model didn't score is
+    an error (every model is evaluated on the same set). Splits: R, Q and R_clean_air (derived from R)."""
+    root = out or results(subset)
+    files = sorted((root / "preds").glob(f"{exp_id}__*.csv.gz"))
+    if not files:
+        raise FileNotFoundError(f"no prediction files for {exp_id} in {root / 'preds'}")
+    P = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+    want = set(scored.lap_uid)
+    rows, commit, date = [], git_commit(), time.strftime("%Y-%m-%d %H:%M:%S")
+    for (model, variant, seed), g in P.groupby(["model", "variant", "seed"]):
+        g = g[g.lap_uid.isin(want)]
+        missing = want - set(g.lap_uid)
+        if missing:
+            raise ValueError(f"{exp_id} {model}/{variant}/s{seed} misses {len(missing)} scored laps, e.g. "
+                             f"{sorted(missing)[:3]}")
+        if g.lap_uid.duplicated().any():
+            raise ValueError(f"{exp_id} {model}/{variant}/s{seed} scores some laps twice")
+        e = join_laps(g[["lap_uid", "s"]], laps)
+        for split, q in [("R", e[e.ses == "R"]), ("Q", e[e.ses == "Q"]), ("R_clean_air", e[(e.ses == "R") & e.clean_air])]:
+            r = summarise(q, n_boot=n_boot, n_perm=n_perm)
+            base = dict(exp_id=exp_id, model=model, variant=variant, seed=seed, split=split, perm_p=r["perm_p"],
+                        n_pair_seasons=r["n_pair_seasons"], n_laps=r["n_laps"], n_pairs=r["n_pairs"],
+                        git_commit=commit, date=date)
+            rows.append(dict(base, metric="single", value=r["single"], ci_lo=r["single_lo"], ci_hi=r["single_hi"]))
+            rows.append(dict(base, metric="pairs", value=r["pairs"], ci_lo=r["pairs_lo"], ci_hi=r["pairs_hi"]))
+    new = pd.DataFrame(rows)[["exp_id", "model", "variant", "seed", "split", "metric", "value", "ci_lo", "ci_hi",
+                              "perm_p", "n_pair_seasons", "n_laps", "n_pairs", "git_commit", "date"]]
+    f = root / "summary.csv"
+    if f.exists():                                    # a rerun replaces its own rows, nothing else
+        old = pd.read_csv(f)
+        key = ["exp_id", "model", "variant", "seed", "split", "metric"]
+        old = old[~old.set_index(key).index.isin(new.set_index(key).index)]
+        new = pd.concat([old, new], ignore_index=True)
+    new.to_csv(f, index=False)
+    return new[new.exp_id == exp_id]
+
+
+def nway_metrics(p, laps):
+    """N-way driver identification (T4). p: lap_uid plus one logit_<DRV> column per driver.
+
+    Candidates are the drivers with laps in the lap's season. Returns top-1, top-3, the share of errors that
+    go to the teammate and its chance level 1/(n_season_drivers - 1), and the confusion matrix."""
+    drivers = np.array([c[len("logit_"):] for c in p.columns if c.startswith("logit_")])
+    q = p.merge(laps[["lap_uid", "driver", "year", "team_session"]], on="lap_uid")
+    L = q[[f"logit_{d}" for d in drivers]].to_numpy(float)
+    season = laps.groupby("year").driver.unique(); years = q.year.to_numpy()
+    allowed = np.zeros(L.shape, bool)
+    for y in np.unique(years):
+        allowed[years == y] = np.isin(drivers, season[y])
+    L[~allowed] = -np.inf
+    true = q.driver.map({d: i for i, d in enumerate(drivers)}).to_numpy()
+    rank = (L > L[np.arange(len(q)), true][:, None]).sum(1)
+    pred = drivers[L.argmax(1)]
+    mates = laps.drop_duplicates(["team_session", "driver"]).groupby("team_session").driver.agg(set)
+    wrong = pred != q.driver.to_numpy()
+    to_mate = np.array([pr in mates[ts] for pr, ts in zip(pred, q.team_session)])
+    return dict(top1=float((rank == 0).mean()), top3=float((rank < 3).mean()),
+                teammate_share=float(to_mate[wrong].mean()) if wrong.any() else np.nan,
+                chance_share=float(np.mean(1 / (allowed[wrong].sum(1) - 1))) if wrong.any() else np.nan,
+                n=len(q)), pd.crosstab(q.driver, pd.Series(pred, name="predicted"))
+
+
+def _unit(Z):
+    return Z / (np.linalg.norm(Z, axis=1, keepdims=True) + 1e-12)
+
+
+def retrieval_metrics(Z_train, y_train, Z_test, y_test, ses_test, k=10, n_query=5000, seed=0, chunk=500):
+    """Embedding metrics (M5), cosine similarity throughout.
+
+    knn10: label of each test lap = majority driver among its k nearest training laps.
+    map: mean average precision of 5,000 test queries (seed 0) against the test laps of other sessions,
+    where a lap of the same driver is a positive."""
+    Ztr, Zte = _unit(np.asarray(Z_train, np.float32)), _unit(np.asarray(Z_test, np.float32))
+    y_train, y_test, ses_test = map(np.asarray, (y_train, y_test, ses_test))
+    hits = []
+    for i in range(0, len(Zte), chunk):
+        nn = np.argpartition(-(Zte[i:i + chunk] @ Ztr.T), k, axis=1)[:, :k]
+        for row, y in zip(y_train[nn], y_test[i:i + chunk]):
+            vals, cnt = np.unique(row, return_counts=True)
+            hits.append(vals[cnt.argmax()] == y)
+    qi = np.sort(np.random.default_rng(seed).choice(len(Zte), min(n_query, len(Zte)), replace=False))
+    ap = []
+    for i in range(0, len(qi), chunk):
+        S = Zte[qi[i:i + chunk]] @ Zte.T
+        for r, q in enumerate(qi[i:i + chunk]):
+            g = ses_test != ses_test[q]                 # gallery: laps from other sessions
+            rel = (y_test[g] == y_test[q])[np.argsort(-S[r, g], kind="stable")]
+            if rel.any():
+                ap.append(np.mean(np.cumsum(rel)[rel] / (np.flatnonzero(rel) + 1)))
+    return dict(knn10=float(np.mean(hits)), map=float(np.mean(ap)), n_test=len(Zte), n_query=len(ap))
