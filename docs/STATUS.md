@@ -15,7 +15,7 @@ One line per task card in docs/PLAN.md §6: `card | status | date | note`.
 | P2.1 Lap table and R-lap arrays | done | 2026-10-13 | pilot = G1 exactly; full 181,865 relaxed in 138 s |
 | P2.2 Lap features check and centring | done | 2026-10-13 | pilot medians = G2; max NaN share 0.13% (full) |
 | P2.3 Braking zones | todo | | |
-| P2.4 Season tables and the teammate graph | todo | | |
+| P2.4 Season tables and the teammate graph | done | 2026-10-13 | pilot = G4; full 95 pair-seasons, 30 movers, 11 predictable |
 | P2.5 T2b and T3 split files | todo | | |
 | P3.1 `evaluate.py` | todo | | |
 | P3.2 Table generator | todo | | |

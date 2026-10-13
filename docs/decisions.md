@@ -74,3 +74,22 @@ the date, what was decided, why, and who agreed.
   exceptions at the telemetry step are 2018 Bahrain (above) and 2021 R20 R, which loses 57% of its
   laps there; P1.4 looks at it.
 - **Who:** Aakarsh.
+
+## 2026-10-13: lineups on the full data (P2.4)
+- **Pilot:** 35 pair-seasons, 35 edges and the 6 movers of Appendix G4, all in 2025; no
+  predictable pairing, as expected.
+- **Full data:** 95 pair-seasons, 30 movers (plan: ~26), 58 first-time pairings, 12 linked, **11
+  predictable** (plan: ~16), 10 of them with a mover (plan: ~12). The plan's numbers were
+  season-level estimates from v1. The per-session definitions in §3.5 give these instead:
+  - Movers include drivers whose "previous season" was a substitute stint, because any
+    team-sessions count towards the primary lineage: de Vries (2022 Williams, 2 team-sessions,
+    then 2023 AlphaTauri) and Hülkenberg (2022 Aston Martin, 4, then 2023 Haas). Returning drivers
+    who skipped a year count too (Alonso 2018 McLaren → 2021 Alpine; Kubica 2019 Williams → 2021
+    Alfa Romeo).
+  - Of the 46 unlinked first-time pairings, 10 are in 2018 (no earlier data) and 20 involve a
+    rookie. The other 16 are unlinked because the early graph is sparse: each 2018 team is its own
+    component, so e.g. 2019 Gasly/Verstappen and 2021 Leclerc/Sainz have no path yet.
+  - One linked pairing has a driver with under 200 earlier clean laps.
+- Hand checks pass: 2019 Gasly/Albon swap after R12; 2023 AlphaTauri de Vries R01-R10, Ricciardo
+  R11-R22 (7 rounds, the wrist injury), Lawson R13-R17; 2025 Lawson/Tsunoda swap after R02.
+- **Who:** Aakarsh.
