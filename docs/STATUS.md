@@ -43,6 +43,11 @@ One line per task card in docs/PLAN.md §6: `card | status | date | note`.
 | P9.1 E20: integrated gradients (M6) | todo | | |
 | P9.2 E21: single-zone accuracy (classical) | todo | | |
 | P9.3 E22 and case studies | todo | | |
+| P11.1 E28: do long-term teammates converge? | todo | | |
+| P11.2 E29: consistency, pace and a per-lap risk index | todo | | |
+| P11.3 E27: does a driver's style drift? | todo | | |
+| P11.4 E30: is style more or less distinctive in the rain? | todo | | |
+| P11.5 E30 case studies: what set the best wet drives apart? | todo | | |
 | P10.1 Freeze and final runs | todo | | |
 | P10.2 Tables and figures | todo | | |
 | P10.3 Report | todo | | |

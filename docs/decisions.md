@@ -161,3 +161,38 @@ the date, what was decided, why, and who agreed.
   and the 2026 reset) form the second half of the project and are presented at the final. This
   also keeps W2 to the cards the mid-eval needs.
 - **Who:** Aakarsh.
+
+## 2026-10-14: four added questions (Q6–Q9) as phase P11
+- **What:** the four "questions we could still add" in `research_questions.pdf` become cards
+  P11.1–P11.5 (E27–E30):
+  - style drift within a season and across years, including "same driver or same car?" (E27);
+  - teammate convergence over long pairings (E28);
+  - consistency against pace, with a per-lap risk index: commitment `C` from the zone features,
+    plus atypical throttle lifts `K` (E29);
+  - wet weather, with case studies of the best wet drives (E30).
+- **When:**
+  - E28 is in W2. It needs only E01 (and E03's predictions), and its first look goes on a
+    mid-eval backup slide.
+  - E29 and the E30 wet-lap work come in W3, after the freeze.
+  - E27 comes in W4, next to E19, whose code it extends to gaps of 2 and 3 years.
+  - The case studies come in W5, after the 2026 fetch.
+  - All of them come before Gate 4.
+- **Why the rest wait for the mid-eval:** they build on the zone features (P2.3), the T1 models
+  and E19, and the mid-eval is about Q1 and Q2.
+- **Measured to size them:**
+  - 25 teammate pairs share ≥ 2 seasons and 9 share ≥ 3;
+  - 35 sessions have ≥ 40 laps on intermediates or wets.
+- **`wet_clean`.** Of 9,705 wet relaxed laps, §3.3 keeps 2,593 as clean. In a drying race the
+  107% rule compares wet laps with a slick lap and drops them all (2019 German GP: 411 → 0;
+  Canada 2024: 657 → 0; Silverstone 2025: 300 → 0). So E30 gets `wet_clean`, with `best` taken
+  per tyre class. §3.3 itself is unchanged.
+- **Found on the way:** `Deleted` is False on every lap. FastF1 fills it from the race-control
+  messages, which P1.2 didn't load. So §3.3's `deleted` check never fires, and laps deleted for
+  track limits are among the clean laps.
+  - I left §3.3 as it is, since every result so far uses it.
+  - P11.2 fetches the messages for the 2022–25 Q sessions only to validate the risk index:
+    deleted laps should score higher.
+- **2026:** §3.1 now also lets P11.5's descriptive case studies use the 2026 files. Those are the
+  rain-hit race at Sepang on 4 Oct, and Antonelli's win from 19th at Monza on 6 Sep, which was dry
+  and is kept as a contrast. T1–T4 stay 2018–25.
+- **Who:** Aakarsh. Neel owns P11.4 and P11.5.

@@ -2,7 +2,7 @@
 
 Aakarsh Mishra (2024111007) · Neel Rajesh (2024102007) · SMAI Monsoon 2026
 
-**Version 2, Wed 7 Oct 2026; dates and scope updated Thu 8 Oct after the TA email.** Version 1 (25 Sep) is kept next to this file as
+**Version 2, Wed 7 Oct 2026; dates and scope updated Thu 8 Oct after the TA email; four added questions (Q6–Q9, phase P11) on Wed 14 Oct.** Version 1 (25 Sep) is kept next to this file as
 `IMPLEMENTATION_PLAN_v1_2026-09-25.md`. For v2, every step up to and including the first models was
 re-run end to end on real data, following this document literally (§2.2). The Appendix B code was
 then executed exactly as printed here (Appendix G). The fixes those runs produced are listed in §0.3.
@@ -65,6 +65,7 @@ out under **your** name from **your** laptop, never the agent's (§4.5).
 | 15 | Two-class macro-F1 alongside balanced accuracy | Dropped | It's redundant with balanced accuracy per pair-season |
 | 16 | Mid-eval 10 or 17 Oct; final assumed 14 Nov | **Mid-eval at the end of October, final in the first week of December** (TA email, 7 Oct). Calendar rebuilt (§5) | TA email |
 | 17 | 2026 out of scope; M1b, M3 and E14 optional | With ~3 more weeks: **E25, the 2026 regulation reset**, added; M1b back in E04 (B11b); M3 (E26) and E14 optional in W5 | 2026 sessions load unchanged (§2.2 row 13); InceptionTime-lite costs ~83 s per 30k-lap epoch (row 14) |
+| 18 | `research_questions.pdf` listed four questions "we could still add" | **Added as phase P11 (E27–E30):** style drift, teammate convergence, consistency and pace with a per-lap risk index, and wet weather with race case studies. E28 comes before the mid-eval, the rest after it | 25 pairs share ≥ 2 seasons (9 share ≥ 3); 35 sessions have ≥ 40 wet laps, but §3.3 keeps only 2,593 of the 9,705 wet relaxed laps (P11.4) |
 
 ---
 
@@ -78,6 +79,14 @@ never seen? And does a driver's signature follow them into a new car?
 | **Q1** | Same car, same session: who drove this lap? | Classify each lap as teammate A or B. Required controls: pace-only baseline, clean-air laps, race→quali transfer, no-gear/RPM ablation, car confound (N-way) |
 | **Q2** | Does it work on unseen circuits, and on unseen seasons? | 5-fold split grouped by circuit; then unseen circuit **and** future season |
 | **Q3** | Does style follow a driver to a new team? | Predict **first-time pairings** (e.g. HAM–LEC 2025) with a model trained only on earlier seasons, through the driver–teammate graph |
+
+**Added on 14 Oct (phase P11).** These are numbered after Q4 ("where style lives") and Q5
+("classical or modern") in `research_questions.pdf`.
+- **Q6:** does a driver's style drift, within a season and across years?
+- **Q7:** do long-term teammates become harder to tell apart?
+- **Q8:** is the faster teammate also the more consistent one, and how much risk does each lap
+  take?
+- **Q9:** is style more or less distinctive in the rain, and what set the best wet drives apart?
 
 **Two branches, same inputs, same splits, same evaluation code.**
 - **Classical (30%).**
@@ -174,8 +183,8 @@ never seen? And does a driver's signature follow them into a new car?
 Change these only through `docs/decisions.md`: date, what, why, who agreed.
 
 ### 3.1 Data scope and circuit keys
-- **Seasons** 2018–2025 for every benchmark (T1–T4). **2026** is used only by E25, in separate files
-  (P1.5), so nothing from 2026 can enter T1–T4.
+- **Seasons** 2018–2025 for every benchmark (T1–T4). **2026** is used only by E25 and by the
+  descriptive case studies of P11.5, in separate files (P1.5), so nothing from 2026 can enter T1–T4.
 - **Sessions** are the FastF1 sessions named `Race`, `Qualifying` and `Sprint`, coded **R**, **Q**
   and **S**.
 - Out of scope:
@@ -256,6 +265,10 @@ Exact pilot-subset counts are in Appendix G.
 - gear outside 0..8 → NaN → forward-fill then back-fill;
 - brake stays 0/1;
 - DRS is dropped.
+
+**Wet laps (E30 only).** P11.4 adds `wet_clean`: the same filters, but with `best` taken per tyre
+class. A drying race's best lap is on slicks, so the 107% rule otherwise drops nearly every wet lap. Nothing
+else uses `wet_clean`.
 
 ### 3.4 Representations
 - **R-lap.** 1024 points, evenly spaced on relative distance, with bin centres `(i + 0.5)/1024`.
@@ -433,6 +446,13 @@ classical model C2, so the two branches differ only in the representation.
   car-agnostic variant, as for Q3.
 - **Interpretability:** Spearman between integrated-gradients zone mass and single-zone classical
   accuracy, per (pair-season, circuit), reported as a distribution.
+- **Added questions (Q6–Q9, P11):** reported whatever they show. A claim needs its sign test at
+  p < 0.05:
+  - over pair-seasons for E27 (a) and E29;
+  - over pairs for E27 (b) and E28;
+  - over drivers for E27 (c).
+
+  E30 and the case studies are descriptive.
 
 ### 3.10 Seeds, threads, power
 - **Seeds.** Seed 0 during development. Final deep-model numbers are mean ± sd over seeds {0, 1, 2}.
@@ -532,6 +552,8 @@ f1-driver-style/
 | `metric.py` | N | `triplet_batch(...)`, `train_triplet(...)`, `prototype_scores(...)` |
 | `attribution.py` | N | `integrated_gradients(model, x, base, a, b, steps=32)` (B9), `zone_mass(ig, zone_rel, length_m)` |
 | `plots.py` | A+N | `track_map(...)`, `bar_with_ci(...)`, `learning_curve(...)`. One shared style (§9.3) |
+| `risk.py` | A | `stints(laps)`, `lap_consistency(laps)`, `corner_consistency(zf)`, `commitment(zf)`, `corrections(laps, X)`, `risk_index(...) -> DataFrame[lap_uid, C, K, risk]`, `q_segments(laps)` (P11.2) |
+| `wet.py` | N | `wet_flags(laps)`, `wet_clean(laps) -> bool Series` (§3.3 flags re-derived from the raw sessions, `best` per tyre class; P11.4) |
 
 ### 4.4 Conventions
 - **IDs** exactly as in §3.5. Build ID strings only in `ids.py` and `lineups.py`.
@@ -625,10 +647,10 @@ has new cards, so each person commits at least twice a week (the course's commit
 |---|---|---|---|
 | **W0** Wed 7 – Sun 11 Oct | P0.1–P0.3; P1.1 manifest + frozen T1/T2a splits; P1.2 downloader, then **start download A (2022–25) at once**. Then P2.1, P2.2, P2.4, P3.1, P4.1 and P4.2 on `--subset pilot` | P0.2; **start download B (2018–21)**; P5.1, P5.2 on the pilot subset | **Gate 1 Sun 11 Oct:** both downloads finished; Appendix G reproduced for E01–E03 |
 | **W1** 12 – 18 Oct | P1.3 merge, P1.4 QA; full P2.1–P2.4; P2.5 T2b/T3 files; full E01, E02; P4.3 (E05–E07); P2.3 braking zones | Full E03 (seed 0); P5.3 (CNN E05–E07, E23); P5.5 E10 | **Gate 2 Sun 18 Oct:** E01–E07, E10, E23 on full data |
-| **W2** 19 – 25 Oct | P4.4 E08 + E09; P6.1 mid-eval tables | P5.4 E04 (Transformer + InceptionTime-lite) | **Gate 3 Sun 25 Oct:** E04, E08, E09 in `summary.csv` |
-| **W3** 26 Oct – 1 Nov | **Mid-eval week.** Mon 26: freeze the mid-eval numbers; Tue 27: slides (P6.2); Wed 28: rehearsal (P6.3). Then P4.5 E15 | After the freeze: P7.1 E11 SSL (overnight) | **Mid-evaluation** (slot TBA) |
-| **W4** 2 – 8 Nov | P8.1 E16 (C2); P8.2 classical half (E17 C2, E18, E19) | P7.2 E12 learning curves; P8.1 E16 (M1); P7.3 E13; P8.2 E17 (M1) | Q3 table exists |
-| **W5** 9 – 15 Nov | Mon 9: P1.5, fetch the 2026 sessions done by Sun 8 Nov; P8.3 E25 (C2); P9.2 E21; P9.3 E22 | P8.3 E25 (M1); P9.1 E20; optional extras (P5.6 E26, P7.4 E14) only if Gate 3 was met on time; P10.1 seeds overnight | **Gate 4 Sun 15 Nov: experiments frozen.** Each person reviews the other's code |
+| **W2** 19 – 25 Oct | P4.4 E08 + E09; P11.1 E28 teammate convergence (first look); P6.1 mid-eval tables | P5.4 E04 (Transformer + InceptionTime-lite) | **Gate 3 Sun 25 Oct:** E04, E08, E09 in `summary.csv`; the E28 table |
+| **W3** 26 Oct – 1 Nov | **Mid-eval week.** Mon 26: freeze the mid-eval numbers; Tue 27: slides (P6.2); Wed 28: rehearsal (P6.3). Then P4.5 E15; P11.2 E29 consistency, pace and the risk index | After the freeze: P7.1 E11 SSL (overnight); P11.4 E30 wet laps | **Mid-evaluation** (slot TBA) |
+| **W4** 2 – 8 Nov | P8.1 E16 (C2); P8.2 classical half (E17 C2, E18, E19); P11.3 E27 style drift | P7.2 E12 learning curves; P8.1 E16 (M1); P7.3 E13; P8.2 E17 (M1) | Q3 table exists |
+| **W5** 9 – 15 Nov | Mon 9: P1.5, fetch the 2026 sessions done by Sun 8 Nov; P8.3 E25 (C2); P9.2 E21; P9.3 E22 | P8.3 E25 (M1); P9.1 E20; P11.5 wet-race case studies; optional extras (P5.6 E26, P7.4 E14) only if Gate 3 was met on time and P11.5 is done; P10.1 seeds overnight | **Gate 4 Sun 15 Nov: experiments frozen.** Each person reviews the other's code |
 | **W6** 16 – 22 Nov | P10.2 tables and figures; P10.3 report, **full draft Sun 22 Nov** | E24 cost table; report §5, §6.3–6.6; P10.4 slide outline | Draft done before the exam week |
 | **W7** 23 – 30 Nov | Light (other end-sems): proofreading, figure fixes | Light: slide draft | — |
 | **W8** Tue 1 Dec → final | P10.5 repo cleanup; rehearsal; final report | P10.4 slides + video; fresh-clone check | **Final evaluation** (slot TBA) |
@@ -766,7 +788,7 @@ naming the card.
   that.
 - Commit: `Add 1.4 data quality report and cleaning funnel`
 
-**P1.5 The 2026 season (for E25 only).** Owner A. Needs: P1.2, P2.1. Run on Mon 9 Nov.
+**P1.5 The 2026 season (for E25 and the P11.5 case studies).** Owner A. Needs: P1.2, P2.1. Run on Mon 9 Nov.
 - Out:
   - `data/manifest_2026.csv` (D1 schema; `in_pilot=False`, `machine=A`);
   - the raw files in `data/raw/`;
@@ -1130,7 +1152,8 @@ can't explain counts as plagiarism.
     s = cos(z, p_A) − cos(z, p_B) → `evaluate`;
   - 10-NN accuracy and retrieval mAP (§3.7);
   - figure F9: a 2-D PCA of the prototypes, with teammates joined by lines.
-- Out: `f1style/metric.py`, `scripts/31_metric.py --exp E13`, figure F9.
+- Out: `f1style/metric.py`, `scripts/31_metric.py --exp E13`, figure F9, and the driver-season
+  prototypes in `runs/E13/prototypes.csv` (for P11.3 (c)).
 - Done when: prototype-score predictions for 5 folds, plus `knn10` and `map` rows, are in `summary.csv`.
 - Commit: `Add 7.3 triplet style embedding with teammate hard negatives`
 
@@ -1188,7 +1211,8 @@ Gate 3 was met on time.
   3. Group drivers as control (same teammate), new teammate in the same team, or moved team. The
      pilot showed the confound: RUS vs ANT 0.10.
 - **E19 (control).** Stayers: a pair (lineage, A, B) present in y and y+1.
-  - Train C1-LR on all their clean R laps in y, and test on y+1.
+  - Train C1-LR on all their clean R laps in y, and test on y+1. Write it with a gap k (default
+    1): P11.3 reuses it for k = 2, 3.
   - Compare with the pair's T1 accuracy in y+1 (e.g. VER–PER across the 2022 regulation change).
 - Out: `scripts/40_q3.py --exp E17 E18 E19`, `results/tables/E17.md` (one row per pairing × model × variant),
   `E18.md`, `E19.md`, figure F10.
@@ -1257,6 +1281,224 @@ Gate 3 was met on time.
 - Done when: the Spearman distribution (median, IQR, share > 0) is reported.
 - Commit: `Add 9.3 agreement between learned and hand-built corner importance`
 
+### Phase P11: added questions (Q6–Q9)
+
+Added on Wed 14 Oct from the "questions we could still add" in `research_questions.pdf`. They are
+numbered after that document's Q4 ("where style lives") and Q5 ("classical or modern"). They reuse
+the lap table, the zone features and the T1 models, and each takes one or two days. In the calendar
+P11 comes before P10; it is numbered 11 only because P10 already existed.
+
+Measured on 14 Oct to size them:
+- **Long pairings.** 25 teammate pairs share ≥ 2 seasons, and 9 of them share ≥ 3:
+  - HAM–BOT 2018–21, VER–PER 2021–24, LEC–SAI 2021–24;
+  - GIO–RAI 2019–21, GRO–MAG 2018–20, BOT–ZHO 2022–24;
+  - HAM–RUS 2022–24, ALO–STR 2023–25, NOR–PIA 2023–25.
+- **Wet laps.** 35 sessions have ≥ 40 relaxed laps on intermediates or wets (16 R, 16 Q, 3 S).
+  - In all, 9,705 relaxed laps are wet, but §3.3 keeps only 2,593 of them as clean.
+  - The 107% rule measures against the session's best lap, which in a drying race is on slicks, so
+    it drops nearly every wet lap: 2019 German GP 411 wet relaxed laps, 0 clean; Canada 2024 657, 0;
+    Silverstone 2025 300, 0.
+  - P11.4 fixes this, for E30 only.
+- **Track limits.** The `Deleted` column is False on every lap of every session. FastF1 fills it
+  from the race-control messages, which P1.2 did not load. So §3.3's `deleted` check never fires,
+  and laps deleted for track limits sit among the clean laps. P11.2 fetches the messages to
+  validate its risk index.
+
+**P11.1 E28: do long-term teammates converge?** Owner A. Needs: P4.1 (and P5.2 for the M1
+measure). Week W2, before the mid-eval; a first look goes on a backup slide.
+- Pairs: every (A, B) that shares ≥ 2 seasons (25 pairs).
+- Three measures per pair-season:
+  1. **Fixed-budget accuracy.** C1-LR on centred `STYLE` with the T1 folds, as in E01, but with
+     each pair-season's training laps subsampled to 250 per driver per fold (`default_rng(0)`).
+     Without that, a season with more races looks more separable just from having more data. A
+     pair-season-fold with fewer laps is skipped. Add a `max_per_driver` option to
+     `classical.fit_pair_models` for this.
+  2. **Distance.** The Mahalanobis distance between the two drivers' mean centred `STYLE` vectors,
+     with the pooled within-driver covariance, and a bootstrap CI over sessions. It needs no
+     training.
+  3. **M1.** The pair-season's single-lap accuracy in E03's predictions, once E03 exists. There is
+     no retraining.
+- **Test.** Per pair, take the OLS slope of each measure against years together. Report the mean
+  slope with a bootstrap CI over pairs, and a sign test over the 25 pairs. Convergence predicts
+  slopes below 0.
+- Also, descriptively:
+  - **within a season:** measure 2 in the first half against the second half, for every
+    pair-season;
+  - **a new teammate:** a driver's separation from the old teammate in their last year together,
+    against the new teammate in their first year. The cases are HAM: BOT 2021 → RUS 2022; NOR: RIC
+    2022 → PIA 2023; LEC: SAI 2024 → HAM 2025; SAI: LEC 2024 → ALB 2025; VER: PER 2024 → TSU 2025.
+- **Caveat** for the table notes: years together come with car changes and with experience. For
+  example, the 2022 regulations fall inside VER–PER and LEC–SAI. One pair is not evidence; the sign
+  test over pairs is.
+- Out: `scripts/70_questions.py --exp E28`, `results/tables/E28.md`, figure F15 (measure 1
+  against years together, one line per pair with ≥ 3 seasons).
+- Done when: every pair has a slope for measures 1 and 2, and for 3 once E03 exists; the sign-test
+  p is in the table.
+- Commit: `Add 11.1 teammate convergence over long pairings`
+
+**P11.2 E29: consistency, pace and a per-lap risk index.** Owner A. Needs: P2.3, P4.1. Week W3,
+after the rehearsal.
+- **Consistency**, per (driver, session), R and S only, on clean-air clean laps (≥ 8 of them):
+  - **`sd_lap`:** the robust SD (1.4826 × MAD) of the residuals of `lap_time_s` after a linear fit on
+    `tyre_life` within each stint (a run of one compound with rising `tyre_life`). This removes fuel
+    burn and tyre wear together.
+  - **`sd_corner`:** the mean over zones of the SD, across the driver's laps, of `brake_onset_m`,
+    `v_apex` and `thr_on_m`. Each SD is divided by that (session, zone)'s SD over all drivers, so
+    below 1 means steadier than the field's spread.
+- **Risk index**, per clean lap of R, Q and S. It has two parts and a sum:
+  - **Commitment `C`.** For each zone of the lap, take the percentile rank of late braking
+    (−`brake_onset_m`), apex speed (`v_apex`) and early throttle (−`thr_on_m`) among all clean
+    laps of that session and zone. `C` is the mean over the lap's zones.
+    - 0.5 means the field's median lap. Near 1 means braking later, carrying more speed and getting
+      back on the throttle earlier than almost anyone that day.
+    - In R, `C` rises over a race as the fuel burns, so R comparisons stay within a session, between
+      teammates.
+  - **Corrections `K`.** The number of atypical lifts on the 1024 grid.
+    - A lift is the throttle falling from ≥ 80% to ≤ 50% and back to ≥ 80% within 100 m, with the
+      brake off. That catches a snap or a moment. It does not catch lift-and-coast, which never comes
+      back on the throttle before the braking zone.
+    - A lift is atypical if fewer than 20% of the session's clean laps lift within ±25 m of the same
+      place. This removes the corners where everyone lifts.
+  - **`risk` = ½ (z(C) + z(K))**, with the z-scores taken within the session. `C`, `K` and `risk`
+    are all kept: `C` is partly pace by construction, and `K` isn't.
+  - **Line margin** (a try; keep it only if it works). This is the lateral offset of the lap's X/Y
+    from the session's median line at each corner exit, towards the outside, i.e. how much of the
+    track the lap used. Use it only if the position data resolve a line to about 1 m: first check, on
+    3 sessions, that one driver's laps along a straight scatter by less than that. Record the check
+    in `docs/decisions.md` either way.
+- **Validation** (in the table notes, whatever it shows):
+  - **Track limits.** Fetch the race-control messages for the 2022–25 Q sessions with FastF1
+    `load(laps=False, telemetry=False, weather=False, messages=True)`, under the downloader's budget.
+    Measure the calls on one session first. Mark the laps deleted for track limits. Within the same
+    driver and Q session, deleted laps should have a higher `risk` than the kept ones: report the AUC
+    with a bootstrap CI over sessions.
+  - **Pole laps.** Split each Q session into Q1/Q2/Q3 at the two longest gaps between lap end times.
+    Give each pole lap's `risk` rank among that session's Q3 laps, and table the 10 riskiest pole laps
+    of 2018–25 with their `C` and `K`.
+- **Questions:**
+  1. **Is the faster teammate also the more consistent one?** "Faster" means the lower median
+     clean-air lap time in the team-session.
+     - Per pair-season, take the share of team-sessions where the faster driver has the lower
+       `sd_lap`, and separately the lower `sd_corner`.
+     - Run a sign test of (share − 0.5) over pair-seasons.
+     - Compute the Spearman correlation between the pace gap and the consistency gap over
+       team-sessions, with a bootstrap over pair-seasons.
+  2. **Does the faster teammate take more risk?** The same test, with `K` and `risk`.
+  3. **Who commits without corrections?** Plot `C` against `K` per driver, with E27's named drivers
+     labelled.
+- Out:
+  - `f1style/risk.py` (`stints`, `lap_consistency`, `corner_consistency`, `commitment`,
+    `corrections`, `risk_index`, `q_segments`);
+  - `scripts/70_questions.py --exp E29`;
+  - `data/processed/lap_risk.csv.gz` (`lap_uid, C, K, risk`);
+  - `results/tables/E29.md` and `E29_pole_laps.md`;
+  - figures F16 (pace gap against consistency gap) and F17 (`C` against `K` per driver).
+- Done when:
+  - every clean lap has `C`, `K` and `risk`;
+  - both sign tests are reported;
+  - the validation result is in the table notes, or why it could not run.
+- Commit: `Add 11.2 consistency, pace and a per-lap risk index`
+
+**P11.3 E27: does a driver's style drift?** Owner A; N adds the M5 view. Needs: P11.1, P8.2
+(E19's code). Week W4.
+- **(a) Within a season.** This covers every pair-season with ≥ 8 races in which both drivers have
+  ≥ 10 clean R laps.
+  1. Order the races by round. "Early" is the first half and "late" the second.
+  2. Train C1-LR (as in E01) on early and test on late (forward), and the reverse (backward).
+  3. Control: train on odd-numbered races and test on even ones, and the reverse (interleaved: the
+     same sizes, but no time gap).
+  4. Subsample the training laps so that all four training sets have the same size per driver
+     (`default_rng(0)`).
+  5. Drop test races at a circuit that is already among the training races, so every variant tests
+     unseen circuits, as T1 does.
+  6. Drift = interleaved − mean(forward, backward), per pair-season. Report the mean with a bootstrap
+     CI over pair-seasons, and a sign test.
+- **(b) Across years, for pairs that stay together.** This covers every (A, B) together in y and
+  y+k, for k = 1, 2, 3.
+  - Use the T1 folds with 250 laps per driver per fold, as in E28. Train on the pair's y laps at the
+    fold's train groups, and test on their y+k laps at the fold's test groups.
+  - Retention(k) = that accuracy ÷ E28's fixed-budget accuracy in y+k. The denominator is the same
+    unseen-circuit test, but trained on the same season.
+  - Plot the mean over pairs against k, with a bootstrap CI (F18). Mark the pairs that cross the
+    2021→2022 regulation change.
+  - E19 is the k = 1 case with every lap, and keeps its own table.
+- **(c) Same driver, or same car?** This is the "Verstappen 2018 vs 2025" question.
+  - **Profile.** For each driver-season (member, ≥ 200 clean R laps), take the mean of the centred,
+    standardised `STYLE` features over the driver's clean R laps. It is centred on the field, so it
+    holds both car and driver.
+  - **Two similarities,** for each driver with ≥ 2 seasons:
+    - self-similarity: the correlation between the driver's own profiles in two seasons (often a
+      different car);
+    - car similarity: the correlation with the teammate's profile in the same season (the same car,
+      a different driver).
+  - **Test.** If the driver matters more than the car, self-similarity beats car similarity, even
+    across team changes. Run a sign test over drivers on (mean self − mean car).
+  - **Who is shown.** Season × season heatmaps (F19) for VER, LEC, HAM and NOR, plus ALO and RUS,
+    who both changed teams. Every other driver with ≥ 2 seasons goes in the table.
+  - **M5 view (N).** Once P7.3 is done, repeat with the cosine between M5's driver-season
+    prototypes.
+- Out: `scripts/70_questions.py --exp E27`, `results/tables/E27.md`, figures F18, F19 and F20
+  (drift per pair-season, for (a)).
+- Done when:
+  - (a) covers every eligible pair-season, (b) every eligible pair, and (c) every driver with ≥ 2
+    seasons;
+  - the three tests are in the table.
+- Commit: `Add 11.3 style drift within seasons and across years`
+
+**P11.4 E30: is style more or less distinctive in the rain?** Owner N. Needs: P5.2, P2.3. Week W3,
+after the freeze, while E11 runs at night.
+- **Wet laps.** A lap is wet if its compound is INTERMEDIATE or WET. A session is wet if it has ≥ 40
+  wet relaxed laps (35 sessions on 14 Oct).
+- **`wet_clean`** (E30 only; §3.3 is unchanged): the §3.3 filters, but with `best` taken per tyre
+  class within the session (slicks; inters and wets). Wet laps in a drying race then survive.
+- **Centring** is per (session, tyre class): the mean trace and feature means over that class's clean
+  laps. The session mean of a mixed race averages wet and dry laps and fits neither.
+- **Zone windows and features** (B4b) for the `wet_clean` laps that aren't already clean.
+- **Distinctiveness.** Score the `wet_clean` laps with each fold's T1 models:
+  - C1-LR and C2, refit exactly as in E01/E02 (they are deterministic);
+  - M1 from E03's fold checkpoints (`runs/E03/`). If those weren't kept, retrain at seed 0, which
+    takes about 1 h.
+- **Comparison.** Compare with the dry clean laps of the same pair-seasons and, where a weekend has
+  both, with its dry sessions.
+  - Use the §3.6 scored-lap rule, with ≥ 10 wet laps per driver for eligibility, since wet laps are
+    scarce.
+  - Report wet against dry single-lap accuracy, the paired difference with a bootstrap CI over
+    sessions, and a per-session table.
+  - Also report E28's distance (measure 2) per team-session, wet against dry, at the same events.
+- **Descriptive, with no expected direction.** There are about 35 sessions. The rain could make style
+  more visible (the limit is lower, so choices matter more) or less (everyone keeps a margin).
+- Out: `f1style/wet.py` (`wet_flags`, `wet_clean`), `scripts/72_wet.py --exp E30`,
+  `data/processed/wet_laps.csv.gz`, `results/tables/E30.md`.
+- Done when: every eligible pair-season has wet and dry accuracies for C1-LR, C2 and M1.
+- Commit: `Add 11.4 wet laps and style distinctiveness in the rain`
+
+**P11.5 E30 case studies: what set the best wet drives apart?** Owner N. Needs: P11.4, P11.2, P1.5
+(for 2026), P9.1 (`plots.track_map`). Week W5, after Mon 9 Nov's fetch.
+- Races:
+  - **VER, São Paulo 2024** (`2024_21_R`): from 17th on the grid to the win, wet all race (652 clean
+    wet laps in the session);
+  - **HAM, Turkey 2020** (`2020_14_R`): from 6th to the win on intermediates, and the seventh title;
+  - **HUL, Silverstone 2025** (`2025_12_R`): from 19th to 3rd in a mixed race. It needs `wet_clean`,
+    since none of its wet laps are clean under §3.3;
+  - **2026: the rain-hit race at Sepang on 4 Oct.** Reported: VER won, HAM went from 18th to 3rd.
+    Check the compounds in the data;
+  - **a dry contrast: ANT, Monza 2026** (6 Sep): from 19th to the win in the dry; the lap-1 red flag
+    let him change tyres.
+- Per race, against the teammate and against the field:
+  1. position by lap (the raw `Position` column);
+  2. pace per stint: the median gap to the median of the top five on the same tyre class, on green
+     laps;
+  3. where the time came from: time per zone and per straight from the 1024-grid speed (Δt = ∫ ds/v),
+     against the teammate and against the field median, drawn on a track map;
+  4. style: the zone features against the field, `sd_lap`, `sd_corner` and the risk parts (E29);
+  5. a three-line "what set them apart" that cites only these numbers.
+- Comebacks are mostly driven in traffic. So the pace parts use every green-flag relaxed lap, not
+  only clean-air ones, and the table says so.
+- Out: `scripts/72_wet.py --cases`, `results/tables/E30_cases.md`, figure F21 (per race: the
+  position chart and the time-gain track map).
+- Done when: every listed race has all five parts, or a line saying why one couldn't be done.
+- Commit: `Add 11.5 wet-race case studies`
+
 ### Phase P10: final
 
 **P10.1 Freeze and final runs.** From a clean `git status`, add seeds {1, 2} for the deep experiments
@@ -1267,9 +1509,9 @@ listed below. Tag `v1.0-results`.
 - Done when: `summary.csv` has seeds {0, 1, 2} for those rows; the tag is pushed.
 - Commit: `Run 10.1 final seeds for the never-cut deep experiments`
 
-**P10.2 Tables and figures.** `notebooks/07_final_figures.ipynb` builds F1–F13 and the tables from
+**P10.2 Tables and figures.** `notebooks/07_final_figures.ipynb` builds F1–F21, F-PCA and the tables from
 `results/` only.
-- Needs: P10.1. Out: `notebooks/07_final_figures.ipynb`, `results/figures/F1–F13`.
+- Needs: P10.1. Out: `notebooks/07_final_figures.ipynb`, `results/figures/F1–F21`.
 - Done when: running the notebook top to bottom regenerates every figure from `results/` only.
 
 **P10.3 Report** (§9.2). Full draft Sun 22 Nov, before the exam week; final version in W8.
@@ -1322,6 +1564,10 @@ listed below. Tag `v1.0-results`.
 | E24 | Cost (parameters, train time, ms/lap) | all | all | five-axis table | N | W6 | never cut |
 | E25 | 2026 regulation reset | T5 | C2, M1 × 2 variants | Table 4b, F14 | A, N | W5 | core |
 | E26 | Zone-set attention model | T1 | M3 | Table 1 row | N | W5 | optional |
+| E27 | Q6 style drift: within a season, across years, same driver or same car | T1-style time splits; stayers y → y+k | C1-LR, M5 prototypes | Table 6, F18–F20 | A (N: M5 view) | W4 | core |
+| E28 | Q7 teammate convergence | T1, fixed budget per pair-season | C1-LR, M1 (E03 preds) | Table 6, F15 | A | W2 | core |
+| E29 | Q8 consistency, pace and the per-lap risk index | all clean laps | per-lap measures, sign tests | Table 6, F16, F17 | A | W3 | core |
+| E30 | Q9 wet weather, and the best wet drives | T1 on `wet_clean` laps; case-study races | C1-LR, C2, M1 | Table 7, F21 | N | W3 / W5 | core |
 
 The optional experiments (E14, E26) run only if Gate 3 was met on time, and they are the first things
 cut.
@@ -1341,6 +1587,8 @@ cut.
 | E17 Q3 (≈4 seasons × 2 variants × M1) | ~2 h |
 | E20 integrated gradients (~30k test laps at ≤ 49 ms) | ~30 min |
 | 2026 fetch (~43 sessions) and build; E25 (C2 + M1 × 2 variants) | ~1.7 h + ~1 h |
+| E27–E30: classical refits, per-lap measures, M1 scoring of the wet laps | < 1 h |
+| Race-control messages for the 2022–25 Q sessions (E29's validation) | ~1 h of paced fetching |
 | Optional E14 + E26 | ~4 h |
 | **Total** | **~40 CPU-hours**, about 12 nights over 6 weeks. Colab/Ada are optional |
 
@@ -1368,16 +1616,21 @@ About 7 GB in total; 22 GB were free on 8 Oct.
 | SSL gives no gain | E12 curves overlap | That's a result: "on this data, supervision across circuits is enough" |
 | Partner availability or merge conflicts | — | Module ownership (§4.3). Shared modules (`evaluate.py`, `splits.py`, `ids.py`) change only through a reviewed PR |
 | Commit-policy penalty | Commits bunched together | One commit per card, pushed the same day. `STATUS.md` shows the rhythm |
+| Too few wet laps for a test | < 10 wet laps per driver in most pair-seasons | E30 stays descriptive: the per-session table and the case studies |
+| The risk index only measures pace | `C` tracks lap time almost one for one; deleted laps don't score higher | Report `K` on its own and `risk` residualised on lap-time rank. A failed validation is a result |
 
 **Cut list.** Drop from the top when behind:
 1. The optional extras: E14 and E26.
-2. E13 reduced to prototype accuracy and F9 (no retrieval mAP).
-3. E04: M1b dropped, M2 at seed 0 only.
-4. E09 reduced to one figure.
-5. E15 reduced to the 1024 grid, speed only.
-6. E16 at seed 0 only.
-7. E19 dropped.
-8. E25 reduced to the car-agnostic variant.
+2. P11.5 reduced to two races (VER São Paulo 2024 and the 2026 Sepang race); E29 without the
+   line-margin try.
+3. E13 reduced to prototype accuracy and F9 (no retrieval mAP).
+4. E04: M1b dropped, M2 at seed 0 only.
+5. E09 reduced to one figure.
+6. E15 reduced to the 1024 grid, speed only.
+7. E16 at seed 0 only.
+8. E27 (b) dropped (E19 still gives k = 1).
+9. E19 dropped.
+10. E25 reduced to the car-agnostic variant.
 
 **Never cut:** E01–E03, E05–E07, E10, E11 + E12 (at least one curve with and without pretraining),
 E17, E20–E22, E24.
@@ -1408,7 +1661,10 @@ Ask Sai Aditya early about the expected format and length, and adjust this outli
     - unseen circuit + future season (E16);
     - Q3: first-time pairings (n ≈ 16) and the 2026 regulation reset (E25);
     - integrated-gradients track maps;
+    - four added questions (Q6–Q9): style drift, teammate convergence, consistency and a per-lap
+      risk index, and wet weather with the best wet drives;
     - the timeline to the first week of December.
+10. **Backup: teammate convergence, first look** (E28, F15).
 
 ### 9.2 Final report (LaTeX, ~8–10 pages plus appendix; `report/final/`)
 - Abstract
@@ -1429,10 +1685,12 @@ Ask Sai Aditya early about the expected format and length, and adjust this outli
   - 6.4 Embedding and car confound
   - 6.5 Q3 and the 2026 regulation reset
   - 6.6 Where style lives
+  - 6.7 Added questions: style drift, teammate convergence, consistency and risk, and the rain
+    (with the case studies)
 - 7 **Five-axis comparison and recommendation:** accuracy, data efficiency, transfer, interpretability
   and cost. This is the proposal's promised "which method we would actually use"
 - 8 Limitations: transductive centring, setups and engine maps, small Q3 n, 4 Hz resolution, layout
-  changes
+  changes, and a risk index that is a proxy (4 Hz throttle, no distance to the wall)
 - 9 Conclusion
 - AI-usage statement
 - Appendix: per-pair tables, the DTW sweep, the grid ablation, the alignment check
@@ -1452,9 +1710,16 @@ Ask Sai Aditya early about the expected format and length, and adjust this outli
 - F12 agreement
 - F13 DTW window curve
 - F14 2026 reset dot plot
+- F15 teammate convergence
+- F16 pace gap against consistency gap
+- F17 commitment against corrections, per driver
+- F18 drift retention against years apart
+- F19 same driver or same car: self-similarity heatmaps
+- F20 within-season drift per pair-season
+- F21 wet-race case studies
 - F-PCA eigen-zones
 
-### 9.3 Final deck (13–14 slides, ~12 min + Q&A; built from the report figures in the proposal deck's visual style)
+### 9.3 Final deck (15–16 slides, ~14 min + Q&A, trimmed to the slot; built from the report figures in the proposal deck's visual style)
 1. Title and question
 2. The trap (car confound, F8)
 3. Data and pipeline (F1, F2)
@@ -1466,11 +1731,13 @@ Ask Sai Aditya early about the expected format and length, and adjust this outli
 9. Data efficiency and pretraining (F7)
 10. Style embedding (F9)
 11. Q3: does style follow the driver to a new team (F10), and through the 2026 reset (F14)?
-12. **Five-axis table: what we'd use**
-13. Limitations and next steps
-14. Backup slides: DTW sweep, grid ablation, per-pair table, compute
+12. Added questions: drift (F18, F19), convergence (F15), consistency and risk (F16, F17)
+13. The best wet drives: what set them apart (F21)
+14. **Five-axis table: what we'd use**
+15. Limitations and next steps
+16. Backup slides: DTW sweep, grid ablation, per-pair table, compute
 
-Split: A presents 1–4, 8 and 12; N presents 5–7 and 9–11; both take Q&A.
+Split: A presents 1–4, 8, 12 and 14; N presents 5–7, 9–11 and 13; both take Q&A.
 
 ### 9.4 Video (if required, like the proposal)
 6–8 min, narrated over the final deck (OBS or a Google Slides recording), both voices. Upload it to
@@ -2287,11 +2554,15 @@ python scripts/20_supervised.py --model cnn --exp E03 --folds 0-4 --seed 0
 python scripts/30_ssl.py --exp E11 --folds 0-4
 python scripts/31_metric.py --exp E13
 python scripts/40_q3.py --exp E17 E18 E19
-# W5 (Mon 9 Nov): the 2026 season, for E25 only
+python scripts/70_questions.py --exp E28       # W2: first look for the mid-eval
+python scripts/70_questions.py --exp E29 E27   # W3, W4
+python scripts/72_wet.py --exp E30             # W3
+# W5 (Mon 9 Nov): the 2026 season, for E25 and the wet-race case studies
 python scripts/00_manifest.py --season 2026
 python scripts/01_download.py --manifest data/manifest_2026.csv
 python scripts/02_build_dataset.py --season 2026
 python scripts/40_q3.py --exp E25
+python scripts/72_wet.py --cases
 python scripts/50_attribution.py --exp E20 E21 E22
 python scripts/60_tables.py
 # every script: add --quick first
@@ -2303,6 +2574,7 @@ python scripts/60_tables.py
 - [ ] Appendix G reproduced on the pilot subset (E01, E02, E03)
 - [ ] Full data built (Gate 2), and the Gate 3 experiments in `summary.csv`
 - [ ] E01–E07, E10, E23, E04, E08 and E09 in `summary.csv`
+- [ ] E28 first look on the backup slide
 - [ ] A pace-only row in every table
 - [ ] Permutation p reported
 - [ ] Slides use numbers from `results/` only
@@ -2313,6 +2585,7 @@ python scripts/60_tables.py
 - [ ] Every never-cut experiment; deep ones on 3 seeds
 - [ ] Five-axis table filled with evidence
 - [ ] Q3 per-pairing table (both variants), and the E25 2026 table
+- [ ] E27–E30 tables, F15–F21, and the risk index's validation (or why it couldn't run)
 - [ ] Track maps
 - [ ] Report PDF, slides and video link in the README
 - [ ] Fresh-clone `--quick` run passes
