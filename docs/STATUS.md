@@ -53,3 +53,20 @@ One line per task card in docs/PLAN.md §6: `card | status | date | note`.
 | P10.3 Report | todo | | |
 | P10.4 Slides and video | todo | | |
 | P10.5 Repo cleanup | todo | | |
+
+## Understood
+
+One line per week in docs/PLAN.md §5: tick when you can answer that week's **Understand** list
+for both halves (yours and the other person's).
+
+| Week | Aakarsh | Neel | Note |
+|---|---|---|---|
+| W0 The question, the data and the splits | | | |
+| W1 Clean laps, features and the first models | | | |
+| W2 Corners, other architectures, the mid-eval tables | | | |
+| W3 Mid-eval week; DTW, risk, wet laps, SSL | | | |
+| W4 Transfer, learning curves, embeddings, drift | | | |
+| W5 Interpretability, the 2026 reset, the wet drives | | | |
+| W6 Report draft (viva notes) | | | |
+| W7 Light | | | |
+| W8 Rehearsal | | | |

@@ -17,8 +17,10 @@ NVIDIA GPU). The scripts are in `~/ff1_pilot_research/feasibility_2026-09-25/` (
 ## 0. How to use this document
 
 ### 0.1 Humans
-Read §1–§3 once. Then work from the calendar (§5) and the task cards (§6). Before the mid-eval and
-before the final, each of you must be able to explain the other's half (§9.5).
+Read §1–§3 once. Then work week by week from the calendar (§5). Each week lists its to-dos (the
+task cards in §6, per person) and an **Understand** list: the theory and the code behind that week's
+cards. Before the mid-eval and before the final, each of you must be able to explain the other's
+half (§9.5). Working through the weekly lists is how you get there.
 
 The code is written by coding agents (Claude Code) working from the task cards (§0.2). Each of you
 owns your cards: you start the agent, read its diff, run the "Done when" checks, and the commit goes
@@ -643,18 +645,214 @@ Owners: **A** = Aakarsh (data + classical), **N** = Neel (modern). Gates are num
 "G0–G4" always means a section of Appendix G. If a gate fails, fix it before moving on. Every week
 has new cards, so each person commits at least twice a week (the course's commit-timeline rule).
 
-| Week | A | N | Gate / milestone |
+| Week | Dates | Focus | Gate / milestone |
 |---|---|---|---|
-| **W0** Wed 7 – Sun 11 Oct | P0.1–P0.3; P1.1 manifest + frozen T1/T2a splits; P1.2 downloader, then **start download A (2022–25) at once**. Then P2.1, P2.2, P2.4, P3.1, P4.1 and P4.2 on `--subset pilot` | P0.2; **start download B (2018–21)**; P5.1, P5.2 on the pilot subset | **Gate 1 Sun 11 Oct:** both downloads finished; Appendix G reproduced for E01–E03 |
-| **W1** 12 – 18 Oct | P1.3 merge, P1.4 QA; full P2.1–P2.4; P2.5 T2b/T3 files; full E01, E02; P4.3 (E05–E07); P2.3 braking zones | Full E03 (seed 0); P5.3 (CNN E05–E07, E23); P5.5 E10 | **Gate 2 Sun 18 Oct:** E01–E07, E10, E23 on full data |
-| **W2** 19 – 25 Oct | P4.4 E08 + E09; P11.1 E28 teammate convergence (first look); P6.1 mid-eval tables | P5.4 E04 (Transformer + InceptionTime-lite) | **Gate 3 Sun 25 Oct:** E04, E08, E09 in `summary.csv`; the E28 table |
-| **W3** 26 Oct – 1 Nov | **Mid-eval week.** Mon 26: freeze the mid-eval numbers; Tue 27: slides (P6.2); Wed 28: rehearsal (P6.3). Then P4.5 E15; P11.2 E29 consistency, pace and the risk index | After the freeze: P7.1 E11 SSL (overnight); P11.4 E30 wet laps | **Mid-evaluation** (slot TBA) |
-| **W4** 2 – 8 Nov | P8.1 E16 (C2); P8.2 classical half (E17 C2, E18, E19); P11.3 E27 style drift | P7.2 E12 learning curves; P8.1 E16 (M1); P7.3 E13; P8.2 E17 (M1) | Q3 table exists |
-| **W5** 9 – 15 Nov | Mon 9: P1.5, fetch the 2026 sessions done by Sun 8 Nov; P8.3 E25 (C2); P9.2 E21; P9.3 E22 | P8.3 E25 (M1); P9.1 E20; P11.5 wet-race case studies; optional extras (P5.6 E26, P7.4 E14) only if Gate 3 was met on time and P11.5 is done; P10.1 seeds overnight | **Gate 4 Sun 15 Nov: experiments frozen.** Each person reviews the other's code |
-| **W6** 16 – 22 Nov | P10.2 tables and figures; P10.3 report, **full draft Sun 22 Nov** | E24 cost table; report §5, §6.3–6.6; P10.4 slide outline | Draft done before the exam week |
-| **W7** 23 – 30 Nov | Light (other end-sems): proofreading, figure fixes | Light: slide draft | — |
-| **W8** Tue 1 Dec → final | P10.5 repo cleanup; rehearsal; final report | P10.4 slides + video; fresh-clone check | **Final evaluation** (slot TBA) |
+| **W0** | Wed 7 – Sun 11 Oct | The question, the data and the splits | **Gate 1** Sun 11 Oct |
+| **W1** | 12 – 18 Oct | Clean laps, features and the first models | **Gate 2** Sun 18 Oct |
+| **W2** | 19 – 25 Oct | Corners, other architectures, the mid-eval tables | **Gate 3** Sun 25 Oct |
+| **W3** | 26 Oct – 1 Nov | Mid-eval week; then DTW, risk, wet laps, SSL | **Mid-evaluation** (slot TBA) |
+| **W4** | 2 – 8 Nov | Transfer, learning curves, embeddings, drift | The Q3 table exists |
+| **W5** | 9 – 15 Nov | Interpretability, the 2026 reset, the wet drives | **Gate 4** Sun 15 Nov: experiments frozen |
+| **W6** | 16 – 22 Nov | Report draft | Full draft Sun 22 Nov |
+| **W7** | 23 – 30 Nov | Light (other end-sems) | — |
+| **W8** | Tue 1 Dec → final | Polish and rehearse | **Final evaluation** (slot TBA) |
 
+**How a week works.**
+- The agents write the code from the week's cards (§0.2).
+- You start them, read the diffs and run the "Done when" checks.
+- Each week also has an **Understand** list: the theory behind that week's cards, citing the SMAI
+  lecture where there is one, the functions to read, and a few questions to answer out loud to each
+  other.
+- The week is done when both of you can answer them, for **both** halves. Tick it in
+  `docs/STATUS.md` (Understood).
+- Plan about 2 hours a week for this. It is the viva preparation (§9.5), spread out instead of
+  crammed.
+
+#### W0 · Wed 7 – Sun 11 Oct · the question, the data and the splits
+**To do**
+- **A:**
+  - P0.1–P0.3 setup;
+  - P1.1 manifest and frozen T1/T2a splits;
+  - P1.2 downloader, then **start download A (2022–25) at once**;
+  - then, on `--subset pilot`: P2.1, P2.2, P2.4, P3.1, P4.1, P4.2.
+- **N:**
+  - P0.2 environment;
+  - **start download B (2018–21)**;
+  - P5.1 and P5.2 on the pilot subset.
+- **Gate 1** (Sun 11 Oct): both downloads finished; Appendix G reproduced for E01–E03.
+
+**Understand**
+- **Theory:**
+  - **Why teammates.** The car is the confound, and comparing teammates holds it fixed (§1).
+  - **Leakage and grouped splits.** Why the folds are grouped by circuit, and what "unseen circuit"
+    buys us (§3.6, B14).
+  - **What the data are.** Car samples at ~4 Hz, position data and lap timing. Why each lap is put on
+    1024 points along its distance instead of in time (§3.4).
+- **Code:** `ids.circuit_key`, `splits.t1_folds` (the greedy fold assignment),
+  `manifest.build_manifest`; skim `download.run` (only the pacing).
+- **Explain to each other:**
+  - Why would a random lap-level split overstate accuracy?
+  - Why is Sakhir Outer folded into Sakhir?
+
+#### W1 · 12 – 18 Oct · clean laps, features and the first models
+**To do**
+- **A:**
+  - P1.3 merge;
+  - P1.4 data QA;
+  - P2.1–P2.5 on the full data, with P2.3 braking zones last;
+  - full E01 and E02;
+  - P4.3 (E05–E07).
+- **N:**
+  - P0.2, P5.1 and P5.2, carried over from W0;
+  - full E03 (seed 0);
+  - P5.3 (M1's E05–E07 and E23);
+  - P5.5 E10.
+- **Gate 2** (Sun 18 Oct): E01–E07, E10 and E23 on the full data.
+
+**Understand**
+- **Theory, A's half** (SMAI lectures 05, 06 and 08–14):
+  - **logistic regression:** sigmoid, cross-entropy, the L2 penalty, and what `C = 0.3` means
+    (lectures 08–09);
+  - **LDA:** the Gaussian Bayes classifier with one shared covariance, which makes the boundary linear
+    (lecture 05);
+  - **RBF-SVM:** margin, kernel, and `decision_function` as the score (lectures 10–11);
+  - **random forest:** bagging plus feature subsampling (lectures 13–14);
+  - **the metrics:** balanced accuracy, the macro mean over pair-seasons, the circuit (cluster)
+    bootstrap and the permutation test (lecture 06, §3.7);
+  - **the teammate-masked softmax:** one weight row per driver and a softmax over the two teammates
+    only, so `s = (W_A − W_B)·x` (§3.8, B5);
+  - **session centring:** subtracting the session mean removes the track and the weather, and uses
+    no labels (§3.4).
+- **Theory, N's half:**
+  - 1D convolution, receptive field, global average pooling;
+  - AdamW and weight decay;
+  - early stopping on validation (B11, B13).
+- **Code:**
+  - **A:** `clean.lap_flags`; `clean.lap_channels` (line-crossing interpolation, trapezoid
+    distance); `features.lap_features`; `classical.centre`, `fit_pair_models`, `fit_c2`;
+    `evaluate.summarise`;
+  - **N:** `data_torch.LapData`, `models.CNN`, `models.masked_ce`, `train.train_supervised`.
+- **Explain to each other:**
+  - Why does lap time alone get only 0.52?
+  - Why is centring worth about 5 points on R and 10 on Q (E07)?
+  - Why is same-lap pair accuracy (0.94) higher than single-lap accuracy (0.87)?
+
+#### W2 · 19 – 25 Oct · corners, other architectures, the mid-eval tables
+**To do**
+- **A:** P4.4 E08 and E09; P11.1 E28 (first look); P6.1 mid-eval tables.
+- **N:** P5.4 E04 (Transformer and InceptionTime-lite).
+- **Gate 3** (Sun 25 Oct): E04, E08 and E09 in `summary.csv`, and the E28 table.
+
+**Understand**
+- **Theory:**
+  - **Braking zones:** prominent minima of the session's mean speed trace, and why the windows are
+    cut from continuous telemetry (B4, B4b).
+  - **PCA:** covariance, eigenvectors, explained variance. "Eigen-braking-zones" are eigenfaces for
+    corners (E09).
+  - **E28's statistics:** the Mahalanobis distance, an OLS slope (lecture 07) and a sign test.
+  - **N's architectures:** self-attention, patch embeddings and positional encodings; InceptionTime's
+    multi-scale kernels and residual connection (B11, B11b).
+- **Code:**
+  - **A:** `zones.braking_zones`, `zones.zone_windows`, `zones.zone_features`; the E09 block in
+    `scripts/10_classical.py`; `scripts/70_questions.py` (E28);
+  - **N:** `models.PatchTransformer`, `models.InceptionLite`.
+- **Explain to each other:**
+  - What does PC1 of the braking windows look like, and why?
+  - Does the Transformer beat the small CNN here? Why or why not?
+
+#### W3 · 26 Oct – 1 Nov · mid-eval week
+**To do**
+- **A:** Mon 26 freeze the mid-eval numbers; Tue 27 slides (P6.2); Wed 28 rehearsal (P6.3); then
+  P4.5 E15 and P11.2 E29.
+- **N:** after the freeze, P7.1 E11 SSL (overnight) and P11.4 E30 wet laps.
+- **Mid-evaluation** (slot TBA).
+
+**Understand**
+- **Before the mid-eval:** each person explains the other's half of W0–W2 out loud (P6.3), plus the
+  §9.5 questions.
+- **After it:**
+  - **Nearest neighbour and DTW:** the dynamic-programming recursion and the band (lecture 02, B8),
+    and why warping hurts here.
+  - **The risk index:** a robust spread (MAD), percentile ranks and z-scores, how they combine, and
+    why `C` is partly pace (P11.2).
+  - **Masked-reconstruction pretraining:** why hiding spans of the lap forces the trunk to learn its
+    structure (B12).
+- **Code:** `dtw.dtw_all`; `risk.py`; `wet.py`; `ssl.masked_recon_loss`.
+- **Explain to each other:**
+  - What can the risk index not see?
+  - Why do wet laps need their own 107% rule?
+
+#### W4 · 2 – 8 Nov · transfer, learning curves, embeddings, drift
+**To do**
+- **A:** P8.1 E16 (C2); P8.2's classical half (E17 C2, E18, E19); P11.3 E27.
+- **N:** P7.2 E12; P8.1 E16 (M1); P7.3 E13; P8.2 E17 (M1).
+- **Milestone:** the Q3 table exists.
+
+**Understand**
+- **Theory:**
+  - **Distribution shift:** unseen circuit plus future season (E16), and early against late races
+    (E27).
+  - **The teammate graph:** why two drivers who never shared a car can be compared through their
+    past teammates, and why only `W_A − W_B` is identified (§3.5, E17).
+  - **The sign-flip test** over pairings (§3.9).
+  - **Learning curves:** reading data efficiency as bias against variance (E12).
+  - **Triplet loss:** anchor, positive, hard negatives (the teammate) and the margin (E13).
+- **Code:**
+  - **A:** `lineups.season_tables`, `lineups.graph_distance`, `lineups.q3_pairings`;
+    `scripts/40_q3.py`; E27 in `scripts/70_questions.py`;
+  - **N:** `metric.train_triplet`, `metric.prototype_scores`.
+- **Explain to each other:**
+  - Why does pair-classifier transfer (E18) fail? (RUS vs ANT: 0.10.)
+  - What does "same driver or same car?" compare?
+
+#### W5 · 9 – 15 Nov · interpretability, the 2026 reset, the wet drives
+**To do**
+- **A:** Mon 9 P1.5 (fetch the 2026 sessions held by Sun 8 Nov); P8.3 E25 (C2); P9.2 E21; P9.3
+  E22.
+- **N:**
+  - P8.3 E25 (M1);
+  - P9.1 E20;
+  - P11.5 wet-race case studies;
+  - the optional extras (P5.6 E26, P7.4 E14), only if Gate 3 was met on time and P11.5 is done;
+  - P10.1 seeds, overnight.
+- **Gate 4** (Sun 15 Nov): experiments frozen. Each person reviews the other's code.
+
+**Understand**
+- **Theory:**
+  - **Integrated gradients:** the path integral from a baseline, the completeness check, and why the
+    baseline is the session-mean lap (B9).
+  - **Spearman** rank correlation, and **Welch's t-test** for lines like "brakes 16.8 ± 2.4 m later"
+    (E21, E22).
+  - **Time gained per zone** from speed on distance: `Δt = ∫ ds / v` (P11.5).
+- **Code:** `attribution.integrated_gradients`, `attribution.zone_mass`; E21 and E22 in
+  `scripts/50_attribution.py`; `scripts/72_wet.py --cases`.
+- **Gate 4's code review is this week's "understand" step for the whole project:** each person
+  reads the other's modules.
+
+#### W6 · 16 – 22 Nov · report draft
+**To do**
+- **A:** P10.2 tables and figures; P10.3 report, **full draft Sun 22 Nov**.
+- **N:** E24 cost table; report §5 and §6.3–6.6; P10.4 slide outline.
+
+**Understand:** write `docs/viva_notes.md` (§9.5). Each person walks the other through their
+modules and the five-axis comparison.
+
+#### W7 · 23 – 30 Nov · light (other end-sems)
+**To do**
+- **A:** proofreading, figure fixes.
+- **N:** slide draft.
+
+**Understand:** re-read `docs/viva_notes.md`.
+
+#### W8 · Tue 1 Dec → final
+**To do**
+- **A:** P10.5 repo cleanup; rehearsal; final report.
+- **N:** P10.4 slides and video; fresh-clone check.
+- **Final evaluation** (slot TBA).
+
+**Understand:** rehearse Q&A on each other's halves.
+
+**If the dates move.**
 - **If the mid-eval slot is before Mon 26 Oct:** freeze 4 days before it and present Gate 2's
   content.
 - **If the final comes before 1 Dec:** keep Gate 4 on 15 Nov and compress W6–W8.

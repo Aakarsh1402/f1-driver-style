@@ -196,3 +196,18 @@ the date, what was decided, why, and who agreed.
   rain-hit race at Sepang on 4 Oct, and Antonelli's win from 19th at Monza on 6 Sep, which was dry
   and is kept as a contrast. T1–T4 stay 2018–25.
 - **Who:** Aakarsh. Neel owns P11.4 and P11.5.
+
+## 2026-10-14: the calendar is organised by week, with an "Understand" list per week
+- **What:** §5's single table became a short overview plus one block per week (W0–W8). Each block
+  has:
+  - the to-dos per person (the §6 cards, which stay grouped by phase so the agents can find them);
+  - the gate;
+  - an **Understand** list: the theory behind that week's cards, with the SMAI lecture where there
+    is one, the functions to read, and questions to answer out loud to each other.
+- **STATUS.md** gets an "Understood" table, ticked per week by each of us.
+- **Neel's W0 cards** (P0.2, P5.1, P5.2) are listed under W1 as carried over, since they hadn't
+  started.
+- **Why:** the agents write the code, so the risk is that we can't explain it. The AI policy treats
+  code you can't explain as plagiarism (§9.5). Learning each week's material in the week it is
+  built spreads the viva preparation over the project instead of leaving it for the end.
+- **Who:** Aakarsh.
