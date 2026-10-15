@@ -77,6 +77,19 @@ python scripts/download_status.py --summary
 - The one failure, the 2018 Monza race, is expected.
 - If any checksum fails, download the tarball again.
 
+Then build the processed tables. The tarball holds only the raw sessions, and `data/` is never
+committed, so every laptop builds its own copy.
+```bash
+python scripts/02_build_dataset.py --subset pilot && python scripts/02_lineups.py --subset pilot
+python scripts/02_build_dataset.py && python scripts/02_lineups.py   # full data, ~2-3 min
+```
+Checks:
+- **Pilot:** the numbers must equal Appendix G1 of `docs/PLAN.md`: 54,064 relaxed laps, 47,230
+  clean, 35 pair-seasons.
+- **Full:** the build must print 181,865 relaxed and 151,100 clean laps over 367 sessions, as on
+  Aakarsh's laptop.
+- **Tests:** `python tests/test_evaluate.py` passes.
+
 ## 6. First commit: machine specs (PLAN P0.2)
 1. Collect the machine's details:
    - CPU model and thread count;
@@ -88,13 +101,35 @@ python scripts/download_status.py --summary
 2. Add `## 2026-10-DD: machine B (Neel)` to `docs/decisions.md`, in the same format as the
    machine A entry, and delete the line "Machine B (Neel) is added here when his environment is set
    up."
-3. In `docs/STATUS.md`, set P0.2 to `done`.
+3. In `docs/STATUS.md`, set P0.2 to `done`. Also set P1.3 to `done`, with the note "checksums and
+   builds match on both laptops".
 4. Commit with the subject `Record machine B specs and finish 0.2 environment setup`, then push.
 5. Check on GitHub that the commit shows **`neel-r-3 authored`** and nobody else.
 
-## 7. What's next for Neel
-- Read PLAN §1–§3 once, then the P5 cards in §6. `docs/STATUS.md` shows what is already done.
-- Review Aakarsh's P3.1 `f1style/evaluate.py` when it lands; Neel is its reviewer.
-- After Aakarsh pushes P2.1 (`git pull`), do P5.1, then P5.2, on `--subset pilot`.
-  - Target, Appendix G: M1 CNN 0.924 / 0.990.
-  - That is Neel's half of Gate 1.
+## 7. What's next for Neel (as of 15 Oct)
+Work week by week from `docs/PLAN.md` §5. Each week lists Neel's cards (**N**) and an
+**Understand** list. Aakarsh's W0–W1 cards are done; see `docs/STATUS.md`. Neel's cards, in order:
+
+1. **P5.1** torch dataset, `f1style/data_torch.py` (B13).
+2. **P5.2** E03 CNN:
+   - first `--subset pilot`, which must match Appendix G3 (M1 0.924 single lap / 0.990 pairs,
+     ±0.03);
+   - then the full data, seed 0. Tune on fold 0 first (§3.8), and record the choice in
+     `docs/decisions.md`.
+3. **P5.3:**
+   - E05/E06 rows from E03 (`evaluate.copy_split`, as Aakarsh did in P4.3);
+   - the E07 variants;
+   - E23 (200-point grid);
+   - E03 seeds 1 and 2.
+4. **P5.5:** E10, the car confound (T4).
+5. **P5.4** (W2): E04, the Transformer and InceptionTime-lite.
+
+Also:
+- **Review Aakarsh's `f1style/evaluate.py`** (P3.1). STATUS lists Neel as its reviewer.
+- **Run long jobs** in the background with `nohup`, on mains power, logging to `runs/{exp}/`.
+  - If one fold takes much longer than ~15 min, say so early. The fallbacks (§8) are
+    `max_laps_per_driver_session=25`, Colab, or Aakarsh's laptop overnight.
+- **One card per commit, pushed the same day.** Spread the commits over the week; don't push
+  several cards at once.
+- **By the end of each week,** go through that week's Understand list in §5. Start with W0 and W1,
+  which cover Aakarsh's half too. Then tick it in the "Understood" table in `docs/STATUS.md`.
