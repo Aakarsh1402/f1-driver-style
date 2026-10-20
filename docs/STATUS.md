@@ -10,7 +10,7 @@ One line per task card in docs/PLAN.md §6: `card | status | date | note`.
 | P1.1 Session manifest and frozen T1/T2a splits | done | 2026-10-08 | 370 rows; folds = Appendix G0 |
 | P1.2 Paced, resumable downloader | done | 2026-10-12 | 369/370 ok; 2018 R14 R fails to load |
 | P1.3 Merge the two halves | in progress | 2026-10-13 | one laptop fetched both halves; sha1 added; tarball on Drive, Neel to extract |
-| P1.4 Data QA notebook | todo | | |
+| P1.4 Data QA notebook | done | 2026-10-20 | R 2018/2020/2021 and Q 2018 below ±15%, explained in decisions.md |
 | P1.5 The 2026 season (for E25 only) | todo | | |
 | P2.1 Lap table and R-lap arrays | done | 2026-10-13 | pilot = G1 exactly; full 181,865 relaxed in 138 s |
 | P2.2 Lap features check and centring | done | 2026-10-13 | pilot medians = G2; max NaN share 0.13% (full) |

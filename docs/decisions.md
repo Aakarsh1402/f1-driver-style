@@ -211,3 +211,38 @@ the date, what was decided, why, and who agreed.
   code you can't explain as plagiarism (§9.5). Learning each week's material in the week it is
   built spreads the viva preparation over the project instead of leaving it for the end.
 - **Who:** Aakarsh.
+
+## 2026-10-20: data QA (P1.4): excluded sessions and the seasons outside ±15%
+- **Excluded sessions:**
+  - **2018 R14 Monza race:** `DataNotLoadedError` on both attempts; FastF1's archive has no timing
+    for it.
+  - **2018 R02 Bahrain race:** lap timing loaded, but the car-data file is empty (0 drivers), so
+    every lap fails the telemetry check. It is a second failed session in practice.
+  - **2021 R12 Spa race:** loaded, but it has no green-flag racing lap, so it adds 0 laps.
+  - 2018 R01 Melbourne has no position data but full car data. It is kept, since nothing in the
+    lap table needs position.
+- **Funnel against the target** (clean laps per session ÷ 843 for R, ÷ 73 for Q):
+  - R 2019 and 2022–25 are inside the band (0.88–1.02).
+  - Q 2019–25 are inside the band (0.85–1.11).
+- **Seasons outside the band, and why:**
+  - **R 2018 (0.80):** Bahrain counts as zero; without it the mean is 712 (0.84). Also, 6% of
+    2018's race laps have a blank TrackStatus, which §3.3 treats as not green (about half the laps
+    in China and Germany 2018).
+  - **R 2020 (0.81):** more safety-car laps (13% non-green), and more laps cut as slow (clean ÷
+    relaxed 0.79 against 0.90 in 2023–25). Barcelona 2020 was dry but loses 798 of 1,150 laps to
+    the 107% cut: a late fastest lap on fresh softs (78.2 s) put the limit at 83.7 s, below the
+    median lap of 84.6 s.
+  - **R 2021 (0.82):** Spa counts as zero. Qatar lost 52% of its laps to an outage of the whole
+    car-data feed (every driver has the same 35 gaps over 2 s), which the 2-second rule (B3)
+    correctly rejects. 2021 also has the most wet laps (7%).
+  - **Q 2018 (0.60):** 22% of non-pit Q laps have a blank TrackStatus, against none from 2019
+    on; only 8.5% are really under yellow or red.
+- **Decision:** I keep §3.3 unchanged. A blank status may hide a yellow flag, and every result so
+  far uses the rule. These seasons just contribute fewer laps.
+- **Also checked:**
+  - car data comes every ~240 ms in every season;
+  - position data comes every 220–300 ms;
+  - the throttle 104 code is >99% at speed 0 (garage and pit lane);
+  - gears outside 0..8 essentially never occur;
+  - no team-session has three drivers.
+- **Who:** Aakarsh.
