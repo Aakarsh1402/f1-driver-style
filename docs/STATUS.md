@@ -31,8 +31,9 @@ One line per task card in docs/PLAN.md §6: `card | status | date | note`.
 | P5.5 E10: car confound (T4) | todo | | |
 | P5.6 E26 (optional): zone-set attention model (M3) | todo | | |
 | P6.1 Mid-eval tables | todo | | |
-| P6.2 Mid-eval slides | todo | | |
+| P6.2 Mid-eval report and slides | todo | | |
 | P6.3 Rehearsal and viva prep | todo | | |
+| P6.4 Mid-eval visuals (V1–V6) | todo | | planned in docs/VISUALS.md |
 | P7.1 E11: masked-reconstruction pretraining (M4) | todo | | |
 | P7.2 E12: learning curves (the data-efficiency axis) | todo | | |
 | P7.3 E13: triplet style embedding (M5) | todo | | |
@@ -63,10 +64,10 @@ for both halves (yours and the other person's).
 |---|---|---|---|
 | W0 The question, the data and the splits | | | |
 | W1 Clean laps, features and the first models | | | |
-| W2 Corners, other architectures, the mid-eval tables | | | |
-| W3 Mid-eval week; DTW, risk, wet laps, SSL | | | |
-| W4 Transfer, learning curves, embeddings, drift | | | |
-| W5 Interpretability, the 2026 reset, the wet drives | | | |
-| W6 Report draft (viva notes) | | | |
+| W2 Corners, other architectures, catching up | | | |
+| W3 The mid-eval package (Fri 30 – Sat 31 Oct: docs/viva_notes.md part 1) | | | |
+| W4 Mid-evaluation; then DTW, risk, wet laps, SSL | | | |
+| W5 Transfer, learning curves, embeddings, drift | | | |
+| W6 Interpretability, the 2026 reset, the wet drives; report draft | | | |
 | W7 Light | | | |
 | W8 Rehearsal | | | |

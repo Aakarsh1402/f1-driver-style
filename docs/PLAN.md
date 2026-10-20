@@ -2,7 +2,7 @@
 
 Aakarsh Mishra (2024111007) · Neel Rajesh (2024102007) · SMAI Monsoon 2026
 
-**Version 2, Wed 7 Oct 2026; dates and scope updated Thu 8 Oct after the TA email; four added questions (Q6–Q9, phase P11) on Wed 14 Oct.** Version 1 (25 Sep) is kept next to this file as
+**Version 2, Wed 7 Oct 2026; dates and scope updated Thu 8 Oct after the TA email; four added questions (Q6–Q9, phase P11) on Wed 14 Oct; calendar moved to the 2–4 Nov mid-eval on Tue 20 Oct.** Version 1 (25 Sep) is kept next to this file as
 `IMPLEMENTATION_PLAN_v1_2026-09-25.md`. For v2, every step up to and including the first models was
 re-run end to end on real data, following this document literally (§2.2). The Appendix B code was
 then executed exactly as printed here (Appendix G). The fixes those runs produced are listed in §0.3.
@@ -66,8 +66,9 @@ out under **your** name from **your** laptop, never the agent's (§4.5).
 | 14 | `pytest` | Plain assert scripts (`python tests/test_x.py`) | pytest isn't installed, and no extra dependency is needed |
 | 15 | Two-class macro-F1 alongside balanced accuracy | Dropped | It's redundant with balanced accuracy per pair-season |
 | 16 | Mid-eval 10 or 17 Oct; final assumed 14 Nov | **Mid-eval at the end of October, final in the first week of December** (TA email, 7 Oct). Calendar rebuilt (§5) | TA email |
-| 17 | 2026 out of scope; M1b, M3 and E14 optional | With ~3 more weeks: **E25, the 2026 regulation reset**, added; M1b back in E04 (B11b); M3 (E26) and E14 optional in W5 | 2026 sessions load unchanged (§2.2 row 13); InceptionTime-lite costs ~83 s per 30k-lap epoch (row 14) |
+| 17 | 2026 out of scope; M1b, M3 and E14 optional | With ~3 more weeks: **E25, the 2026 regulation reset**, added; M1b back in E04 (B11b); M3 (E26) and E14 optional (dropped by default since 20 Oct, row 19) | 2026 sessions load unchanged (§2.2 row 13); InceptionTime-lite costs ~83 s per 30k-lap epoch (row 14) |
 | 18 | `research_questions.pdf` listed four questions "we could still add" | **Added as phase P11 (E27–E30):** style drift, teammate convergence, consistency and pace with a per-lap risk index, and wet weather with race case studies. E28 comes before the mid-eval, the rest after it | 25 pairs share ≥ 2 seasons (9 share ≥ 3); 35 sessions have ≥ 40 wet laps, but §3.3 keeps only 2,593 of the 9,705 wet relaxed laps (P11.4) |
+| 19 | Mid-eval "end of October", numbers frozen Mon 26 Oct | **Mid-eval Mon 2 – Wed 4 Nov.** Freeze Thu 29 Oct; Fri 30 – Sat 31 for understanding; rehearsal Sun 1 Nov. The later weeks move one week; Gate 4 moves to Wed 18 Nov; the draft stays on Sun 22 Nov. A mid-eval report (P6.2) and figures (P6.4, `docs/VISUALS.md`) are added | Dates announced 20 Oct. A TA: the evals ask for results, findings and the theory of the methods, not code |
 
 ---
 
@@ -104,7 +105,7 @@ never seen? And does a driver's signature follow them into a new car?
 
 **Deliverables** (TA email of 7 Oct; slots to be announced):
 - The repo: code, results tables and figures.
-- Mid-evaluation: **end of October**.
+- Mid-evaluation: **Mon 2 – Wed 4 Nov** (our slot TBA).
 - Final report and presentation: **first week of December**, after the end-semester exams.
 - Accepted projects skip the SMAI end-sem exam. Mentor TA: **Sai Aditya**.
 
@@ -627,17 +628,19 @@ part of P0.2 (Neel: `docs/NEEL_SETUP.md` walks through it):
 6. **Disclosure stays as in §4.1 item 5.**
 
 ---
-## 5. Calendar (dates from the TA email of 7 Oct)
+## 5. Calendar (TA email of 7 Oct; mid-eval dates announced 20 Oct)
 
-**Known (TA email, 7 Oct).**
+**Known.**
 - The project is approved; the mentor TA is **Sai Aditya**.
-- The **mid-evaluation** is at the **end of October**; the slot is TBA.
+- The **mid-evaluation** runs **Mon 2 – Wed 4 Nov**; our slot within it is TBA.
+- At both evaluations we explain our results and findings. A TA told us (20 Oct) that we won't be
+  asked about the code, but we must know the theory of every method we used.
 - The **final evaluation** is in the **first week of December**, after the end-semester exams; the
   slot is TBA.
 - Accepted projects skip the SMAI end-sem exam.
 
-**Assumed until the slots are announced (re-anchor this table then).**
-- The mid-eval is no earlier than Mon 26 Oct.
+**Assumed until announced (re-anchor this section then).**
+- Our mid-eval slot may be as early as Mon 2 Nov, so everything for it is ready on Sun 1 Nov.
 - The final is no earlier than Tue 1 Dec.
 - Other courses' end-sem exams take roughly the week of 23–30 Nov, so that week is kept light.
 
@@ -649,13 +652,24 @@ has new cards, so each person commits at least twice a week (the course's commit
 |---|---|---|---|
 | **W0** | Wed 7 – Sun 11 Oct | The question, the data and the splits | **Gate 1** Sun 11 Oct |
 | **W1** | 12 – 18 Oct | Clean laps, features and the first models | **Gate 2** Sun 18 Oct |
-| **W2** | 19 – 25 Oct | Corners, other architectures, the mid-eval tables | **Gate 3** Sun 25 Oct |
-| **W3** | 26 Oct – 1 Nov | Mid-eval week; then DTW, risk, wet laps, SSL | **Mid-evaluation** (slot TBA) |
-| **W4** | 2 – 8 Nov | Transfer, learning curves, embeddings, drift | The Q3 table exists |
-| **W5** | 9 – 15 Nov | Interpretability, the 2026 reset, the wet drives | **Gate 4** Sun 15 Nov: experiments frozen |
-| **W6** | 16 – 22 Nov | Report draft | Full draft Sun 22 Nov |
+| **W2** | 19 – 25 Oct | Corners, other architectures, catching up | **Gate 3** Sun 25 Oct |
+| **W3** | 26 Oct – 1 Nov | The mid-eval package: freeze Thu 29, understand Fri 30 – Sat 31, rehearse Sun 1 | Mid-eval ready Sun 1 Nov |
+| **W4** | 2 – 8 Nov | **Mid-evaluation** (Mon 2 – Wed 4); then DTW, risk, wet laps, SSL | **Mid-evaluation** |
+| **W5** | 9 – 15 Nov | Transfer, learning curves, embeddings, drift | The Q3 table exists |
+| **W6** | 16 – 22 Nov | Interpretability, the 2026 reset, the wet drives; then the report draft | **Gate 4** Wed 18 Nov: experiments frozen; full draft Sun 22 Nov |
 | **W7** | 23 – 30 Nov | Light (other end-sems) | — |
 | **W8** | Tue 1 Dec → final | Polish and rehearse | **Final evaluation** (slot TBA) |
+
+**What moved on 20 Oct, when the mid-eval was set for 2–4 Nov.**
+- **The freeze** moved from Mon 26 to Thu 29 Oct. That gives the modern half (E03, E04, E10, E23)
+  three more days.
+- **Everything after the mid-eval** moved one week later. Old W3's second half became W4, old W4
+  became W5, and old W5 became W6.
+- **Gate 4** moved from Sun 15 to Wed 18 Nov. The full report draft stays on Sun 22 Nov: the
+  mid-eval report (P6.2) already holds §1–4 and the Q1/Q2 results, so the draft extends it.
+- **The optional extras** (E14, E26) needed Gate 3 met on time. They are now dropped by default.
+- **The share done before the mid-eval** stays about the same: 28 of the 50 cards (56%), fewer by
+  effort.
 
 **How a week works.**
 - The agents write the code from the week's cards (§0.2).
@@ -666,7 +680,8 @@ has new cards, so each person commits at least twice a week (the course's commit
 - The week is done when both of you can answer them, for **both** halves. Tick it in
   `docs/STATUS.md` (Understood).
 - Plan about 2 hours a week for this. It is the viva preparation (§9.5), spread out instead of
-  crammed.
+  crammed. Whatever of W0–W2 is still open on Fri 30 Oct is caught up then, from the list with
+  time estimates in `docs/viva_notes.md` (part 1).
 
 #### W0 · Wed 7 – Sun 11 Oct · the question, the data and the splits
 **To do**
@@ -737,11 +752,20 @@ has new cards, so each person commits at least twice a week (the course's commit
   - Why is centring worth about 5 points on R and 10 on Q (E07)?
   - Why is same-lap pair accuracy (0.94) higher than single-lap accuracy (0.87)?
 
-#### W2 · 19 – 25 Oct · corners, other architectures, the mid-eval tables
+#### W2 · 19 – 25 Oct · corners, other architectures, catching up
 **To do**
-- **A:** P4.4 E08 and E09; P11.1 E28 (first look); P6.1 mid-eval tables.
-- **N:** P5.4 E04 (Transformer and InceptionTime-lite).
-- **Gate 3** (Sun 25 Oct): E04, E08 and E09 in `summary.csv`, and the E28 table.
+- **A:**
+  - P1.4 and P2.3, carried over from W1;
+  - P4.4 E08 and E09;
+  - P11.1 E28 (first look);
+  - P6.1 mid-eval tables.
+- **N:**
+  - the W1 cards, carried over: P0.2, P1.3, P5.1, P5.2 (full E03), P5.3, P5.5 E10;
+  - then P5.4 E04 (Transformer and InceptionTime-lite).
+- **Gate 3** (Sun 25 Oct):
+  - E08, E09 and the E28 table (A);
+  - E03 on the full data (N).
+  - E04, E10 and E23 may run on into W3, up to the freeze.
 
 **Understand**
 - **Theory:**
@@ -757,20 +781,40 @@ has new cards, so each person commits at least twice a week (the course's commit
     `scripts/10_classical.py`; `scripts/70_questions.py` (E28);
   - **N:** `models.PatchTransformer`, `models.InceptionLite`.
 - **Explain to each other:**
-  - What does PC1 of the braking windows look like, and why?
+  - What does PC1 of the braking windows look like, and why do both Ferrari drivers score +4 on it?
   - Does the Transformer beat the small CNN here? Why or why not?
 
-#### W3 · 26 Oct – 1 Nov · mid-eval week
+#### W3 · 26 Oct – 1 Nov · the mid-eval package
 **To do**
-- **A:** Mon 26 freeze the mid-eval numbers; Tue 27 slides (P6.2); Wed 28 rehearsal (P6.3); then
-  P4.5 E15 and P11.2 E29.
-- **N:** after the freeze, P7.1 E11 SSL (overnight) and P11.4 E30 wet laps.
-- **Mid-evaluation** (slot TBA).
+- **A:**
+  - Mon 26 – Wed 28: P6.4, the mid-eval visuals (V1–V6 in `docs/VISUALS.md`), then P6.2, the
+    report and slides.
+  - The drafts in `report/midterm/` are kept current from 20 Oct on, as results land.
+  - **Thu 29 Oct: freeze.** The mid-eval numbers are whatever `summary.csv` holds that evening.
+    Regenerate `tables.md` and the visuals from it.
+- **N:** finish P5.3, P5.5 and P5.4 by Wed 28; Thu 29 N's slides (6 and 7) and report sections.
+- **Both:**
+  - Fri 30 – Sat 31: the **Understand** list below;
+  - Sun 1 Nov: P6.3 rehearsal; the slides are final.
+- **Milestone:** everything for the mid-eval is ready on Sun 1 Nov.
+
+**Understand** (Fri 30 – Sat 31; the full list with time estimates is `docs/viva_notes.md`, part 1)
+- The W0–W2 lists for **both** halves.
+- Every method behind a number on the slides, at the level of explaining it on a whiteboard: what
+  it computes, why we chose it, and what its result means.
+- The §9.5 questions.
+- Each person explains the other's half out loud (P6.3).
+
+#### W4 · 2 – 8 Nov · mid-evaluation; then DTW, risk, wet laps, SSL
+**To do**
+- **Mid-evaluation** (Mon 2 – Wed 4 Nov; our slot TBA). Write the TAs' feedback into
+  `docs/decisions.md` the same day.
+- **After our slot:**
+  - **A:** P4.5 E15; P11.2 E29.
+  - **N:** P7.1 E11 SSL (overnight); P11.4 E30 wet laps.
 
 **Understand**
-- **Before the mid-eval:** each person explains the other's half of W0–W2 out loud (P6.3), plus the
-  §9.5 questions.
-- **After it:**
+- **Theory:**
   - **Nearest neighbour and DTW:** the dynamic-programming recursion and the band (lecture 02, B8),
     and why warping hurts here.
   - **The risk index:** a robust spread (MAD), percentile ranks and z-scores, how they combine, and
@@ -782,9 +826,10 @@ has new cards, so each person commits at least twice a week (the course's commit
   - What can the risk index not see?
   - Why do wet laps need their own 107% rule?
 
-#### W4 · 2 – 8 Nov · transfer, learning curves, embeddings, drift
+#### W5 · 9 – 15 Nov · transfer, learning curves, embeddings, drift
 **To do**
-- **A:** P8.1 E16 (C2); P8.2's classical half (E17 C2, E18, E19); P11.3 E27.
+- **A:** Mon 9 P1.5 (fetch the 2026 sessions held by Sun 8 Nov); P8.1 E16 (C2); P8.2's classical
+  half (E17 C2, E18, E19); P11.3 E27.
 - **N:** P7.2 E12; P8.1 E16 (M1); P7.3 E13; P8.2 E17 (M1).
 - **Milestone:** the Q3 table exists.
 
@@ -805,17 +850,16 @@ has new cards, so each person commits at least twice a week (the course's commit
   - Why does pair-classifier transfer (E18) fail? (RUS vs ANT: 0.10.)
   - What does "same driver or same car?" compare?
 
-#### W5 · 9 – 15 Nov · interpretability, the 2026 reset, the wet drives
+#### W6 · 16 – 22 Nov · interpretability, the 2026 reset, the wet drives; the report draft
 **To do**
-- **A:** Mon 9 P1.5 (fetch the 2026 sessions held by Sun 8 Nov); P8.3 E25 (C2); P9.2 E21; P9.3
-  E22.
-- **N:**
-  - P8.3 E25 (M1);
-  - P9.1 E20;
-  - P11.5 wet-race case studies;
-  - the optional extras (P5.6 E26, P7.4 E14), only if Gate 3 was met on time and P11.5 is done;
-  - P10.1 seeds, overnight.
-- **Gate 4** (Sun 15 Nov): experiments frozen. Each person reviews the other's code.
+- **Mon 16 – Wed 18:**
+  - **A:** P8.3 E25 (C2); P9.2 E21; P9.3 E22.
+  - **N:** P8.3 E25 (M1); P9.1 E20; P11.5 wet-race case studies; P10.1 seeds, overnight.
+- **Gate 4** (Wed 18 Nov): experiments frozen. Each person reviews the other's code.
+- **Thu 19 – Sun 22:**
+  - **A:** P10.2 tables and figures (the final visuals V7–V14 in `docs/VISUALS.md`, each built by
+    its experiment's owner); P10.3 report, **full draft Sun 22 Nov**, extending the mid-eval report.
+  - **N:** E24 cost table; report §5 and §6.3–6.6; P10.4 slide outline.
 
 **Understand**
 - **Theory:**
@@ -828,21 +872,14 @@ has new cards, so each person commits at least twice a week (the course's commit
   `scripts/50_attribution.py`; `scripts/72_wet.py --cases`.
 - **Gate 4's code review is this week's "understand" step for the whole project:** each person
   reads the other's modules.
-
-#### W6 · 16 – 22 Nov · report draft
-**To do**
-- **A:** P10.2 tables and figures; P10.3 report, **full draft Sun 22 Nov**.
-- **N:** E24 cost table; report §5 and §6.3–6.6; P10.4 slide outline.
-
-**Understand:** write `docs/viva_notes.md` (§9.5). Each person walks the other through their
-modules and the five-axis comparison.
+- Write part 3 of `docs/viva_notes.md`: the likely questions with short answers (§9.5).
 
 #### W7 · 23 – 30 Nov · light (other end-sems)
 **To do**
 - **A:** proofreading, figure fixes.
 - **N:** slide draft.
 
-**Understand:** re-read `docs/viva_notes.md`.
+**Understand:** go through `docs/viva_notes.md` part 2 (the final's study list) and part 3.
 
 #### W8 · Tue 1 Dec → final
 **To do**
@@ -853,11 +890,10 @@ modules and the five-axis comparison.
 **Understand:** rehearse Q&A on each other's halves.
 
 **If the dates move.**
-- **If the mid-eval slot is before Mon 26 Oct:** freeze 4 days before it and present Gate 2's
-  content.
-- **If the final comes before 1 Dec:** keep Gate 4 on 15 Nov and compress W6–W8.
-- **If W0–W2 slip:** the optional extras in W5 are the buffer; drop them first. Never move Gate 4 past
-  Sun 22 Nov.
+- **If our mid-eval slot is Mon 2 Nov:** nothing changes; the package is ready on Sun 1 Nov.
+- **If the final comes before 1 Dec:** keep Gate 4 on Wed 18 Nov and compress W7–W8.
+- **If W4–W6 slip:** cut in the §8 order. Gate 4 may move to Sun 22 Nov at the latest, and the
+  draft then moves to Wed 25 Nov. Never move Gate 4 past Sun 22 Nov.
 
 ---
 
@@ -1039,7 +1075,7 @@ naming the card.
   - pilot-subset medians match Appendix G2 to 3 significant figures.
 - Commit: `Add 2.2 lap feature report and session centring`
 
-**P2.3 Braking zones.** Owner A. Needs: P2.1. Scheduled after the mid-eval.
+**P2.3 Braking zones.** Owner A. Needs: P2.1. Moved into W2, because P4.4 needs it.
 - Out:
   - `f1style/zones.py`, `scripts/02_build_dataset.py --zones`;
   - in `data/processed/`:
@@ -1282,9 +1318,9 @@ met on time.
 - Done when: 5 folds at seed 0 are in `summary.csv`.
 - Commit: `Add 5.6 zone-set attention model (optional)`
 
-### Phase P6: mid-evaluation package (both; numbers frozen Mon 26 Oct)
+### Phase P6: mid-evaluation package (both; numbers frozen Thu 29 Oct)
 
-**P6.1 Mid-eval tables.** Needs: E01–E03, E05, E06 (E07 if done).
+**P6.1 Mid-eval tables.** Needs: E01–E03, E05, E06 (and E04, E07–E10, E23 if done by the freeze).
 - `scripts/60_tables.py --mid` writes `report/midterm/tables.md` with:
   - the T1 table: rows C0, C1 ×4, C2, M1; columns R single and pairs with CIs, Q single and pairs;
     one line saying "pilot subset" or "full data";
@@ -1293,15 +1329,29 @@ met on time.
 - Out: `report/midterm/tables.md`.
 - Done when: every number in it comes from `summary.csv` (the generator writes nothing else).
 
-**P6.2 Mid-eval slides**, 8–9 slides, 8 min (outline in §9.1), plus a 1–2 page written summary if the
-TAs ask for one.
-- Needs: P6.1. Out: `report/slides/midterm.pdf` (and the editable deck, or its link in the README).
-- Done when: rehearsed in under 8 min, with every number taken from `tables.md`.
+**P6.2 Mid-eval report and slides.**
+- **The deck:** 9–10 slides, ~10 min (outline in §9.1). Ask Sai Aditya about the format and length.
+- **The report:** the results so far, about 4–6 pages, in the final report's section order (§9.2)
+  so that it becomes the base of the final report (P10.3).
+- **Drafted early:** `report/midterm/` holds the drafts from 20 Oct on. They are updated whenever a
+  result lands, so W3 only finishes them.
+- Needs: P6.1, P6.4.
+- Out: `report/midterm/report.md` and its PDF; `report/slides/midterm.pdf` (and the editable deck,
+  or its link in the README).
+- Done when: rehearsed in under 10 min, with every number taken from `tables.md`.
 
 **P6.3 Rehearsal and viva prep.** Each person explains the other's half. The AI policy says code you
 can't explain counts as plagiarism.
-- Needs: P6.2. Done when: each person has explained the other's modules once, out loud.
+- Needs: P6.2. Done when: each person has explained the other's half once, out loud, including the
+  theory of every method on the slides (`docs/viva_notes.md`, part 1).
 - Commit: `Add mid-evaluation tables, slides and summary`
+
+**P6.4 Mid-eval visuals (V1–V6).** Owner A. Needs: P4.4, P6.1.
+- Out: `scripts/80_visuals.py`, the helpers in `f1style/plots.py`, `results/figures/V1–V6` and two
+  GIFs.
+- Steps: follow `docs/VISUALS.md` §0 and §1, in the order of its §3.
+- Done when: every check listed under each visual passes, and the deck uses the figures.
+- Commit: `Add 6.4 mid-evaluation figures`
 
 ### Phase P7: representation learning (N leads)
 
@@ -1534,8 +1584,8 @@ measure). Week W2, before the mid-eval; a first look goes on a backup slide.
   p is in the table.
 - Commit: `Add 11.1 teammate convergence over long pairings`
 
-**P11.2 E29: consistency, pace and a per-lap risk index.** Owner A. Needs: P2.3, P4.1. Week W3,
-after the rehearsal.
+**P11.2 E29: consistency, pace and a per-lap risk index.** Owner A. Needs: P2.3, P4.1. Week W4,
+after our mid-eval slot.
 - **Consistency**, per (driver, session), R and S only, on clean-air clean laps (≥ 8 of them):
   - **`sd_lap`:** the robust SD (1.4826 × MAD) of the residuals of `lap_time_s` after a linear fit on
     `tyre_life` within each stint (a run of one compound with rising `tyre_life`). This removes fuel
@@ -1598,7 +1648,7 @@ after the rehearsal.
 - Commit: `Add 11.2 consistency, pace and a per-lap risk index`
 
 **P11.3 E27: does a driver's style drift?** Owner A; N adds the M5 view. Needs: P11.1, P8.2
-(E19's code). Week W4.
+(E19's code). Week W5.
 - **(a) Within a season.** This covers every pair-season with ≥ 8 races in which both drivers have
   ≥ 10 clean R laps.
   1. Order the races by round. "Early" is the first half and "late" the second.
@@ -1643,8 +1693,8 @@ after the rehearsal.
   - the three tests are in the table.
 - Commit: `Add 11.3 style drift within seasons and across years`
 
-**P11.4 E30: is style more or less distinctive in the rain?** Owner N. Needs: P5.2, P2.3. Week W3,
-after the freeze, while E11 runs at night.
+**P11.4 E30: is style more or less distinctive in the rain?** Owner N. Needs: P5.2, P2.3. Week W4,
+after our mid-eval slot, while E11 runs at night.
 - **Wet laps.** A lap is wet if its compound is INTERMEDIATE or WET. A session is wet if it has ≥ 40
   wet relaxed laps (35 sessions on 14 Oct).
 - **`wet_clean`** (E30 only; §3.3 is unchanged): the §3.3 filters, but with `best` taken per tyre
@@ -1671,7 +1721,7 @@ after the freeze, while E11 runs at night.
 - Commit: `Add 11.4 wet laps and style distinctiveness in the rain`
 
 **P11.5 E30 case studies: what set the best wet drives apart?** Owner N. Needs: P11.4, P11.2, P1.5
-(for 2026), P9.1 (`plots.track_map`). Week W5, after Mon 9 Nov's fetch.
+(for 2026), P9.1 (`plots.track_map`). Week W6, after Mon 9 Nov's fetch.
 - Races:
   - **VER, São Paulo 2024** (`2024_21_R`): from 17th on the grid to the win, wet all race (652 clean
     wet laps in the session);
@@ -1739,33 +1789,33 @@ listed below. Tag `v1.0-results`.
 | E01 | Q1/Q2 main, classical | T1 | C0, C1 | Table 1, F4, F5 | A | W0 pilot / W1 full | never cut |
 | E02 | Global classical | T1 | C2 | Table 1 | A | W0 / W1 | never cut |
 | E03 | Q1/Q2 main, modern | T1 | M1 | Table 1, F4 | N | W0 / W1 | never cut |
-| E04 | Other architectures | T1 | M2, M1b | Table 1, E24 | N | W2 | core |
+| E04 | Other architectures | T1 | M2, M1b | Table 1, E24 | N | W2–W3 | core |
 | E05 | Traffic control | T1 clean air | all | Table 2 | A, N | W1 | never cut |
 | E06 | Race→quali transfer | T1 Q laps | all | Table 2 | A, N | W1 | never cut |
 | E07 | Channel / feature-family ablation | T1 | C1-LR, C2, M1 | Table 2, F6 | A, N | W1 | never cut |
 | E08 | Zone features | T1 | C1-LR, C2 | Table 1 | A | W2 | core |
 | E09 | Eigen-braking-zones | T1 | C3 | F-PCA | A | W2 | core |
 | E10 | Car confound | T4 | M1, C2 (unmasked) | F8 | N, A | W1 | never cut |
-| E11 | SSL pretraining | T1 | M4 | Table 3 | N | W3 | never cut |
-| E12 | Learning curves | T1 | C2, M1, M4 | F7 | N | W4 | never cut |
-| E13 | Style embedding | T1 | M5 | Table 3, F9 | N | W4 | core |
-| E14 | Augmentation / contrastive study | T1 | contrastive | backup slide | N | W5 | optional |
-| E15 | Nearest neighbour / DTW probe | T2b | C4 | F13 | A | W3 | core |
-| E16 | Unseen circuit + future season | T2a | C2, M1 | Table 1 column | A, N | W4 | core |
-| E17 | Q3 first-time pairings | T3 | C2, M1 × 2 variants | Table 4, F10 | A, N | W4 | never cut |
-| E18 | Q3 pair transfer (confounded first attempt) | T3-style | C1-LR | Table 4 note | A | W4 | core |
-| E19 | Stayer stability control | T3-style | C1-LR | Table 4 | A | W4 | core |
-| E20 | Integrated gradients | T1 | M1 | F11 | N | W5 | never cut |
-| E21 | Single-corner accuracy, readable differences | T1 | C1-LR on F-zone | Table 5 | A | W5 | never cut |
-| E22 | Learned vs hand-built agreement | T1 | E20 × E21 | F12 | A, N | W5 | never cut |
+| E11 | SSL pretraining | T1 | M4 | Table 3 | N | W4 | never cut |
+| E12 | Learning curves | T1 | C2, M1, M4 | F7 | N | W5 | never cut |
+| E13 | Style embedding | T1 | M5 | Table 3, F9 | N | W5 | core |
+| E14 | Augmentation / contrastive study | T1 | contrastive | backup slide | N | W6 | optional |
+| E15 | Nearest neighbour / DTW probe | T2b | C4 | F13 | A | W4 | core |
+| E16 | Unseen circuit + future season | T2a | C2, M1 | Table 1 column | A, N | W5 | core |
+| E17 | Q3 first-time pairings | T3 | C2, M1 × 2 variants | Table 4, F10 | A, N | W5 | never cut |
+| E18 | Q3 pair transfer (confounded first attempt) | T3-style | C1-LR | Table 4 note | A | W5 | core |
+| E19 | Stayer stability control | T3-style | C1-LR | Table 4 | A | W5 | core |
+| E20 | Integrated gradients | T1 | M1 | F11 | N | W6 | never cut |
+| E21 | Single-corner accuracy, readable differences | T1 | C1-LR on F-zone | Table 5 | A | W6 | never cut |
+| E22 | Learned vs hand-built agreement | T1 | E20 × E21 | F12 | A, N | W6 | never cut |
 | E23 | 200 vs 1024 grid | T1 | M1 | Table 2 | N | W1 | core |
 | E24 | Cost (parameters, train time, ms/lap) | all | all | five-axis table | N | W6 | never cut |
-| E25 | 2026 regulation reset | T5 | C2, M1 × 2 variants | Table 4b, F14 | A, N | W5 | core |
-| E26 | Zone-set attention model | T1 | M3 | Table 1 row | N | W5 | optional |
-| E27 | Q6 style drift: within a season, across years, same driver or same car | T1-style time splits; stayers y → y+k | C1-LR, M5 prototypes | Table 6, F18–F20 | A (N: M5 view) | W4 | core |
+| E25 | 2026 regulation reset | T5 | C2, M1 × 2 variants | Table 4b, F14 | A, N | W6 | core |
+| E26 | Zone-set attention model | T1 | M3 | Table 1 row | N | W6 | optional |
+| E27 | Q6 style drift: within a season, across years, same driver or same car | T1-style time splits; stayers y → y+k | C1-LR, M5 prototypes | Table 6, F18–F20 | A (N: M5 view) | W5 | core |
 | E28 | Q7 teammate convergence | T1, fixed budget per pair-season | C1-LR, M1 (E03 preds) | Table 6, F15 | A | W2 | core |
-| E29 | Q8 consistency, pace and the per-lap risk index | all clean laps | per-lap measures, sign tests | Table 6, F16, F17 | A | W3 | core |
-| E30 | Q9 wet weather, and the best wet drives | T1 on `wet_clean` laps; case-study races | C1-LR, C2, M1 | Table 7, F21 | N | W3 / W5 | core |
+| E29 | Q8 consistency, pace and the per-lap risk index | all clean laps | per-lap measures, sign tests | Table 6, F16, F17 | A | W4 | core |
+| E30 | Q9 wet weather, and the best wet drives | T1 on `wet_clean` laps; case-study races | C1-LR, C2, M1 | Table 7, F21 | N | W4 / W6 | core |
 
 The optional experiments (E14, E26) run only if Gate 3 was met on time, and they are the first things
 cut.
@@ -1837,8 +1887,10 @@ E17, E20–E22, E24.
 
 ## 9. Report and presentation plan
 
-### 9.1 Mid-evaluation deck (end of October; 9–10 slides, ~10 min; A: slides 1–5, N: slides 6–10)
-Ask Sai Aditya early about the expected format and length, and adjust this outline.
+### 9.1 Mid-evaluation deck (Mon 2 – Wed 4 Nov; 9–10 slides, ~10 min; A: slides 1–5, N: slides 6–10)
+Ask Sai Aditya early about the expected format and length, and adjust this outline. The deck and the
+mid-eval report are drafted in `report/midterm/` and kept current as results land. Their figures
+are V1–V6 (`docs/VISUALS.md`).
 1. **Title and the answer so far.** "Yes: from a single lap, on circuits never seen in training."
    Give the headline full-data number.
 2. **The trap.** Predicting the driver = recognising the car. Our fix: restrict to teammates. E10:
@@ -1917,6 +1969,8 @@ Ask Sai Aditya early about the expected format and length, and adjust this outli
 - F21 wet-race case studies
 - F-PCA eigen-zones
 
+The slide versions of these (V1–V14), and how to build each one, are planned in `docs/VISUALS.md`.
+
 ### 9.3 Final deck (15–16 slides, ~14 min + Q&A, trimmed to the slot; built from the report figures in the proposal deck's visual style)
 1. Title and question
 2. The trap (car confound, F8)
@@ -1942,16 +1996,20 @@ Split: A presents 1–4, 8, 12 and 14; N presents 5–7, 9–11 and 13; both tak
 Drive and link it from the README and the report's title page.
 
 ### 9.5 Viva readiness (AI policy)
+- The evals ask about results, findings and the theory of the methods, not the code (a TA, 20 Oct).
 - In W6, each person walks through the other's modules and can re-derive the key choices: masked
   softmax, centring, line alignment, splits, integrated gradients.
-- `docs/viva_notes.md` holds the 10 most likely questions with short answers:
-  - Why teammates?
-  - Why is centring not leakage?
-  - Why not DTW?
-  - What does 0.99 on pairs mean?
-  - Why does Q3 need the graph?
-  - Why line-aligned grids?
-  - …
+- `docs/viva_notes.md` has three parts:
+  1. what to understand for the mid-eval, with a time estimate per topic;
+  2. what to add for the final;
+  3. the 10 most likely questions with short answers (written in W6):
+     - Why teammates?
+     - Why is centring not leakage?
+     - Why not DTW?
+     - What does 0.99 on pairs mean?
+     - Why does Q3 need the graph?
+     - Why line-aligned grids?
+     - …
 
 ---
 ## Appendix A: `AGENTS.md` (copy verbatim into the repo)
@@ -2753,8 +2811,8 @@ python scripts/30_ssl.py --exp E11 --folds 0-4
 python scripts/31_metric.py --exp E13
 python scripts/40_q3.py --exp E17 E18 E19
 python scripts/70_questions.py --exp E28       # W2: first look for the mid-eval
-python scripts/70_questions.py --exp E29 E27   # W3, W4
-python scripts/72_wet.py --exp E30             # W3
+python scripts/70_questions.py --exp E29 E27   # W4, W5
+python scripts/72_wet.py --exp E30             # W4
 # W5 (Mon 9 Nov): the 2026 season, for E25 and the wet-race case studies
 python scripts/00_manifest.py --season 2026
 python scripts/01_download.py --manifest data/manifest_2026.csv
@@ -2768,7 +2826,7 @@ python scripts/60_tables.py
 
 ## Appendix F: checklists
 
-**Mid-eval (end of October; numbers frozen Mon 26 Oct).**
+**Mid-eval (Mon 2 – Wed 4 Nov; numbers frozen Thu 29 Oct).**
 - [ ] Appendix G reproduced on the pilot subset (E01, E02, E03)
 - [ ] Full data built (Gate 2), and the Gate 3 experiments in `summary.csv`
 - [ ] E01–E07, E10, E23, E04, E08 and E09 in `summary.csv`
@@ -2776,10 +2834,11 @@ python scripts/60_tables.py
 - [ ] A pace-only row in every table
 - [ ] Permutation p reported
 - [ ] Slides use numbers from `results/` only
-- [ ] Both can explain the masked softmax, centring, line alignment and splits
+- [ ] V1–V6 built (`docs/VISUALS.md`), and the mid-eval report (`report/midterm/`)
+- [ ] Both can explain the theory of every method on the slides (`docs/viva_notes.md`, part 1)
 - [ ] Commits spread over at least 3 weeks, by both
 
-**Final (first week of December; experiments frozen Sun 15 Nov).**
+**Final (first week of December; experiments frozen Wed 18 Nov).**
 - [ ] Every never-cut experiment; deep ones on 3 seeds
 - [ ] Five-axis table filled with evidence
 - [ ] Q3 per-pairing table (both variants), and the E25 2026 table

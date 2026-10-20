@@ -310,3 +310,26 @@ the date, what was decided, why, and who agreed.
   - Averaging the scores over a lap's zones also loses which corner a difference came from. The
     lap aggregates keep more of the signal.
 - **Who:** Aakarsh.
+
+## 2026-10-20: the calendar follows the 2–4 Nov mid-eval
+- **What we were told:**
+  - the mid-eval runs Mon 2 – Wed 4 Nov;
+  - at both evaluations we explain results and findings; we won't be asked about the code, but must
+    know the theory of every method we used (a TA).
+- **What moved (PLAN §5, §0.3 row 19):**
+  - **The freeze** moved from Mon 26 to Thu 29 Oct.
+  - **Fri 30 – Sat 31 Oct** are for understanding, from the list with time estimates in
+    `docs/viva_notes.md`. We expect to do most of it then.
+  - **Sun 1 Nov** is the rehearsal.
+  - **The post-mid-eval cards** move one week later, and Gate 4 moves from Sun 15 to Wed 18 Nov.
+    The full report draft stays on Sun 22 Nov.
+  - **The optional extras** (E14, E26) are dropped by default. They needed Gate 3 on time, and the
+    modern half is behind.
+- **What was added:**
+  - **P6.2** now also includes a short mid-eval report, in the final report's section order, so it
+    becomes the base of the final report. Its drafts live in `report/midterm/` from today and are
+    updated as results land.
+  - **P6.4** builds the mid-eval figures V1–V6 from `docs/VISUALS.md`, which also plans the final's
+    V7–V14.
+- **Before the mid-eval:** 28 of the 50 cards (56%), about the share planned before.
+- **Who:** Aakarsh.
