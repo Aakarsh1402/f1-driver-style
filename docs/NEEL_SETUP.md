@@ -82,12 +82,15 @@ committed, so every laptop builds its own copy.
 ```bash
 python scripts/02_build_dataset.py --subset pilot && python scripts/02_lineups.py --subset pilot
 python scripts/02_build_dataset.py && python scripts/02_lineups.py   # full data, ~2-3 min
+python scripts/02_build_dataset.py --zones                            # braking zones, ~5 min, 1.2 GB
 ```
 Checks:
 - **Pilot:** the numbers must equal Appendix G1 of `docs/PLAN.md`: 54,064 relaxed laps, 47,230
   clean, 35 pair-seasons.
 - **Full:** the build must print 181,865 relaxed and 151,100 clean laps over 367 sessions, as on
   Aakarsh's laptop.
+- **Zones (full):** 1,218,274 windows; 151,100 laps have `zf_*`. Rebuilding the lap table drops the
+  `zf_*` columns, so run `--zones` again after any rebuild.
 - **Tests:** `python tests/test_evaluate.py` passes.
 
 ## 6. First commit: machine specs (PLAN P0.2)

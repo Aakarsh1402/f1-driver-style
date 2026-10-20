@@ -246,3 +246,41 @@ the date, what was decided, why, and who agreed.
   - gears outside 0..8 essentially never occur;
   - no team-session has three drivers.
 - **Who:** Aakarsh.
+
+## 2026-10-20: braking zones (P2.3) on the full data, and a proposal for the apex search
+- **What:** `zones.py` ports B4 and B4b as printed. `02_build_dataset.py --zones` runs them on a
+  built lap table and writes `zones.csv`, `X_zone.npy`, `zone_index.csv.gz`, `zone_features.csv.gz`
+  and the 10 `zf_*` columns of `laps.csv.gz`. Rebuilding the lap table drops `zf_*`, so `--zones`
+  must run again after it.
+- **Pilot = G4 exactly:**
+  - 6–12 zones per race, mean 7.93 over 54 races;
+  - on G4's 5 races: 31,162 windows; 4.9% cross the line; median onset 125 m; within-driver sd
+    15.5 m (IQR 10.6–27.3);
+  - the same NaN shares.
+- **Full data** (367 sessions, 270 s):
+  - 1,218,274 windows from all 151,100 clean laps;
+  - mean 8.18 zones per race over 170 races; within-driver sd median 14.3 m (card: 12–20).
+- **The card's checks that the full data misses, and why:**
+  - **Races outside 6–12 zones.** 97% are inside. The 5 outside are circuit layouts, not errors:
+    - Singapore 2018, 2019 and 2022 (14–15): the old 23-corner layout; 12 since the 2023 change;
+    - Sakhir Outer 2020 (4): the short outer loop;
+    - Austria 2020 R1 (5).
+    - Yas Island drops from 11 to 6–7 zones after its 2021 redesign, so the detector follows the
+      track.
+  - **Windows crossing the line:** 2.5% over all sessions, against 4.9% on G4's 5 races. It depends
+    on how many zones lie within 300 m of the line, which is high at Monaco and Spa.
+- **Figure:** `results/figures/zones_map.png` (2023 Monaco, Silverstone, Monza). The zones sit at
+  the ends of the braking runs, and their corner numbers rise in lap order.
+- **Problem found (proposal, not applied):**
+  - **The cause.** B4b takes the apex as the speed minimum of the whole 500 m window. When two
+    zones are less than ~200 m apart, both windows find the slower corner. At Monaco, zones 2–4
+    (Casino, Mirabeau, the hairpin) all report v_apex 44 km/h, the hairpin.
+  - **The size.** In 26% of the windows the apex found is more than 50 m from the zone (almost all
+    of those more than 100 m), so their 10 features describe a neighbouring corner.
+  - **What is affected:** the `zf_*` means (E08), E21's single-zone accuracy, and E29's `C`.
+    E09 uses the raw windows and is not affected.
+  - **The proposal:** search for the apex only within ±50 m of the zone (window points 50–70), a
+    one-line change to `zone_features`. Then rerun `--zones` (5 min) and E08.
+  - **Decision:** I kept B4b as printed, because AGENTS.md says not to redesign Appendix B, and
+    so that G4 still checks. To be decided by both of us, before E21 and E29 use the features.
+- **Who:** Aakarsh.
