@@ -284,3 +284,29 @@ the date, what was decided, why, and who agreed.
   - **Decision:** I kept B4b as printed, because AGENTS.md says not to redesign Appendix B, and
     so that G4 still checks. To be decided by both of us, before E21 and E29 use the features.
 - **Who:** Aakarsh.
+
+## 2026-10-20: E08 and E09 (P4.4) on the full data
+- **E08** (`STYLE` + the 10 `zf_*`, session-centred like `STYLE`):
+  - **C1-LR:** 0.879 [0.871, 0.887] single / 0.952 pairs on R, against 0.872 / 0.944 for `STYLE`
+    alone (E01). Q 0.795 (E06: 0.787).
+  - **C2:** 0.853 / 0.937 on R (E02: 0.836 / 0.922), with λ = 0 again on fold 0's validation
+    circuits. Q 0.789 (0.775).
+  - So the corner features add about one point to the per-pair models and two to C2.
+  - These use B4b's apex search, which mixes up close zones in about a quarter of the windows
+    (previous entry). They may change if we adopt the ±50 m fix.
+- **E09 (C3, eigen-braking-zones):** 0.660 [0.651, 0.671] single / 0.738 pairs on R, Q 0.620.
+  - The 8 PCs explain 54% of the variance; PCs 1–4 explain 39%.
+  - **PC1 (15%) is "brakes later":** at +2 sd the throttle stays on ~40 m longer, braking starts
+    later, and entry speed is higher.
+  - **PC2** is the approach speed. **PC3** (8%) is "brakes deeper into the corner": at +2 sd the
+    brake comes off later and the throttle comes back later. PC4 has no obvious name.
+- **Why eigen-zones alone are weak, from the per-driver table (`results/tables/E09_pcs.md`):** the
+  teammates sit together on PC1.
+  - LEC +4.0 and SAI +4.0; HAM +1.5 and RUS +1.7; NOR +0.5 and PIA −0.1.
+  - So the biggest corner-shape direction mostly separates cars (all Ferrari laps brake later than
+    the field), not teammates.
+  - The teammates split on smaller PCs: HAM +0.5 against RUS −1.0 on PC3, LEC −0.8 against SAI
+    −0.3 on PC4.
+  - Averaging the scores over a lap's zones also loses which corner a difference came from. The
+    lap aggregates keep more of the signal.
+- **Who:** Aakarsh.

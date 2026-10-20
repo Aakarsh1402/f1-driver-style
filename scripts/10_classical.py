@@ -1,9 +1,11 @@
 """P4.1-P4.3: classical models on T1 (unseen circuits). E01 = pace baseline C0 and per-pair C1; E02 = global
 teammate-masked logistic regression C2; E05/E06 = E01/E02 on the clean-air and Q splits (no retraining);
-E07 = C1-LR and C2 trained on each feature family.
+E07 = C1-LR and C2 trained on each feature family. P4.4: E08 = C1-LR and C2 on STYLE + the zone features;
+E09 = eigen-braking-zones (C3): PCA on the zone windows, then per-pair LR on each lap's mean PC scores.
 
     python scripts/10_classical.py --exp E01 E02 E05 E06 E07 --subset pilot   (compare with PLAN Appendix G3)
     python scripts/10_classical.py --exp E01 E02 E05 E06 E07                  (full data)
+    python scripts/10_classical.py --exp E08 E09                              (needs 02_build_dataset.py --zones)
     python scripts/10_classical.py --exp E01 E02 --subset pilot --quick   (fold 0, 50 draws, nothing kept)
 """
 import argparse
@@ -12,13 +14,18 @@ import tempfile
 import time
 from pathlib import Path
 
+import matplotlib
 import numpy as np
 import pandas as pd
 import torch
+from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt                                               # noqa: E402
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from f1style import evaluate as ev, laps as lp, splits                        # noqa: E402
+from f1style import evaluate as ev, laps as lp, splits, zones as zn          # noqa: E402
 from f1style.classical import c2_scores, centre, fit_c2, fit_pair_models, teammate_mask   # noqa: E402
 from f1style.features import GEAR_RPM, PACE, PEDAL, STYLE                                            # noqa: E402
 from f1style.paths import proc, results                                       # noqa: E402
@@ -30,9 +37,11 @@ G3 = {"C0": [(.530, .592), (.554, .618), (.521, .604)], "C1-LR": [(.851, .926), 
       "C1-RF": [(.836, .910), (.761, .825), (.829, .895)], "C2": [(.834, .923), (.764, .818), (.831, .915)]}
 FAMILIES = {"pedal": PEDAL, "gear_rpm": GEAR_RPM, "style": STYLE, "style_pace": STYLE + PACE,     # E07
             "style_uncentred": [f + "_u" for f in STYLE]}
+ZFC = ["zf_" + f for f in zn.ZF]                     # E08: the zone features averaged over the lap's zones
+PCS = [f"pc{j}" for j in range(1, 9)]                # E09: each lap's mean score on the 8 eigen-zones
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--exp", nargs="+", choices=["E01", "E02", "E05", "E06", "E07"], required=True)
+ap.add_argument("--exp", nargs="+", choices=["E01", "E02", "E05", "E06", "E07", "E08", "E09"], required=True)
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="fold 0 only, 50 bootstrap/permutation draws, output discarded")
 ap.add_argument("--seed", type=int, default=0)
@@ -42,6 +51,7 @@ torch.set_num_threads(8)
 run_folds = [0] if args.quick else (list(range(int(args.folds[0]), int(args.folds[-1]) + 1)) if "-" in args.folds
                                     else [int(k) for k in args.folds.split(",")])
 out = Path(tempfile.mkdtemp(prefix="f1q_")) if args.quick else results(args.subset)
+draws = 50 if args.quick else 1000                   # bootstrap and permutation draws
 
 t0 = time.time()
 laps = lp.load_laps(proc(args.subset))
@@ -50,7 +60,8 @@ sc = ev.scored_laps(laps, folds)
 split_of = sc.set_index("lap_uid").split
 c = laps[laps.clean].copy()
 u = c[STYLE].fillna(c.groupby("session_id")[STYLE].transform("mean"))      # E07's uncentred copy; NaN as in centre()
-c[STYLE + PACE] = centre(c, STYLE + PACE).to_numpy()                        # centred by the session's clean laps
+cols = STYLE + PACE + (ZFC if ZFC[0] in c else [])
+c[cols] = centre(c, cols).to_numpy()                                        # centred by the session's clean laps
 c[FAMILIES["style_uncentred"]] = u.to_numpy()
 drivers = sorted(laps.driver.unique()); D = {d: i for i, d in enumerate(drivers)}
 mask = teammate_mask(c, drivers); c["row"] = np.arange(len(c))
@@ -86,7 +97,82 @@ def c2_preds(tr, te, cols, lam):
     return pd.DataFrame({"lap_uid": te.lap_uid.to_numpy(), "s": s, "split": te.ses.to_numpy()})
 
 
-c2_variants = ({"style": STYLE} if "E02" in args.exp else {}) | (FAMILIES if "E07" in args.exp else {})
+if "E09" in args.exp:
+    # the speed, throttle and brake channels of every zone window, minus the mean window of its (session, zone):
+    # label-free, like the session centring of the lap features
+    zi = pd.read_csv(proc(args.subset) / "zone_index.csv.gz")
+    Xz = zn.load_X_zone(proc(args.subset))[:, :, :3].astype(np.float32)
+    for rows in zi.groupby([zi.lap_uid.str[:9], zi.zone_idx]).indices.values():
+        Xz[rows] -= Xz[rows].mean(0)
+    print(f"E09: {len(Xz)} zone windows centred ({time.time() - t0:.0f} s)")
+
+
+def eigen_zones(tr):
+    """E09 (C3): PCA(8) on <= 50k of the training laps' windows, standardised per channel with their statistics.
+    Returns every lap's mean score over its zones, and what the figure needs."""
+    t = np.flatnonzero(zi.lap_uid.isin(tr.lap_uid).to_numpy())
+    s = np.sort(np.random.default_rng(args.seed).choice(t, min(50_000, len(t)), replace=False))
+    mu, sd = Xz[s].mean((0, 1)), Xz[s].std((0, 1))
+    pca = PCA(8, random_state=args.seed).fit(((Xz[s] - mu) / sd).reshape(len(s), -1))
+    Z = np.concatenate([pca.transform(((Xz[i:i + 100_000] - mu) / sd).reshape(-1, 300))
+                        for i in range(0, len(Xz), 100_000)])
+    pcs = pd.DataFrame(Z, columns=PCS).groupby(zi.lap_uid.to_numpy()).mean()
+    base = zn.load_X_zone(proc(args.subset))[s][:, :, :3].astype(np.float32).mean(0)   # a typical, uncentred zone
+    return pcs, pca, sd, base
+
+
+def plot_pcs(pca, sd, base, path):
+    """F-PCA: the typical zone moved by -2 and +2 sd along each of PCs 1-4, per channel."""
+    fig, axes = plt.subplots(3, 4, figsize=(14, 7.5), sharex=True, sharey="row")
+    m = pca.mean_.reshape(100, 3)
+    for j in range(4):
+        v = pca.components_[j].reshape(100, 3) * 2 * np.sqrt(pca.explained_variance_[j])
+        for ch, name in enumerate(["speed (km/h)", "throttle (%)", "brake"]):
+            ax = axes[ch, j]
+            ax.plot(zn.OFF, base[:, ch], color="0.6", lw=1, label="typical zone")
+            ax.plot(zn.OFF, base[:, ch] + sd[ch] * (m[:, ch] - v[:, ch]), color="tab:blue", lw=1.2, label="-2 sd")
+            ax.plot(zn.OFF, base[:, ch] + sd[ch] * (m[:, ch] + v[:, ch]), color="tab:red", lw=1.2, label="+2 sd")
+            ax.axvline(0, color="0.85", lw=0.8, zorder=0)
+            if j == 0:
+                ax.set_ylabel(name)
+        axes[0, j].set_title(f"PC{j + 1}: {pca.explained_variance_ratio_[j]:.1%} of the variance")
+        axes[2, j].set_xlabel("m from the zone")
+    axes[0, 0].legend(fontsize=8)
+    fig.suptitle(f"Eigen-braking-zones (fold 0; PCs 1-4 explain {pca.explained_variance_ratio_[:4].sum():.1%}). "
+                 "0 m is the zone: a speed minimum of the session's mean lap")
+    fig.tight_layout(); path.parent.mkdir(parents=True, exist_ok=True); fig.savefig(path, dpi=150); plt.close(fig)
+
+
+def pc_table(pcs, path, n_boot=1000):
+    """E09 step 6: per-driver mean of PCs 1-4 over the clean R laps of 3 pairs (the 2023-25 pair-seasons with
+    the most laps, one per team), with a 95% CI from a bootstrap over races."""
+    r = c[(c.ses == "R") & c.pair_season.notna()].join(pcs, on="lap_uid")
+    top, teams = [], set()
+    for ps in r[r.year >= 2023].pair_season.value_counts().index:
+        if ps.split("_")[1] not in teams:
+            top.append(ps); teams.add(ps.split("_")[1])
+        if len(top) == 3:
+            break
+    rng = np.random.default_rng(args.seed)
+    lines = ["# E09: per-driver mean eigen-zone scores", "",
+             "Fold 0's PCA, every clean race lap of the pair-season (training and test circuits). A lap's score is",
+             "the mean over its zones; each zone window was centred by its (session, zone) mean first, so 0 is the",
+             "field's average at that corner. 95% CI from 1000 bootstrap draws of races.", "",
+             "| pair-season | driver | " + " | ".join(f"PC{j}" for j in range(1, 5)) + " | laps | races |",
+             "|---|---|" + "---|" * 6]
+    for ps in top:
+        for drv, g in r[r.pair_season == ps].groupby("driver"):
+            S = g.groupby("session_id")[PCS[:4]].sum().to_numpy(); n = g.groupby("session_id").size().to_numpy()
+            i = rng.integers(0, len(n), (n_boot, len(n)))
+            b = S[i].sum(1) / n[i].sum(1)[:, None]; lo, hi = np.percentile(b, [2.5, 97.5], axis=0)
+            mean = S.sum(0) / n.sum()
+            cells = [f"{mean[j]:+.2f} [{lo[j]:+.2f}, {hi[j]:+.2f}]" for j in range(4)]
+            lines.append(f"| {ps} | {drv} | " + " | ".join(cells) + f" | {n.sum()} | {len(n)} |")
+    path.parent.mkdir(parents=True, exist_ok=True); path.write_text("\n".join(lines) + "\n")
+
+
+c2_variants = (({"style": STYLE} if "E02" in args.exp else {}) | (FAMILIES if "E07" in args.exp else {})
+               | ({"style_zf": STYLE + ZFC} if "E08" in args.exp else {}))
 lam = {v: pick_lambda(v, cols) for v, cols in c2_variants.items()}
 for k in run_folds:
     tk = time.time(); tr, va, te = train_val_test(k)
@@ -101,12 +187,25 @@ for k in run_folds:
             P = fit_pair_models(tr, te, cols, seed=args.seed, models=["C1-LR"])
             ev.write_preds(P.assign(split=P.lap_uid.map(split_of)), "E07", "C1-LR", v, k, args.seed, out=out)
             ev.write_preds(c2_preds(tr, te, cols, lam[v]), "E07", "C2", v, k, args.seed, out=out)
+    if "E08" in args.exp:
+        P = fit_pair_models(tr, te, STYLE + ZFC, seed=args.seed, models=["C1-LR"])
+        ev.write_preds(P.assign(split=P.lap_uid.map(split_of)), "E08", "C1-LR", "style_zf", k, args.seed, out=out)
+        ev.write_preds(c2_preds(tr, te, STYLE + ZFC, lam["style_zf"]), "E08", "C2", "style_zf", k, args.seed, out=out)
+    if "E09" in args.exp:
+        pcs, pca, sd, base = eigen_zones(tr)
+        P = fit_pair_models(tr.join(pcs, on="lap_uid").fillna({p: 0.0 for p in PCS}),
+                            te.join(pcs, on="lap_uid").fillna({p: 0.0 for p in PCS}), PCS, seed=args.seed,
+                            models=["C1-LR"])
+        ev.write_preds(P.assign(split=P.lap_uid.map(split_of)), "E09", "C3", "pca8", k, args.seed, out=out)
+        print(f"E09 fold {k}: explained variance of PCs 1-8", pca.explained_variance_ratio_.round(3).tolist())
+        if k == 0:
+            plot_pcs(pca, sd, base, out / "figures" / "F-PCA.png")
+            pc_table(pcs, out / "tables" / "E09_pcs.md", n_boot=draws)
     print(f"fold {k}: {len(tr)} training laps, {len(te)} test laps, {time.time() - tk:.0f} s")
 
 scored = sc[sc.fold.isin(run_folds)] if args.quick else sc
-draws = 50 if args.quick else 1000
 rows = []
-for exp in [e for e in args.exp if e in ("E01", "E02", "E07")]:
+for exp in [e for e in args.exp if e in ("E01", "E02", "E07", "E08", "E09")]:
     have = {int(f.name.split("__f")[1].split("__")[0]) for f in (out / "preds").glob(f"{exp}__*.csv.gz")}
     if not set(scored.fold) <= have:
         print(f"{exp}: folds {sorted(set(scored.fold) - have)} have no predictions yet; summary skipped"); continue
@@ -118,15 +217,15 @@ print(f"\n{' '.join(args.exp)} done in {time.time() - t0:.0f} s{' (quick: output
 if rows:
     T = pd.concat(rows).pivot_table(index=["exp_id", "model", "variant", "split"], columns="metric",
                                      values=["value", "ci_lo", "ci_hi", "perm_p", "n_laps"], aggfunc="first")
-    worst = 0.0
+    worst = None                                      # only E01/E02 'style' rows have a G3 value
     for (exp, model, variant, split), r in T.iterrows():
         line = (f"{exp} {model:7s} {variant:15s} {split:12s} single {r[('value', 'single')]:.3f} [{r[('ci_lo', 'single')]:.3f}, "
                 f"{r[('ci_hi', 'single')]:.3f}] pairs {r[('value', 'pairs')]:.3f} p {r[('perm_p', 'single')]:.3f} "
                 f"n {int(r[('n_laps', 'single')])}")
         if args.subset == "pilot" and not args.quick and variant == "style":
             g = G3[model][["R", "Q", "R_clean_air"].index(split)]
-            d = max(abs(r[("value", "single")] - g[0]), abs(r[("value", "pairs")] - g[1])); worst = max(worst, d)
+            d = max(abs(r[("value", "single")] - g[0]), abs(r[("value", "pairs")] - g[1])); worst = max(worst or 0, d)
             line += f" | G3 {g[0]:.3f}/{g[1]:.3f} diff {d:.3f}"
         print(line)
-    if args.subset == "pilot" and not args.quick:
+    if worst is not None:
         print(f"\nlargest difference from Appendix G3: {worst:.4f} (must be <= 0.01)")
