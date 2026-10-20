@@ -1,0 +1,44 @@
+# Mid-eval deck (outline, draft of 20 Oct)
+
+The plan is 9–10 slides in about 10 minutes, roughly 1 minute a slide (PLAN §9.1). Aakarsh presents
+1–5 and Neel 6–10; both take questions. Each slide's title is its finding. Figures are V1–V6
+(`docs/VISUALS.md`). Numbers come from `results/tables/` (named in each row) and are re-checked
+against `tables.md` at the freeze (Thu 29 Oct).
+
+| # | Title (the finding) | Content and figure | Numbers (source) | Who | State |
+|---|---|---|---|---|---|
+| 1 | One lap is enough to tell teammates apart on an unseen circuit | The question in one line; V6's hero number | best single-lap 0.879, same-lap pairs 0.952 (E08 C1-LR); updated if a deep model beats it | A | numbers ready; V6 to build |
+| 2 | A model that names the driver is really recognising the car | Why we only separate teammates; E10: the share of errors that go to the teammate, against chance | [pending E10] | A | waits on E10; fallback: the argument plus C0 |
+| 3 | 151,100 clean laps from eight seasons, one lap on 1024 points | The data, the cleaning funnel (F2), the line-aligned grid; V1, the same-lap duel (LEC and SAI, Montréal 2023, lap 51, 0.003 s apart) | 370 sessions, 151,100 clean laps, ~4 Hz (`BUILD_INFO.json`, `data_qa.md`) | A | F2 ready; V1 to build |
+| 4 | Every number is on circuits the model never saw | 5 circuit folds; single-lap and same-lap pair accuracy; circuit bootstrap CI; permutation test; the pace-only row | 126,343 race laps, 86 pair-seasons; C0 0.520 (E01) | A | ready (needs a small fold diagram) |
+| 5 | Simple features already separate teammates; the car shapes the corners | V6 ladder (classical rows); V3 per-pair spread; V5 eigen-corners | C1-LR 0.872 [0.862, 0.880] / 0.944; LDA 0.874; SVM 0.862; RF 0.855; C2 0.836; + zones 0.879; C3 0.660; pairs 0.64–0.99 (E01, E02, E08, E09) | A | numbers ready; V3, V5, V6 to build |
+| 6 | [N: the finding from E03/E04] | V6 ladder with the modern rows; parameters and training time | [pending E03, E04] | N | waits on E03, E04 |
+| 7 | Take away pace, traffic, gears or the race: still far above chance | V4 controls ladder; M1 dots when they exist; the 200- vs 1024-point grid | clean air 0.870; race→quali 0.787; pedals 0.787; gears/RPM 0.789; uncentred 0.816; + pace 0.876 (E05–E07) [M1 rows, E23 pending] | N | classical rows ready |
+| 8 | What we changed from the proposal, and why | 4 lines: 1024 points, no DRS, one global masked model, DTW as a probe | — | N | ready (from PLAN §1) |
+| 9 | Plan to the final | Q2's unseen season, Q3 through the teammate graph, the 2026 reset, SSL and learning curves, where style lives, Q6–Q9; the weeks to Gate 4 (Wed 18 Nov) | — | N | ready (from PLAN §5) |
+| 10 | Backup: do long-term teammates converge? | E28 first look (F15); V2 fingerprints | [pending E28] | A | waits on P11.1 |
+
+## Speaker notes (what to say, and the question to expect)
+1. "Two teammates, same car, same race. From one lap of telemetry, we say who drove it 88% of the
+   time, on a circuit the model has never seen." *Q: Is that just the faster driver?* No: lap time
+   alone is at 52% (slide 4).
+2. "If you ask the model for the driver out of all 20, it learns the car. So we only ever ask
+   'which of the two teammates?'" *Q: Do teammates have identical cars?* No: setups and engine modes
+   differ. Slide 7's controls bound how much of the signal that is.
+3. "Every lap goes on 1024 points from line to line, so the same index is the same place on track."
+   Show V1: same lap time, different braking points. *Q: Why not time?* The same instant is a
+   different place on track for each driver.
+4. "Folds are whole circuits. Random lap splits would leak, because laps of one race look alike."
+   *Q: Why is pair accuracy higher?* Two laps in identical conditions only need to be ranked.
+5. "Logistic regression and LDA are best, so the boundary is close to linear. The global model costs
+   3.6 points but serves every pair. The spread between pairs, 0.64 to 0.99, is bigger than between
+   models. The biggest corner difference, braking later, is the car's: both Ferraris score the same."
+   *Q: What is PCA doing here?* The eigenfaces idea, for 500 m of braking zone.
+6. [N]
+7. "Traffic, fuel and tyres, gears: take each away and accuracy stays far above chance. Centring is
+   worth 5 points in races and 10 in qualifying." *Q: Is centring leakage?* No labels are used, and
+   it is the same operation on a new circuit.
+8. Read the four lines; one sentence of why for each.
+9. "After the mid-eval: does style follow a driver to a new team? We predict first-time pairings,
+   like HAM–LEC in 2025, through their past teammates."
+10. Only if asked.

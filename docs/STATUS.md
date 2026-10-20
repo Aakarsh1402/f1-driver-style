@@ -31,7 +31,7 @@ One line per task card in docs/PLAN.md §6: `card | status | date | note`.
 | P5.5 E10: car confound (T4) | todo | | |
 | P5.6 E26 (optional): zone-set attention model (M3) | todo | | |
 | P6.1 Mid-eval tables | todo | | |
-| P6.2 Mid-eval report and slides | todo | | |
+| P6.2 Mid-eval report and slides | in progress | 2026-10-20 | drafts in report/midterm/ (classical half filled in); updated as results land |
 | P6.3 Rehearsal and viva prep | todo | | |
 | P6.4 Mid-eval visuals (V1–V6) | todo | | planned in docs/VISUALS.md |
 | P7.1 E11: masked-reconstruction pretraining (M4) | todo | | |
