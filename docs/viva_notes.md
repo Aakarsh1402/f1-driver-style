@@ -59,7 +59,7 @@ code (a TA, 20 Oct). This file has three parts:
 |---|---|---|---|---|---|
 | 22 | **What each control rules out, and its number:** clean air (traffic, 0.870), race→quali (fuel, tyres and strategy, 0.787), pedals only (0.787), gears/RPM only (0.789), no centring (0.816), + pace (0.876, so pace adds little), + corner features (0.879), and from N: the N-way car confound (E10) and the 200-point grid (E23) | `results/tables/E05–E08.md`; PLAN §1 | 1 | | |
 | 23 | **The findings in one sentence each,** and the per-pair spread: from 0.64 (GAS/KVY 2020) to 0.99 (RIC/TSU 2023) | `report/midterm/report.md` | 0.5 | | |
-| 24 | **Only if the E28 backup slide is used:** the Mahalanobis distance, an OLS slope and a sign test | L07; P11.1 | 0.75 | | |
+| 24 | **Only if the E28 backup slide is used:** the Mahalanobis distance (and why it is biased upward with few races; the bootstrap bias correction 2D − mean(D*)), an OLS slope and a sign test | L07; P11.1; `results/tables/E28.md` | 0.75 | | |
 
 **Total: about 19 h per person** if nothing is done before Fri 30 Oct:
 - A, the data: 4.25 h;

@@ -187,8 +187,19 @@ Per pair-season single-lap accuracy (C1-LR, E01; `evaluate.pair_table`) ranges w
 - **The hardest:** 0.64 for GAS/KVY (Toro Rosso 2020); 0.68 and 0.70 for HUL/MAG (Haas 2023,
   2024); 0.71 for ALO/STR (Aston Martin 2023).
 - **The easiest:** 0.98–0.99 for RIC/TSU (2023), GAS/OCO (Alpine 2023) and LEC/SAI (Ferrari 2023).
-- So how different two teammates are matters more than the choice of classifier. Whether long-term
-  teammates converge is Q7, tested after the mid-eval (E28).
+- So how different two teammates are matters more than the choice of classifier.
+- **Do long-term teammates converge? Not clearly (Q7, E28 first look; `results/tables/E28.md`,
+  F15).**
+  - **What we tested:** the 23 pairs that share ≥ 2 seasons (two pairings of substitutes drop out).
+    - Accuracy uses a fixed budget of 250 training laps per driver, so a longer season isn't
+      easier just from more data.
+    - It falls with seasons together for 13 of the 23 pairs: mean slope −0.022 per season
+      [−0.045, +0.001], sign test p = 0.68.
+    - The Mahalanobis distance between the teammates' mean profiles falls for 15 of 23 (p = 0.21).
+  - **Individual pairs go both ways.** PER/VER, BOT/ZHO and HAM/RUS grow harder to separate;
+    LEC/SAI and ALO/STR grow easier.
+  - **Years together also bring car changes and experience,** so one pair proves nothing. Only the
+    test over pairs counts.
 
 ### 6.4 Corners
 - **Per-corner features help a little:** C1-LR goes from 0.872 to 0.879, and C2 from 0.836 to 0.853

@@ -24,7 +24,7 @@ asked about the code (a TA, 20 Oct). Plan: PLAN §9.1 and cards P6.1–P6.4.
 - Sentences marked **[N]** are Neel's to write. Sentences marked **[pending Exx]** wait for that
   experiment.
 
-## Status (20 Oct)
+## Status (21 Oct)
 | Part | State | Waiting on | Owner |
 |---|---|---|---|
 | Report §1 Introduction | draft | — | A |
@@ -35,10 +35,11 @@ asked about the code (a TA, 20 Oct). Plan: PLAN §9.1 and cards P6.1–P6.4.
 | Report §5.2 Modern methods | placeholder | P5.2, P5.4 | N |
 | Report §6.1 Q1/Q2 table | classical rows final; modern rows pending | E03, E04 | A, N |
 | Report §6.2 Is it style? | classical rows final; M1 rows and the car confound pending | E05–E07 (M1), E10, E23 | A, N |
-| Report §6.3 Which pairs are hard | draft | — | A |
+| Report §6.3 Which pairs are hard | draft, with the E28 first look | E03 for E28's M1 measure | A |
 | Report §6.4 Corners | draft (E08, E09) | the apex decision (decisions.md, 20 Oct) | A |
 | Report §7–9 | draft | — | A, N |
 | Slides 1–5 | outline with numbers | V1–V6 (P6.4), E10 for slide 2 | A |
+| Slide 10 (backup, E28) | numbers and F15 ready | E03 for the M1 measure | A |
 | Slides 6–10 | outline | E03, E04, E10, E23 | N |
 | Figures V1–V6 | planned | P6.4 (W3) | A |
 

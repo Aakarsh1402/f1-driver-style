@@ -44,7 +44,7 @@ One line per task card in docs/PLAN.md §6: `card | status | date | note`.
 | P9.1 E20: integrated gradients (M6) | todo | | |
 | P9.2 E21: single-zone accuracy (classical) | todo | | |
 | P9.3 E22 and case studies | todo | | |
-| P11.1 E28: do long-term teammates converge? | todo | | |
+| P11.1 E28: do long-term teammates converge? | done | 2026-10-21 | no clear convergence: acc slope −0.022/season, 13 of 23 < 0 (p 0.68); distance 15 of 23 (p 0.21); M1 measure waits on E03 |
 | P11.2 E29: consistency, pace and a per-lap risk index | todo | | |
 | P11.3 E27: does a driver's style drift? | todo | | |
 | P11.4 E30: is style more or less distinctive in the rain? | todo | | |

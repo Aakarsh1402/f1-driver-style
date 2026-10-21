@@ -61,7 +61,9 @@ args = ap.parse_args()
 root = results(args.subset)
 f = root / "summary.csv"
 summary = pd.read_csv(f) if f.exists() else pd.DataFrame()
-exps = sorted({p.name.split("__")[0] for p in (root / "preds").glob("*.csv.gz")})
+# E28 trains on a subsample and skips pair-seasons, so it doesn't score all of T1's set: 70_questions.py
+# writes its own table from evaluate.pair_table
+exps = sorted({p.name.split("__")[0] for p in (root / "preds").glob("*.csv.gz")} - {"E28"})
 todo = [e for e in exps if stale(root, e, summary)]
 if todo:
     laps = lp.load_laps(proc(args.subset))

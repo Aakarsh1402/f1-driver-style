@@ -42,13 +42,22 @@ def c2_scores(X, W, a, b):                            # a, b: driver indices of 
     return L[np.arange(len(X)), a] - L[np.arange(len(X)), b]
 
 
-def fit_pair_models(train, test, feats, seed=0, models=("C0", "C1-LR", "C1-LDA", "C1-SVM", "C1-RF")):
-    """Per pair-season C0/C1. Each model scores ONLY its own pair-season's test laps (v1's bug was not doing this)."""
+def fit_pair_models(train, test, feats, seed=0, models=("C0", "C1-LR", "C1-LDA", "C1-SVM", "C1-RF"),
+                    max_per_driver=None):
+    """Per pair-season C0/C1. Each model scores ONLY its own pair-season's test laps (v1's bug was not doing this).
+    max_per_driver (E28): train on exactly that many laps of each driver, drawn with default_rng(seed), so that
+    a season with more races isn't more separable just from having more data; a pair-season with fewer is skipped."""
     makers = {"C1-LR": lambda: LogisticRegression(C=0.3, max_iter=2000), "C1-LDA": LinearDiscriminantAnalysis,
               "C1-SVM": lambda: SVC(C=1, gamma="scale"),
               "C1-RF": lambda: RandomForestClassifier(300, min_samples_leaf=5, random_state=seed, n_jobs=8)}
+    rng = np.random.default_rng(seed)
     out = []
     for ps, g in train[train.pair_season.notna()].groupby("pair_season"):
+        if max_per_driver:
+            rows = list(g.groupby("driver").indices.values())
+            if len(rows) < 2 or min(map(len, rows)) < max_per_driver:
+                continue
+            g = g.iloc[np.sort(np.concatenate([rng.choice(r, max_per_driver, replace=False) for r in rows]))]
         t = test[test.pair_season == ps]
         y = (g.driver == ps.split("_")[2]).to_numpy()
         if len(g) < 100 or len(t) == 0 or y.all() or not y.any():
@@ -59,4 +68,4 @@ def fit_pair_models(train, test, feats, seed=0, models=("C0", "C1-LR", "C1-LDA",
             sc = StandardScaler().fit(g[cols]); m = make().fit(sc.transform(g[cols]), y); Z = sc.transform(t[cols])
             s = m.predict_proba(Z)[:, 1] - 0.5 if name == "C1-RF" else m.decision_function(Z)
             out.append(pd.DataFrame({"lap_uid": t.lap_uid.to_numpy(), "model": name, "s": s}))
-    return pd.concat(out, ignore_index=True)
+    return pd.concat(out, ignore_index=True) if out else pd.DataFrame(columns=["lap_uid", "model", "s"])

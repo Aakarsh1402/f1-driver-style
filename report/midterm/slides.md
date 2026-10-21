@@ -16,7 +16,7 @@ against `tables.md` at the freeze (Thu 29 Oct).
 | 7 | Take away pace, traffic, gears or the race: still far above chance | V4 controls ladder; M1 dots when they exist; the 200- vs 1024-point grid | clean air 0.870; race→quali 0.787; pedals 0.787; gears/RPM 0.789; uncentred 0.816; + pace 0.876 (E05–E07) [M1 rows, E23 pending] | N | classical rows ready |
 | 8 | What we changed from the proposal, and why | 4 lines: 1024 points, no DRS, one global masked model, DTW as a probe | — | N | ready (from PLAN §1) |
 | 9 | Plan to the final | Q2's unseen season, Q3 through the teammate graph, the 2026 reset, SSL and learning curves, where style lives, Q6–Q9; the weeks to Gate 4 (Wed 18 Nov) | — | N | ready (from PLAN §5) |
-| 10 | Backup: do long-term teammates converge? | E28 first look (F15); V2 fingerprints | [pending E28] | A | waits on P11.1 |
+| 10 | Backup: long-term teammates don't clearly converge | E28 first look (F15); V2 fingerprints | accuracy falls with seasons together for 13 of 23 pairs, slope −0.022/season [−0.045, +0.001], sign test p 0.68; distance 15 of 23, p 0.21 (`E28.md`) | A | F15 ready; M1 measure waits on E03 |
 
 ## Speaker notes (what to say, and the question to expect)
 1. "Two teammates, same car, same race. From one lap of telemetry, we say who drove it 88% of the
@@ -41,4 +41,7 @@ against `tables.md` at the freeze (Thu 29 Oct).
 8. Read the four lines; one sentence of why for each.
 9. "After the mid-eval: does style follow a driver to a new team? We predict first-time pairings,
    like HAM–LEC in 2025, through their past teammates."
-10. Only if asked.
+10. Only if asked. "With the same training budget every season, pairs split both ways: PER/VER get
+    harder to tell apart, LEC/SAI easier. Over 23 pairs it's 13 down and 10 up, which is a coin
+    flip." *Q: Why a fixed budget?* A season with more races gives more training laps, which
+    alone makes a pair look more separable.

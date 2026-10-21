@@ -341,3 +341,43 @@ the date, what was decided, why, and who agreed.
   2.8.0 (the CPU build).
 - **Power:** long runs on mains power with the performance profile, as on machine A. The pilot
   build took 34 s on battery with the balanced profile (G1: 30 s on mains).
+
+## 2026-10-21: E28, teammate convergence (P11.1), first look
+- **Result:** no clear convergence (`results/tables/E28.md`, F15). 25 pairs share ≥ 2 seasons;
+  23 get a slope.
+  - **Measure 1 (fixed-budget C1-LR accuracy):** the mean slope is −0.022 per season together
+    [−0.045, +0.001]. 13 of 23 slopes are negative; sign test p = 0.68.
+  - **Measure 2 (Mahalanobis distance):** −0.24 per season [−0.50, +0.03]. 15 of 23 are negative;
+    p = 0.21.
+  - **Measure 3 (M1)** waits for E03.
+  - **The pairs disagree.** BOT/ZHO, GRO/MAG, PER/VER and HAM/RUS grow harder to tell apart.
+    LEC/SAI, ALO/STR and GIO/RAI grow easier.
+- **Within a season:** the second half is closer than the first in 45 of 85 pair-seasons, sign test
+  p = 0.67.
+- **A new teammate:** HAM, NOR, LEC and SAI were each *harder* to tell from their new teammate in
+  the first season than from their old one in the last. That is the opposite of what convergence
+  predicts. VER is the exception: PER 2024 0.767, then TSU 2025 0.919. These are 5 cases, so they
+  are descriptive only.
+- **Three choices the card did not spell out:**
+  - **Measure 2 has a bias-corrected check (2b).**
+    - The plain distance is inflated by the noise in the two drivers' means. The inflation is
+      larger in shorter seasons: the bootstrap's own estimate of it is 0.13 at 22–24 races and
+      0.40 at ≤ 9 races, with correlation −0.74 against the race count.
+    - Seasons grew from 17 races (2020) to 24 (2024), so the plain distance alone would drift
+      towards "convergence".
+    - 2b = 2D − mean(D*) gives the same answer (−0.22 per season, p = 0.21), so the bias doesn't
+      change the conclusion.
+    - **To decide before the final:** whether 2b becomes the main measure 2.
+  - **Every slope uses the pair-seasons that have measure 1.** This drops the two substitute
+    pairings, HUL/STR (1 and 2 races) and LAW/TSU (3 and 5 races). With 1–5 races there is no
+    250-lap budget and no meaningful bootstrap. On all 25 pairs the plain distance gave −0.37
+    [−0.69, −0.07] and 17 of 25 (p = 0.11). That earlier run was inflated by exactly those
+    partial seasons.
+  - **"Seasons together"** counts the seasons as teammates: 1, 2, and so on. It only differs from
+    the calendar year for HUL/STR (2020, 2022), which has no slope anyway.
+- **The halves are equal in size** (the first h races against the last h), so both carry the same
+  bias.
+- **`scripts/60_tables.py` skips E28.** Its predictions train on a subsample and skip pair-seasons,
+  so they don't cover T1's scored set. Its table comes from `evaluate.pair_table` in
+  `scripts/70_questions.py`.
+- **Who:** Aakarsh.
