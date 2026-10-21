@@ -39,7 +39,7 @@ def save(fig, name, subset=None, dpi=200, pdf=True):
     d = results(subset) / "figures"; d.mkdir(parents=True, exist_ok=True)
     fig.savefig(d / f"{name}.png", dpi=dpi)
     if pdf:
-        fig.savefig(d / f"{name}.pdf")
+        fig.savefig(d / f"{name}.pdf", metadata={"CreationDate": None})     # no timestamp: reruns don't churn git
     return d / f"{name}.png"
 
 

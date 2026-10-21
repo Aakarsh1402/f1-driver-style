@@ -1,6 +1,8 @@
 # Visualisation plan
 
-Written 20 Oct. This is a plan only: nothing in it is built yet. Each visual says what it shows,
+Written 20 Oct. **Built so far (21 Oct):** the §0 colours and styles (`f1style/plots.py`), and V6, V4
+and V3 (`scripts/80_visuals.py`, slide and report sizes). Their checks pass. Differences from the plan
+are noted under each one. The rest is still a plan. Each visual says what it shows,
 where its data come from, how to compute it, how to draw it and how to check it, so building it is
 a matter of following the steps. Owners and weeks follow `docs/PLAN.md` §5. The final figure
 numbers F1–F21 are in PLAN §9.2. Each visual here (V1–V14) either upgrades one of them or is new.
@@ -189,6 +191,7 @@ easy and who is hard** (V3) → **is it really style** (V4) → **what corners l
   - A hairline at the macro mean (0.872), labelled "all pairs (E01 C1-LR)".
   - **Title:** "From 0.64 to 0.99: the pair matters more than the model".
 - **Report variant:** the same, plus Q accuracy as hollow dots, offset 0.15 to the right.
+  - *Built 21 Oct without the Q dots (not needed for the mid-eval); add them with P10.2.*
 - **Mid-eval talking point (Q7 teaser):** do the highlighted lines slope down? Say what we see,
   and that E28 tests it properly.
 - **Checks:** the macro mean of the plotted dots equals summary.csv's E01 C1-LR R single (to 1e-9).
@@ -225,6 +228,7 @@ easy and who is hard** (V3) → **is it really style** (V4) → **what corners l
   - **Title:** "Take away pace, traffic, gears or the race: teammates stay far above chance".
 - **Checks:** every plotted number matches `summary.csv` exactly; the script asserts this row by
   row.
+  - *Built 21 Oct. The value column is C1-LR; an M1 column appears when Neel's rows exist.*
 - **Effort:** about 1.5 h.
 
 ### V5 · "Eigen-corners: car or driver?" (upgrades F-PCA for the slides)
@@ -284,6 +288,8 @@ easy and who is hard** (V3) → **is it really style** (V4) → **what corners l
     - x runs from 0.5 to 1.0, with a "chance" hairline.
   - **Title:** "One lap is enough to tell teammates apart on an unseen circuit".
 - **Checks:** the hero number is read from `summary.csv`, never typed in.
+  - *Built 21 Oct. The hero shows "87.9%" rather than "0.879": a percentage reads faster on a slide.
+    The caption's lap and pair counts are read from `summary.csv` too.*
 - **Effort:** about 1 h.
 
 **Mid-eval total:** about 11 h of agent time, plus about 1 h of looking at the figures and

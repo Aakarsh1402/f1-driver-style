@@ -91,13 +91,7 @@ def table(summary, exp):
     return "\n".join(lines) + "\n"
 
 
-def lookup(S, exp, model, variant, split, metric="single", seed=0):
-    t = S[(S.exp_id == exp) & (S.model == model) & (S.split == split) & (S.metric == metric) & (S.seed == seed)]
-    if variant is not None:
-        t = t[t.variant == variant]
-    elif t.variant.nunique() > 1:
-        raise ValueError(f"{exp} {model} has variants {sorted(t.variant.unique())}: name one in 60_tables.py")
-    return t.iloc[0] if len(t) and pd.notna(t.iloc[0].value) else None
+lookup = ev.summary_row
 
 
 def ci(r):

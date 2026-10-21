@@ -171,6 +171,17 @@ def copy_split(exp_id, sources, split, subset=None, out=None):
     return new
 
 
+def summary_row(S, exp, model, variant, split, metric="single", seed=0):
+    """One row of summary.csv, or None if it isn't there yet. variant=None means the experiment's only variant
+    (for rows whose variant name isn't fixed yet)."""
+    t = S[(S.exp_id == exp) & (S.model == model) & (S.split == split) & (S.metric == metric) & (S.seed == seed)]
+    if variant is not None:
+        t = t[t.variant == variant]
+    elif t.variant.nunique() > 1:
+        raise ValueError(f"{exp} {model} has variants {sorted(t.variant.unique())}: name one")
+    return t.iloc[0] if len(t) and pd.notna(t.iloc[0].value) else None
+
+
 def _save_rows(f, new):
     if f.exists():                                    # a rerun replaces its own rows, nothing else
         old = pd.read_csv(f)

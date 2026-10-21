@@ -42,7 +42,7 @@ asked about the code (a TA, 20 Oct). Plan: PLAN §9.1 and cards P6.1–P6.4.
 | Slide 10 (backup, E28) | numbers and F15 ready | E03 for the M1 measure | A |
 | Slides 6–10 | outline | E03, E04, E10, E23 | N |
 | `tables.md` (P6.1) | built; classical rows, N's rows fill in on rerun | E03, E04, E05–E07 (M1), E23 | A |
-| Figures V1–V6 | planned | P6.4 (W3) | A |
+| Figures V1–V6 | V6, V4, V3 built (`results/figures/`); V1, V5, V2 planned | P6.4 (W3) | A |
 
 ## Open questions for Sai Aditya (ask early)
 - How long is our slot, and how many slides does it allow? We plan 9–10 slides, ~10 min.
