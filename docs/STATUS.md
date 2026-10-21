@@ -5,11 +5,11 @@ One line per task card in docs/PLAN.md §6: `card | status | date | note`.
 | Card | Status | Date | Note |
 |---|---|---|---|
 | P0.1 Create the repo and skeleton | done | 2026-10-08 | layout, stubs, plan copy |
-| P0.2 Environment | in progress | 2026-10-08 | machine A done; Neel's machine pending |
+| P0.2 Environment | done | 2026-10-21 | machines A and B; specs in decisions.md |
 | P0.3 Agent rules and tracking files | done | 2026-10-08 | |
 | P1.1 Session manifest and frozen T1/T2a splits | done | 2026-10-08 | 370 rows; folds = Appendix G0 |
 | P1.2 Paced, resumable downloader | done | 2026-10-12 | 369/370 ok; 2018 R14 R fails to load |
-| P1.3 Merge the two halves | in progress | 2026-10-13 | one laptop fetched both halves; sha1 added; tarball on Drive, Neel to extract |
+| P1.3 Merge the two halves | done | 2026-10-21 | checksums and builds match on both laptops |
 | P1.4 Data QA notebook | done | 2026-10-20 | R 2018/2020/2021 and Q 2018 below ±15%, explained in decisions.md |
 | P1.5 The 2026 season (for E25 only) | todo | | |
 | P2.1 Lap table and R-lap arrays | done | 2026-10-13 | pilot = G1 exactly; full 181,865 relaxed in 138 s |

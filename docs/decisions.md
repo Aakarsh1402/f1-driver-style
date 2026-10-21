@@ -15,7 +15,6 @@ the date, what was decided, why, and who agreed.
 - **Software:** Ubuntu, Python 3.10.16 (miniconda base), torch 2.8.0 (the CUDA build, running on the CPU).
 - **Power:** long runs need mains power with the performance profile. On battery with power-saver,
   training was ~3× slower (PLAN §2.2 row 10).
-- Machine B (Neel) is added here when his environment is set up.
 
 ## 2026-10-08: pilot files are hard-linked, and data/ is anchored at the repo root
 - **What:** `scripts/00_manifest.py` hard-links the 77 pilot sessions into `data/raw/` (it copies only
@@ -333,3 +332,12 @@ the date, what was decided, why, and who agreed.
     V7–V14.
 - **Before the mid-eval:** 28 of the 50 cards (56%), about the share planned before.
 - **Who:** Aakarsh.
+
+## 2026-10-21: machine B (Neel)
+- **CPU:** Intel(R) Core(TM) Ultra 7 155H, 22 threads.
+- **RAM:** 30 GB.
+- **GPU:** no NVIDIA GPU (integrated: Intel Corporation Meteor Lake-P [Intel Arc Graphics] (rev 08)).
+- **Software:** Ubuntu 24.04 LTS, Python 3.10.22 (miniconda env `f1style`, from conda-forge), torch
+  2.8.0 (the CPU build).
+- **Power:** long runs on mains power with the performance profile, as on machine A. The pilot
+  build took 34 s on battery with the balanced profile (G1: 30 s on mains).
