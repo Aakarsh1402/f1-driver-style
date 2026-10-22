@@ -1,17 +1,59 @@
 """One supervised training loop with early stopping on the validation circuits (PLAN B13)."""
+import copy
+import time
+
+import numpy as np
+import pandas as pd
+import torch
+
+from .models import masked_ce
 
 
-def predict(*args, **kwargs):
-    raise NotImplementedError("P5.2")
+def predict(model, data, idx, bs=1024):
+    model.eval(); idx = np.sort(idx); out = []
+    with torch.no_grad():
+        for k in range(0, len(idx), bs):
+            out.append(model(data.batch(idx[k:k + bs])[0]))
+    model.train()
+    return torch.cat(out).numpy(), idx
 
 
-def masked_acc(*args, **kwargs):
-    raise NotImplementedError("P5.2")
+def masked_acc(model, data, idx):
+    L, idx = predict(model, data, idx); L[~data.mask[idx]] = -np.inf
+    return float((L.argmax(1) == data.y[idx]).mean())
 
 
-def train_supervised(*args, **kwargs):
-    raise NotImplementedError("P5.2")
+def train_supervised(model, data, tr_idx, va_idx, lr, seed=0, max_epochs=15, patience=2, fixed_epochs=None,
+                     warmup=False, log=print):
+    torch.manual_seed(seed); rng = np.random.default_rng(seed)
+    opt = torch.optim.AdamW(model.parameters(), lr, weight_decay=1e-2)
+    steps = max(1, len(tr_idx) // 256)
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda st: min(1.0, (st + 1) / steps)) if warmup else None
+    best, bad, state, hist = -1.0, 0, None, []
+    for ep in range(fixed_epochs or max_epochs):
+        t0 = time.time(); perm = rng.permutation(tr_idx); tot = 0.0
+        for k in range(0, len(perm), 256):
+            x, y, m, _ = data.batch(perm[k:k + 256])
+            loss = masked_ce(model(x), y, m); opt.zero_grad(); loss.backward(); opt.step(); tot += loss.item() * len(y)
+            if sched:
+                sched.step()
+        acc = masked_acc(model, data, va_idx) if fixed_epochs is None else np.nan
+        hist.append(dict(epoch=ep, loss=tot / len(perm), val_acc=acc, sec=round(time.time() - t0, 1))); log(hist[-1])
+        if fixed_epochs is None:
+            if acc > best:
+                best, bad, state = acc, 0, copy.deepcopy(model.state_dict())
+            else:
+                bad += 1
+                if bad >= patience:
+                    break
+    if state is not None:
+        model.load_state_dict(state)
+    return model, pd.DataFrame(hist)
 
 
-def pair_scores(*args, **kwargs):
-    raise NotImplementedError("P5.2")
+def pair_scores(model, data, idx, laps, drivers):
+    """s = logit_A - logit_B for each lap's pair-season (A = alphabetically first driver)."""
+    L, idx = predict(model, data, idx); D = {d: i for i, d in enumerate(drivers)}
+    ps = laps.pair_season.to_numpy()[idx]
+    a = np.array([D[p.split("_")[2]] for p in ps]); b = np.array([D[p.split("_")[3]] for p in ps])
+    return pd.DataFrame({"lap_uid": laps.lap_uid.to_numpy()[idx], "s": L[np.arange(len(idx)), a] - L[np.arange(len(idx)), b]})

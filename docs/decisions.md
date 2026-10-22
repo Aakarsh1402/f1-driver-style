@@ -382,6 +382,23 @@ the date, what was decided, why, and who agreed.
   `scripts/70_questions.py`.
 - **Who:** Aakarsh.
 
+## 2026-10-22: M1 (CNN) settings: lr 2e-3, width 32, not the fold-0 winner
+- **What:** E03 and every later M1 run (E07, E10, E23, E17, E25) use lr 2e-3 and width 32, the B13 recipe.
+- **Tuning (§3.8, fold 0 validation, full data, seed 0, machine B on mains):**
+
+  | lr | width | best val | at epoch | s/epoch | params |
+  |---|---|---|---|---|---|
+  | 1e-3 | 32 | 0.889 | 1 (stopped at 3) | 93 | 140,064 |
+  | 1e-3 | 64 | **0.952** | 9 (stopped at 11) | 318 | 527,168 |
+  | 2e-3 | 32 | 0.939 | 4 (stopped at 6) | 88 | 140,064 |
+  | 2e-3 | 64 | 0.940 | 5 (stopped at 7) | 316 | 527,168 |
+- **Why not the winner:** width 64 takes ~1 h per fold on machine B (~5 h per 5-fold run, ~60 h for the P5
+  runs before the 29 Oct freeze), against ~9 min for width 32. Its lead, 0.013, is smaller than the
+  epoch-to-epoch swings of the validation accuracy (0.03-0.06; lr 1e-3 / width 32 stopped at epoch 3 on that
+  noise alone). The §8 fallbacks (25 laps per driver-session, Colab, machine A overnight) were weighed and
+  not needed at width 32. The choice used fold-0 validation and cost only; no test fold was looked at.
+- **Who:** Neel.
+
 ## 2026-10-26: one person may fix reference code; shared modules need no PR
 - **What:**
   - AGENTS.md rule 3 and PLAN §0.2: a wrong Appendix B block may be fixed by one person alone, but

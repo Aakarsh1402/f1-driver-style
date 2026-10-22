@@ -1,4 +1,5 @@
 """Teammate-masked head and the deep encoders: CNN, patch Transformer, InceptionTime-lite, SSL decoder (PLAN B5, B11, B11b, B12)."""
+import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
@@ -10,30 +11,68 @@ class DriverHead(nn.Module):
         return self.W(z)                              # raw logits; the mask is applied in the loss
 
 
-class CNN:
-    def __init__(self, *args, **kwargs):
-        raise NotImplementedError("P5.2")
-
-
-class PatchTransformer:
-    def __init__(self, *args, **kwargs):
-        raise NotImplementedError("P5.2")
-
-
-class Inception:
-    def __init__(self, *args, **kwargs):
-        raise NotImplementedError("P5.2")
-
-
-class InceptionLite:
-    def __init__(self, *args, **kwargs):
-        raise NotImplementedError("P5.2")
-
-
-class Decoder:
-    def __init__(self, *args, **kwargs):
-        raise NotImplementedError("P5.2")
-
-
 def masked_ce(logits, y, mask):                       # mask[i, d]: driver d is in lap i's team-session
     return F.cross_entropy(logits.masked_fill(~mask, -1e9), y)
+
+
+def block(i, o, k, s):
+    return nn.Sequential(nn.Conv1d(i, o, k, s, k // 2), nn.BatchNorm1d(o), nn.ReLU())
+
+
+class CNN(nn.Module):                                # ~140k params with 50 driver rows
+    def __init__(self, c_in=10, n_drivers=50, width=32):
+        super().__init__(); w = width
+        self.f = nn.Sequential(block(c_in, w, 9, 2), block(w, 2 * w, 7, 2), block(2 * w, 2 * w, 5, 1),
+                               block(2 * w, 4 * w, 5, 2), block(4 * w, 4 * w, 3, 1))
+        self.emb = nn.Linear(4 * w, 64); self.head = DriverHead(64, n_drivers)
+    def embed(self, x):
+        return self.emb(self.f(x).mean(-1))          # global average pool over distance
+    def forward(self, x):
+        return self.head(self.embed(x))
+
+
+class PatchTransformer(nn.Module):                   # ~635k params
+    def __init__(self, c_in=10, n_drivers=50, p=16, d=128, layers=3, heads=4, T=1024):
+        super().__init__(); self.p, self.T = p, T
+        self.proj = nn.Linear(c_in * p, d); self.pos = nn.Parameter(torch.zeros(1, T // p, d))
+        layer = nn.TransformerEncoderLayer(d, heads, 4 * d, 0.1, batch_first=True, norm_first=True)
+        self.enc = nn.TransformerEncoder(layer, layers)
+        self.emb = nn.Linear(d, 64); self.head = DriverHead(64, n_drivers)
+    def embed(self, x):
+        b = x.shape[0]
+        z = x.unfold(2, self.p, self.p).permute(0, 2, 1, 3).reshape(b, self.T // self.p, -1)
+        return self.emb(self.enc(self.proj(z) + self.pos).mean(1))
+    def forward(self, x):
+        return self.head(self.embed(x))
+
+
+class Inception(nn.Module):
+    def __init__(self, c_in, nf=32, ks=(9, 19, 39)):
+        super().__init__()
+        self.bottleneck = nn.Conv1d(c_in, nf, 1, bias=False)
+        self.convs = nn.ModuleList([nn.Conv1d(nf, nf, k, padding=k // 2, bias=False) for k in ks])
+        self.pool = nn.Sequential(nn.MaxPool1d(3, 1, 1), nn.Conv1d(c_in, nf, 1, bias=False))
+        self.bn = nn.BatchNorm1d(nf * (len(ks) + 1))
+    def forward(self, x):
+        b = self.bottleneck(x)
+        return F.relu(self.bn(torch.cat([c(b) for c in self.convs] + [self.pool(x)], 1)))
+
+
+class InceptionLite(nn.Module):                      # M1b: stride-4 stem, 3 inception blocks, one residual
+    def __init__(self, c_in=10, n_drivers=50, nf=32):
+        super().__init__()
+        self.stem = block(c_in, 4 * nf, 9, 4)          # 1024 -> 256 points
+        self.blocks = nn.Sequential(Inception(4 * nf, nf), Inception(4 * nf, nf), Inception(4 * nf, nf))
+        self.emb = nn.Linear(4 * nf, 64); self.head = DriverHead(64, n_drivers)
+    def embed(self, x):
+        h = self.stem(x)
+        return self.emb(F.relu(self.blocks(h) + h).mean(-1))
+    def forward(self, x):
+        return self.head(self.embed(x))
+
+
+class Decoder(nn.Module):                            # CNN.f output (B, 4w, T/8) -> (B, C, T)
+    def __init__(self, c_out=10, width=32):
+        super().__init__(); self.net = nn.Sequential(nn.Upsample(scale_factor=8), nn.Conv1d(4 * width, c_out, 5, padding=2))
+    def forward(self, h):
+        return self.net(h)
