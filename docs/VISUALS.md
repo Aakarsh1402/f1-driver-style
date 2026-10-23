@@ -1,7 +1,7 @@
 # Visualisation plan
 
-Written 20 Oct. **Built so far (23 Oct):** the §0 colours and styles (`f1style/plots.py`), and V6, V4,
-V3, V1 and V2 (`scripts/80_visuals.py`, slide and report sizes). Their checks pass. Differences from the plan
+Written 20 Oct. **Built so far (23 Oct):** the §0 colours and styles (`f1style/plots.py`), and the
+whole mid-eval set V1–V6 (`scripts/80_visuals.py`, slide and report sizes; GIFs for V1 and V5). Their checks pass. Differences from the plan
 are noted under each one. The rest is still a plan. Each visual says what it shows,
 where its data come from, how to compute it, how to draw it and how to check it, so building it is
 a matter of following the steps. Owners and weeks follow `docs/PLAN.md` §5. The final figure
@@ -287,6 +287,23 @@ easy and who is hard** (V3) → **is it really style** (V4) → **what corners l
   - Panel B's means equal `results/tables/E09_pcs.md` for the three pairs listed there.
   - The morph at α = ±1 equals F-PCA's ±2 sd traces.
 - **Effort:** about 3 h, including the code change.
+- *Built 23 Oct (`V5_eigen.png`, `anim/V5_morph.gif`, 120 frames at 20 fps, 2.9 MB). Differences from the
+  plan:*
+  - *The code change is in: E09 was rerun for fold 0 only (`--folds 0`). Its predictions,
+    `E09_pcs.md`, F-PCA and every value in `summary.csv` came out identical.*
+  - *Panel B keeps the 2024 pair-seasons where both drivers did at least 8 races: one full-time
+    pairing per team (10 pairs). BEA/HUL (2 races), LAW/TSU (5) and ALB/COL (6) drop out. A driver
+    is one dot per pair-season, which is also how `E09_pcs.md` counts them.*
+  - *Measured: 92% of the PC1 spread is between teams and 68% of PC3's, not the guessed 85% and 40%.
+    Over all eight PCs the share runs from 64% (PC8) to 97% (PC2), and the typical gap between
+    teammates is about as big on PC1 (rms 0.59) as on PC3 (0.50): PC1 just spreads the teams much
+    further apart. So the title says what was measured: "Braking later is mostly the car (92%
+    between teams); braking deeper less so (68%)". "Teammates differ in the smaller ones" was
+    stronger than the numbers.*
+  - *Panel A is static as two columns (PC1, PC3) showing the typical corner and the +2 sd trace,
+    because a positive score is what panel B plots. The morph shows both signs.*
+  - *Seven labels in the crowded middle are placed by hand (`V5_LABELS`); the rest go on the side
+    away from the teammate.*
 
 ### V6 · "The answer so far" (upgrades F4; slide 1 and slide 5)
 - **Finding:** from a single lap, on circuits never seen in training, the right teammate is picked

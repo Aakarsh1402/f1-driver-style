@@ -210,8 +210,11 @@ Per pair-season single-lap accuracy (C1-LR, E01; `evaluate.pair_table`) ranges w
   - **PC1 (15% of the variance) is "brakes later".** Both Ferrari drivers of 2024 score +4.0 on it,
     and both Mercedes drivers +1.5 to +1.7 (`results/tables/E09_pcs.md`). It separates cars, not
     teammates.
-  - **Teammates differ on smaller components:** PC3 is "brakes deeper into the corner", where HAM
-    is +0.5 and RUS −1.0.
+  - **Teammates differ more on smaller components:** PC3 is "brakes deeper into the corner", where
+    HAM is +0.5 and RUS −1.0.
+  - **How much is the car (V5):** over the ten full-time 2024 pairings, 92% of the PC1 spread is
+    between teams and 68% of the PC3 spread. Teammates are about as far apart on PC1 as on PC3;
+    PC1 just spreads the teams much further apart.
 
 ### 6.5 Modern models [N, pending E03, E04]
 

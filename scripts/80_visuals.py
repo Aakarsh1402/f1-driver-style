@@ -6,6 +6,9 @@
     python scripts/80_visuals.py --fig V1 --anim                (also results/figures/anim/V1_duel.gif)
     python scripts/80_visuals.py --fig V1 --session 2023_09_R --lap 42 --drivers LEC SAI
 
+V5 reads fold 0's PCA from E09 (results/tables/E09_pca_f0.npz, data/processed/e09_lap_pcs_f0.csv.gz), which
+aren't committed: run `python scripts/10_classical.py --exp E09 --folds 0` first on a fresh clone.
+
 Accuracy numbers come only from results/summary.csv or from evaluate.pair_table on the prediction files.
 """
 import argparse
@@ -55,14 +58,19 @@ CONTROLS = [
     ("Baseline", [("Lap time only", ("E01", "C0", "style", "R"), None)])]
 HIGHLIGHT = ["FER_LEC_SAI", "MER_HAM_RUS", "HAA_HUL_MAG"]          # V3: the easy end, the middle, the hard end
 V2_RACE, V2_PAIRS = "2023_08_R", ["2023_FER_LEC_SAI", "2023_HAA_HUL_MAG"]   # V2: an easy and a hard pair
+# V5: hand-placed labels for the crowded middle of the 2024 plane, (dx, dy) in points, ha, va; others go
+# on the side away from the teammate
+V5_LABELS = {"HAM": (8, 0, "left", "center"), "ALO": (4, 6, "left", "bottom"), "MAG": (-4, 6, "right", "bottom"),
+             "OCO": (8, 0, "left", "center"), "PIA": (0, -8, "center", "top"), "GAS": (-4, 6, "right", "bottom"),
+             "BOT": (0, -8, "center", "top"), "NOR": (8, 0, "left", "center")}
 V2_MIN_GAP = 5                 # % points; smaller throttle gaps sit on the straights (pedal calibration, not style)
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--fig", nargs="+", choices=["V1", "V2", "V3", "V4", "V6"], required=True)
+ap.add_argument("--fig", nargs="+", choices=["V1", "V2", "V3", "V4", "V5", "V6"], required=True)
 ap.add_argument("--target", choices=["slide", "report"], default="slide")
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="72 dpi, no animation, output discarded")
-ap.add_argument("--anim", action="store_true", help="also the animated GIF (V1)")
+ap.add_argument("--anim", action="store_true", help="also the animated GIFs (V1, V5)")
 ap.add_argument("--session", default="2023_08_R", help="V1: the race")
 ap.add_argument("--lap", type=int, help="V1: the lap (default: the smallest clean-air gap in --session)")
 ap.add_argument("--drivers", nargs=2, default=["LEC", "SAI"], help="V1: the two teammates")
@@ -493,5 +501,144 @@ def v2_fingerprints():
     save(fig, "V2_fingerprints")
 
 
+def zone_trace(Z, k, alpha):
+    """The typical zone moved alpha * 2 sd along PC k (0-based), in real units: (100, 3) speed, throttle, brake."""
+    v = Z["components"][k].reshape(100, 3) * 2 * np.sqrt(Z["explained_variance"][k])
+    return Z["base"] + Z["sd"] * (Z["mean"].reshape(100, 3) + alpha * v)
+
+
+def driver_pcs(laps, P, year=2024, min_races=8):
+    """Mean PC1 and PC3 per driver of each pair-season of `year` where both drivers did >= min_races races
+    (one full-time pairing per team; stand-ins drop out), over their clean race laps, with a 95% CI from
+    1000 bootstrap draws of races (seed 0), as in E09_pcs.md."""
+    r = laps[laps.clean & (laps.ses == "R") & (laps.year == year) & laps.pair_season.notna()].merge(P, on="lap_uid")
+    races = r.groupby(["pair_season", "driver"]).session_id.nunique().groupby("pair_season").min()
+    r = r[r.pair_season.isin(races[races >= min_races].index)]
+    rng, rows = np.random.default_rng(0), []
+    for (ps, drv), g in r.groupby(["pair_season", "driver"]):
+        S = g.groupby("session_id")[["pc1", "pc3"]].sum().to_numpy(); n = g.groupby("session_id").size().to_numpy()
+        i = rng.integers(0, len(n), (1000, len(n)))
+        lo, hi = np.percentile(S[i].sum(1) / n[i].sum(1)[:, None], [2.5, 97.5], axis=0)
+        m = S.sum(0) / n.sum()
+        rows.append(dict(pair_season=ps, team=ps.split("_")[1], driver=drv, pc1=m[0], pc3=m[1], pc1_lo=lo[0],
+                         pc1_hi=hi[0], pc3_lo=lo[1], pc3_hi=hi[1]))
+    return pd.DataFrame(rows)
+
+
+def between_share(T, pc):
+    """Share of the spread in one PC that lies between teams: var(team means) / (that + mean ((A - B) / 2)^2)."""
+    g = T.groupby("pair_season")[pc]
+    between = g.mean().var(ddof=0); within = (g.agg(lambda x: (x.iloc[0] - x.iloc[1]) / 2) ** 2).mean()
+    return between / (between + within)
+
+
+def v5_eigen():
+    """V5: what PC1 and PC3 do to a corner, and where each 2024 driver sits on the two."""
+    sz = plots.use_style(args.target)
+    Z = dict(np.load(results(args.subset) / "tables" / "E09_pca_f0.npz"))
+    P = pd.read_csv(proc(args.subset) / "e09_lap_pcs_f0.csv.gz")
+    T = driver_pcs(lp.load_laps(proc(args.subset)), P)
+    share = {pc: between_share(T, pc) for pc in ("pc1", "pc3")}
+    print(f"V5: {T.pair_season.nunique()} pair-seasons; between-team share PC1 {share['pc1']:.0%}, PC3 {share['pc3']:.0%}")
+    # checks: the dots of the pairs in E09_pcs.md are the table's means; alpha = +-1 is F-PCA's +-2 sd
+    for line in (results(args.subset) / "tables" / "E09_pcs.md").read_text().splitlines():
+        if line.startswith("| 20"):
+            ps, drv, pc1, _, pc3 = [c.strip() for c in line.strip("|").split("|")][:5]
+            r = T[(T.pair_season == ps) & (T.driver == drv)].iloc[0]
+            assert f"{r.pc1:+.2f}" == pc1.split()[0] and f"{r.pc3:+.2f}" == pc3.split()[0], (ps, drv)
+    for k in (0, 2):
+        v = Z["components"][k].reshape(100, 3) * 2 * np.sqrt(Z["explained_variance"][k])
+        m = Z["mean"].reshape(100, 3)
+        assert np.allclose(zone_trace(Z, k, 1), Z["base"] + Z["sd"] * (m + v))
+        assert np.allclose(zone_trace(Z, k, -1), Z["base"] + Z["sd"] * (m - v))
+    fig = plt.figure(figsize=sz["fig"] if slide else (6.5, 4.2))
+    title(fig, f"Braking later is mostly the car ({share['pc1']:.0%} between teams); braking deeper less so "
+               f"({share['pc3']:.0%})")
+    if slide:
+        fig.text(0.035, 0.885, "Eigen-braking-zones (E09, fold 0): what the two shapes do to a corner, and where each "
+                 "2024 driver sits on them.", fontsize=12, color=plots.INK3)
+    # panel A: what a positive score does to a corner
+    names = {0: "PC1 · brakes later", 2: "PC3 · brakes deeper into the corner" if slide else "PC3 · brakes deeper"}
+    first = {}                                        # column 0's axes, so each row shares its y scale
+    for c, k in enumerate((0, 2)):
+        x0 = (0.08 + 0.20 * c) if slide else (0.08 + 0.21 * c)
+        for ch, (h, y0, lab) in enumerate([(0.22, 0.58, "speed\n(km/h)"), (0.17, 0.37, "throttle\n(%)"),
+                                           (0.13, 0.20, "brake")] if slide else
+                                          [(0.25, 0.66, "speed"), (0.20, 0.42, "throttle"), (0.16, 0.22, "brake")]):
+            a = fig.add_axes([x0, y0, 0.17 if slide else 0.18, h], sharey=first.get(ch))
+            first.setdefault(ch, a)
+            a.plot(zn.OFF, Z["base"][:, ch], color=plots.BASE, lw=2.5)
+            a.plot(zn.OFF, zone_trace(Z, k, 1)[:, ch], color=plots.INK, lw=1.5)
+            a.axvline(0, color=plots.GRID, lw=0.8, zorder=0)
+            a.tick_params(labelbottom=ch == 2, labelleft=c == 0)
+            if c == 0:
+                a.set_ylabel(lab, fontsize=sz["tick"])
+            if ch == 0:
+                a.set_title(f"{names[k]}\n{Z['ratio'][k]:.0%} of the variance", loc="left", fontsize=sz["tick"],
+                            color=plots.INK)
+            if ch == 2:
+                a.set_xlabel("m from the corner", fontsize=sz["tick"])
+    fig.legend(handles=[Line2D([], [], color=plots.BASE, lw=2.5, label="typical corner"),
+                        Line2D([], [], color=plots.INK, lw=1.5, label="a score of +2 sd on that PC")],
+               loc="lower left", bbox_to_anchor=(0.07, 0.02 if slide else 0.0), ncol=2, fontsize=sz["tick"] - 1)
+    # panel B: each driver's mean PC1 and PC3; teammates joined
+    ax = fig.add_axes([0.56, 0.20, 0.41, 0.63] if slide else [0.56, 0.12, 0.42, 0.84])
+    rx, ry = np.ptp(T.pc1), np.ptp(T.pc3)
+    hi_teams = {"FER", "MER"}
+    for ps, g in T.groupby("pair_season"):
+        hl = g.team.iloc[0] in hi_teams; col = plots.INK if hl else plots.BASE
+        ax.plot(g.pc1, g.pc3, color=col, lw=1.5, zorder=2 if hl else 1)
+        for r, mate in zip(g.itertuples(), g.iloc[::-1].itertuples()):
+            ax.plot([r.pc1_lo, r.pc1_hi], [r.pc3, r.pc3], color=col, lw=0.8, zorder=1)
+            ax.plot([r.pc1, r.pc1], [r.pc3_lo, r.pc3_hi], color=col, lw=0.8, zorder=1)
+            ax.plot(r.pc1, r.pc3, "o", ms=8 if slide else 5, mfc=col, mec="white", mew=1, zorder=3)
+            ux, uy = (r.pc1 - mate.pc1) / rx, (r.pc3 - mate.pc3) / ry   # label on the side away from the teammate
+            u = np.hypot(ux, uy) or 1.0; ux, uy = ux / u, uy / u
+            dx, dy, ha, va = V5_LABELS.get(r.driver, (7 * ux, 7 * uy, "left" if ux >= 0 else "right",
+                                                      "bottom" if uy >= 0 else "top"))
+            ax.annotate(r.driver, (r.pc1, r.pc3), xytext=(dx, dy), textcoords="offset points", ha=ha, va=va,
+                        color=plots.INK if hl else plots.INK2, fontsize=sz["tick"] - (1 if slide else 0),
+                        weight="bold" if hl else "normal")
+    ax.axhline(0, color=plots.GRID, lw=0.6, zorder=0); ax.axvline(0, color=plots.GRID, lw=0.6, zorder=0)
+    ax.set_xlabel("mean PC1 score (brakes later →)"); ax.set_ylabel("mean PC3 score (brakes deeper →)")
+    if slide:
+        fig.text(0.56, 0.02, "One dot per 2024 driver (clean race laps, each team's full-time pair); 95% CIs\n"
+                 "from a bootstrap over races. 0 is the field's average at that corner.\n"
+                 "Between-team share = var(team means) / (that + mean ((A − B) / 2)²).", fontsize=10,
+                 color=plots.INK3, va="bottom")
+    save(fig, "V5_eigen")
+    if args.anim and not args.quick:
+        v5_anim(Z)
+
+
+def v5_anim(Z, n=60):
+    """V5's morph: the typical corner pushed back and forth along PC1, then PC3 (alpha = sin of the phase)."""
+    plots.use_style("slide")
+    out = results(args.subset) / "figures" / "anim" / "V5_morph.gif"; out.parent.mkdir(parents=True, exist_ok=True)
+    fig, axes = plt.subplots(3, 1, figsize=(8, 5.6), sharex=True, gridspec_kw=dict(height_ratios=[3, 2, 1.5]))
+    lines = []
+    for ch, (a, lab) in enumerate(zip(axes, ["speed (km/h)", "throttle (%)", "brake"])):
+        a.plot(zn.OFF, Z["base"][:, ch], color=plots.BASE, lw=2.5)
+        lines.append(a.plot([], [], color=plots.INK, lw=1.8)[0])
+        lim = np.concatenate([zone_trace(Z, k, s)[:, ch] for k in (0, 2) for s in (-1, 1)])
+        a.set_ylim(lim.min() - 0.05 * np.ptp(lim), lim.max() + 0.05 * np.ptp(lim))
+        a.set_ylabel(lab, fontsize=12); a.axvline(0, color=plots.GRID, lw=0.8, zorder=0)
+    axes[-1].set_xlabel("m from the corner"); axes[0].set_xlim(zn.OFF[0], zn.OFF[-1])
+    cap = fig.text(0.10, 0.95, "", fontsize=16, color=plots.INK, va="top")
+    fig.subplots_adjust(top=0.86, left=0.14, right=0.97, bottom=0.10)
+    names = {0: "PC1 · brakes later", 2: "PC3 · brakes deeper into the corner"}
+
+    def draw(i):
+        k = (0, 2)[i // n]; alpha = np.sin(2 * np.pi * (i % n) / n)
+        tr = zone_trace(Z, k, alpha)
+        for ch, ln in enumerate(lines):
+            ln.set_data(zn.OFF, tr[:, ch])
+        cap.set_text(f"{names[k]}   (score {2 * alpha:+.1f} sd)")
+        return lines + [cap]
+
+    FuncAnimation(fig, draw, frames=2 * n, blit=False).save(out, writer=PillowWriter(fps=20), dpi=100)
+    plt.close(fig); print(f"wrote {out} ({2 * n} frames, {out.stat().st_size / 2 ** 20:.1f} MB)")
+
+
 for f in args.fig:
-    {"V1": v1_duel, "V2": v2_fingerprints, "V3": v3_pairs, "V4": v4_controls, "V6": v6_answer}[f]()
+    {"V1": v1_duel, "V2": v2_fingerprints, "V3": v3_pairs, "V4": v4_controls, "V5": v5_eigen, "V6": v6_answer}[f]()

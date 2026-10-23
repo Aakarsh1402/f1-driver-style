@@ -33,7 +33,7 @@ One line per task card in docs/PLAN.md §6: `card | status | date | note`.
 | P6.1 Mid-eval tables | done | 2026-10-21 | `60_tables.py --mid` → report/midterm/tables.md + F5; classical rows; rerun at the freeze for N's rows |
 | P6.2 Mid-eval report and slides | in progress | 2026-10-20 | drafts in report/midterm/ (classical half filled in); updated as results land |
 | P6.3 Rehearsal and viva prep | todo | | |
-| P6.4 Mid-eval visuals (V1–V6) | in progress | 2026-10-23 | V6, V4, V3, V1 (+ GIF), V2 built (80_visuals.py); V5 left |
+| P6.4 Mid-eval visuals (V1–V6) | done | 2026-10-23 | V1–V6 built (80_visuals.py; GIFs for V1, V5); rerun V6, V4 at the freeze for N's rows |
 | P7.1 E11: masked-reconstruction pretraining (M4) | todo | | |
 | P7.2 E12: learning curves (the data-efficiency axis) | todo | | |
 | P7.3 E13: triplet style embedding (M5) | todo | | |

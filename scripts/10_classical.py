@@ -201,6 +201,11 @@ for k in run_folds:
         if k == 0:
             plot_pcs(pca, sd, base, out / "figures" / "F-PCA.png")
             pc_table(pcs, out / "tables" / "E09_pcs.md", n_boot=draws)
+            # V5 (docs/VISUALS.md) redraws these without refitting: every lap's scores and the PCA itself
+            pcs.rename_axis("lap_uid").reset_index().to_csv(
+                (out if args.quick else proc(args.subset)) / "e09_lap_pcs_f0.csv.gz", index=False)
+            np.savez(out / "tables" / "E09_pca_f0.npz", components=pca.components_, mean=pca.mean_,
+                     explained_variance=pca.explained_variance_, ratio=pca.explained_variance_ratio_, sd=sd, base=base)
     print(f"fold {k}: {len(tr)} training laps, {len(te)} test laps, {time.time() - tk:.0f} s")
 
 scored = sc[sc.fold.isin(run_folds)] if args.quick else sc
