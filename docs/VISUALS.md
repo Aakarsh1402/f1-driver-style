@@ -1,7 +1,7 @@
 # Visualisation plan
 
 Written 20 Oct. **Built so far (23 Oct):** the §0 colours and styles (`f1style/plots.py`), and V6, V4,
-V3 and V1 (`scripts/80_visuals.py`, slide and report sizes). Their checks pass. Differences from the plan
+V3, V1 and V2 (`scripts/80_visuals.py`, slide and report sizes). Their checks pass. Differences from the plan
 are noted under each one. The rest is still a plan. Each visual says what it shows,
 where its data come from, how to compute it, how to draw it and how to check it, so building it is
 a matter of following the steps. Owners and weeks follow `docs/PLAN.md` §5. The final figure
@@ -184,6 +184,16 @@ easy and who is hard** (V3) → **is it really style** (V4) → **what corners l
   - The easy pair's difference panel has more marked points than the hard pair's. If not, the
     visual doesn't support its title: pick the brake channel, or say so.
 - **Effort:** about 2 h. **Needs:** nothing new.
+- *Built 23 Oct (`V2_fingerprints.png`). Differences from the plan:*
+  - *"The band excludes 0" alone marked 839 (LEC/SAI) and 608 (HUL/MAG) of 1024 points, mostly on
+    the straights: both drivers sit at ~100% throttle and a sub-point gap repeats on every lap
+    (pedal calibration, not driving). A point now also needs a mean gap of at least 5 % points:
+    112 against 73 (at 10 points, 60 against 20). The check passes, but the hard pair still differs
+    in places, so the title says "hard pairs differ less", not "don't".*
+  - *What it shows: LEC stays on the throttle longer than SAI into all six braking zones (+21 to
+    +33 points in the 300 m before each). HUL − MAG is smaller and mostly the other way (−11 to −15
+    at four zones, −34 into T6, +14 into T14).*
+  - *Clipped cells: throttle 3.8% and 3.1%, brake 1.6%.*
 
 ### V3 · "Who is easy to tell apart?" (replaces the F5 heatmap)
 - **Finding:** how different two teammates are matters more than which model we use. Per-pair

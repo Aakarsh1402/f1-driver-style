@@ -54,9 +54,11 @@ CONTROLS = [
         ("+ corner features", ("E08", "C1-LR", "style_zf", "R"), None)]),
     ("Baseline", [("Lap time only", ("E01", "C0", "style", "R"), None)])]
 HIGHLIGHT = ["FER_LEC_SAI", "MER_HAM_RUS", "HAA_HUL_MAG"]          # V3: the easy end, the middle, the hard end
+V2_RACE, V2_PAIRS = "2023_08_R", ["2023_FER_LEC_SAI", "2023_HAA_HUL_MAG"]   # V2: an easy and a hard pair
+V2_MIN_GAP = 5                 # % points; smaller throttle gaps sit on the straights (pedal calibration, not style)
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--fig", nargs="+", choices=["V1", "V3", "V4", "V6"], required=True)
+ap.add_argument("--fig", nargs="+", choices=["V1", "V2", "V3", "V4", "V6"], required=True)
 ap.add_argument("--target", choices=["slide", "report"], default="slide")
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="72 dpi, no animation, output discarded")
@@ -385,5 +387,111 @@ def v1_anim(ra, rb, xa, xb, ta, tb, pts, km):
             break
 
 
+def mean_diff_band(DA, DB, n_boot=1000):
+    """Mean(A) - mean(B) per grid point, with a 95% band from resampling laps within each driver (seed 0).
+    Multinomial lap counts times the lap matrix is the same resample as drawing indices, without the copies."""
+    rng = np.random.default_rng(0)
+    WA = rng.multinomial(len(DA), np.full(len(DA), 1 / len(DA)), n_boot)
+    WB = rng.multinomial(len(DB), np.full(len(DB), 1 / len(DB)), n_boot)
+    lo, hi = np.percentile(WA @ DA / len(DA) - WB @ DB / len(DB), [2.5, 97.5], axis=0)
+    return DA.mean(0) - DB.mean(0), lo, hi
+
+
+def v2_fingerprints():
+    """V2: every clean lap of an easy and a hard pair in one race as a barcode of throttle minus the field's
+    mean lap, and the mean difference between the two teammates with its band."""
+    sz = plots.use_style(args.target)
+    laps = lp.load_laps(proc(args.subset)); X = lp.load_X(proc(args.subset))
+    m = lp.load_session_means(proc(args.subset))[V2_RACE]
+    z = zn.load_zones(proc(args.subset)); z = z[z.session_id == V2_RACE]
+    files = sorted((results(args.subset) / "preds").glob("E01__C1-LR__style__f*__s0.csv.gz"))
+    e = ev.join_laps(pd.concat([pd.read_csv(f) for f in files])[["lap_uid", "s"]], laps)
+    acc = ev.pair_table(e[e.ses == "R"]).set_index("pair_season").single
+    s = laps[(laps.session_id == V2_RACE) & laps.clean]
+    km = GRID * s.length_m.median() / 1000
+    zk = km[np.round(z.zone_rel.to_numpy() * len(GRID) - 0.5).astype(int)]
+    # (channel, name, colour limit): the slide shows throttle; the report stacks brake under it
+    chans = [(1, "throttle", 30)] + ([] if slide else [(2, "brake", 0.5)])
+    hs = ([0.06, 0.37, 0.16] if slide else [0.05, 0.27, 0.19, 0.15])
+    fig = plt.figure(figsize=sz["fig"] if slide else (6.5, 6.4))
+    title(fig, "Easy pairs differ at the same corners every lap; hard pairs differ less")
+    if slide:
+        fig.text(0.035, 0.885, f"Every clean lap of two pairs in one race ({s.year.iloc[0]} {s.event.iloc[0]}): "
+                 "throttle minus the field's mean lap at the same point on track.", fontsize=12, color=plots.INK3)
+    cmap = plots.dev_cmap.copy(); cmap.set_bad("white")                     # the gap between the two drivers
+    marked, diff_axes = {}, []
+    for c, ps in enumerate(V2_PAIRS):
+        A, B = ps.split("_")[2:]
+        rows = [s[(s.driver == d) & (s.pair_season == ps)].sort_values("lap") for d in (A, B)]
+        x0, y0 = (0.10 + 0.46 * c if slide else 0.13 + 0.45 * c), (0.82 if slide else 0.97)
+        w = 0.38 if slide else 0.38
+        axes = []
+        for h in hs:
+            y0 -= h + (0.025 if slide else 0.03)
+            axes.append(fig.add_axes([x0, y0, w, h], sharex=axes[0] if axes else None))
+        # row 1: where on the lap we are (the field's mean speed, zones with their corner numbers)
+        a = axes[0]; a.plot(km, m[:, 0], color=plots.INK3, lw=1)
+        for k, cn in zip(zk, z.corner_number):
+            a.axvline(k, color=plots.GRID, lw=0.8, zorder=0)
+            if np.isfinite(cn):
+                a.text(k, 1.04, f"{cn:.0f}", transform=a.get_xaxis_transform(), ha="center", va="bottom",
+                       color=plots.INK3, fontsize=sz["tick"] - 2)
+        a.set_yticks([]); a.spines["left"].set_visible(False); a.tick_params(labelbottom=False, length=0)
+        a.set_title(f"{A} vs {B} · single-lap accuracy {acc[ps]:.2f}", loc="left", pad=18 if slide else 12,
+                    fontsize=sz["label"], color=plots.INK)
+        # the barcodes: one row per lap, A's laps on top in lap order, a 3-row gap, then B's
+        for a, (ch, name, lim) in zip(axes[1:], chans):
+            D = [np.asarray(X[r.index.to_numpy()][:, :, ch], dtype=np.float64) - m[:, ch] for r in rows]
+            img = np.vstack([D[0], np.full((3, len(GRID)), np.nan), D[1]])
+            clipped = (np.abs(np.vstack(D)) > lim).mean()
+            print(f"V2 {A}/{B} {name}: {len(D[0])} + {len(D[1])} laps, {clipped:.1%} of cells clipped at ±{lim}")
+            assert [len(d) for d in D] == [len(r) for r in rows]
+            im = a.imshow(img, cmap=cmap, vmin=-lim, vmax=lim, aspect="auto", interpolation="nearest",
+                          extent=[0, km[-1], len(img), 0])
+            for d, ymid in [(A, len(D[0]) / 2), (B, len(D[0]) + 3 + len(D[1]) / 2)]:
+                a.text(-0.01, ymid, d, transform=a.get_yaxis_transform(), ha="right", va="center",
+                       color=plots.INK, fontsize=sz["note"])
+            a.set_yticks([]); a.tick_params(labelbottom=False, length=0)
+            [sp.set_visible(False) for sp in a.spines.values()]
+            if not slide:
+                a.text(1.01, 0.5, name, transform=a.transAxes, rotation=-90, va="center", color=plots.INK2)
+            if ch == 1:
+                DA, DB = D
+        # the mean difference with its band; grey wash where the band excludes 0 and the gap is >= V2_MIN_GAP.
+        # Without the floor 839 and 608 of 1024 points were marked, mostly straights where both sit at ~100%
+        # and a sub-point gap repeats every lap
+        a = axes[-1]; diff, lo, hi = mean_diff_band(DA, DB)
+        sig = ((lo > 0) | (hi < 0)) & (np.abs(diff) >= V2_MIN_GAP); marked[ps] = int(sig.sum())
+        peaks = [diff[w][np.argmax(np.abs(diff[w]))] for w in ((km >= k - 0.3) & (km <= k) for k in zk)]
+        print(f"V2 {A}-{B}: biggest throttle gap in the 300 m into each zone (the lift):",
+              " ".join(f"{v:+.0f}" for v in peaks))
+        a.fill_between(km, 0, 1, where=sig, transform=a.get_xaxis_transform(), color=plots.GRID, lw=0, zorder=0)
+        a.fill_between(km, lo, hi, color=plots.INK2, alpha=0.2, lw=0)
+        a.plot(km, diff, color=plots.INK, lw=1.2); a.axhline(0, color=plots.AXIS, lw=0.6)
+        a.text(0.01, 0.95, f"{A} − {B}", transform=a.transAxes, va="top", color=plots.INK2, fontsize=sz["tick"])
+        a.set_xlim(0, km[-1]); a.set_xlabel("distance along the lap (km)")
+        if c == 0:
+            a.set_ylabel("throttle gap\n(% points)")
+        diff_axes.append(a)
+    lim = max(abs(v) for a in diff_axes for v in a.get_ylim())
+    for a in diff_axes:                               # one scale, so the two pairs' gaps compare by eye
+        a.set_ylim(-lim, lim)
+    cax = fig.add_axes([0.10, 0.035, 0.16, 0.018] if slide else [0.13, 0.085, 0.25, 0.012])
+    cb = fig.colorbar(im if slide else axes[1].images[0], cax=cax, orientation="horizontal", extend="both")
+    cb.outline.set_visible(False); cax.tick_params(length=0)
+    fig.text(0.275 if slide else 0.40, 0.044 if slide else 0.091, "barcodes: throttle vs the field (% points), "
+             "violet below, amber above" if slide else "barcodes vs the field: throttle (% points; brake ±0.5)\n"
+             "violet below, amber above", va="center", fontsize=sz["tick"] - (1 if slide else 0), color=plots.INK2)
+    if slide:
+        fig.text(0.965, 0.03, f"grey wash: the mean gap is ≥ {V2_MIN_GAP} points and its 95% band\n(1000 "
+                 "resamples of laps) excludes 0", ha="right", va="bottom", fontsize=10, color=plots.INK3)
+    easy, hard = (marked[p] for p in V2_PAIRS)
+    print(f"V2: marked points (gap >= {V2_MIN_GAP}, band excludes 0): {easy} ({V2_PAIRS[0]}) vs {hard} "
+          f"({V2_PAIRS[1]}) of {len(GRID)}")
+    if easy <= hard:
+        print("V2: WARNING the easy pair doesn't have more marked points: the title isn't supported")
+    save(fig, "V2_fingerprints")
+
+
 for f in args.fig:
-    {"V1": v1_duel, "V3": v3_pairs, "V4": v4_controls, "V6": v6_answer}[f]()
+    {"V1": v1_duel, "V2": v2_fingerprints, "V3": v3_pairs, "V4": v4_controls, "V6": v6_answer}[f]()
