@@ -4,7 +4,9 @@ import matplotlib as mpl
 import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
 
-from .paths import results
+from .clean import GRID as LAP_GRID, clean_car          # GRID below is the gridline colour
+from .paths import RAW, results
+from .zones import session_distance
 
 # colour roles (VISUALS §0.3): colour follows the role, never the rank
 DRIVER_A, DRIVER_B = "#2a78d6", "#eb6834"            # A = first driver in the pair_season name
@@ -57,6 +59,23 @@ def track_map(ax, x, y, on=None, on_color="tab:red"):
     if on is not None:
         ax.plot(x, np.where(on, y, np.nan), color=on_color, lw=2.5, zorder=2)
     ax.set_aspect("equal"); ax.axis("off")
+
+
+def track_xy(sid, lap):
+    """One lap's X/Y position on the 1024-point grid (VISUALS §0.5); `lap` is a row of laps.csv.gz.
+    The position feed has its own clock, so each sample is placed by the car's distance at that time."""
+    raw = np.load(RAW / f"{sid}.npz")
+    car = clean_car(raw[f"car_{lap.driver_number}"]); pos = raw[f"pos_{lap.driver_number}"].astype(np.float64)
+    cum = session_distance(car); d0 = np.interp(lap.t_start, car[:, 0], cum)
+    p = pos[(pos[:, 0] >= lap.t_start) & (pos[:, 0] <= lap.t_end)]
+    rel = (np.interp(p[:, 0], car[:, 0], cum) - d0) / lap.length_m
+    return np.interp(LAP_GRID, rel, p[:, 1]), np.interp(LAP_GRID, rel, p[:, 2])
+
+
+def time_on_grid(x_row, length_m):
+    """Seconds since the line at each of the 1024 grid points: each bin's length over its speed."""
+    v = np.asarray(x_row[:, 0], dtype=np.float64)
+    return np.cumsum((length_m / len(v)) / (v / 3.6))
 
 
 def bar_with_ci(*args, **kwargs):

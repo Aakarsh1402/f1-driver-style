@@ -3,6 +3,8 @@
     python scripts/80_visuals.py --fig V6 V4 V3                 -> results/figures/V6_answer.png, ...
     python scripts/80_visuals.py --fig V6 --target report       (6.5 in wide, no title)
     python scripts/80_visuals.py --fig V6 V4 V3 --quick         (72 dpi, output discarded)
+    python scripts/80_visuals.py --fig V1 --anim                (also results/figures/anim/V1_duel.gif)
+    python scripts/80_visuals.py --fig V1 --session 2023_09_R --lap 42 --drivers LEC SAI
 
 Accuracy numbers come only from results/summary.csv or from evaluate.pair_table on the prediction files.
 """
@@ -17,11 +19,15 @@ import pandas as pd
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt                                               # noqa: E402
+from matplotlib.animation import FuncAnimation, PillowWriter                  # noqa: E402
+from matplotlib.collections import LineCollection                             # noqa: E402
+from matplotlib.colors import Normalize                                       # noqa: E402
 from matplotlib.lines import Line2D                                           # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from f1style import evaluate as ev, laps as lp, plots                         # noqa: E402
-from f1style.paths import proc, results                                       # noqa: E402
+from f1style import evaluate as ev, laps as lp, plots, zones as zn            # noqa: E402
+from f1style.clean import GRID                                                # noqa: E402
+from f1style.paths import DATA, proc, results                                 # noqa: E402
 
 # V6's ladder: (label, exp, model, variant, family); variant None = the experiment's only one (N's rows)
 LADDER = [("lap time only (C0)", "E01", "C0", "style", "base"), ("logistic regression", "E01", "C1-LR", "style", "cl"),
@@ -50,10 +56,14 @@ CONTROLS = [
 HIGHLIGHT = ["FER_LEC_SAI", "MER_HAM_RUS", "HAA_HUL_MAG"]          # V3: the easy end, the middle, the hard end
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--fig", nargs="+", choices=["V3", "V4", "V6"], required=True)
+ap.add_argument("--fig", nargs="+", choices=["V1", "V3", "V4", "V6"], required=True)
 ap.add_argument("--target", choices=["slide", "report"], default="slide")
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="72 dpi, no animation, output discarded")
+ap.add_argument("--anim", action="store_true", help="also the animated GIF (V1)")
+ap.add_argument("--session", default="2023_08_R", help="V1: the race")
+ap.add_argument("--lap", type=int, help="V1: the lap (default: the smallest clean-air gap in --session)")
+ap.add_argument("--drivers", nargs=2, default=["LEC", "SAI"], help="V1: the two teammates")
 args = ap.parse_args()
 S = pd.read_csv(results(args.subset) / "summary.csv")
 slide = args.target == "slide"
@@ -226,5 +236,154 @@ def v3_pairs():
     save(fig, "V3_pairs")
 
 
+def v1_lap():
+    """V1's two laps: --lap, or the clean, clean-air lap of --session where the two teammates' times are
+    closest. A is the first driver alphabetically, as in the pair_season name."""
+    laps = lp.load_laps(proc(args.subset))
+    A, B = sorted(args.drivers)
+    s = laps[(laps.session_id == args.session) & laps.driver.isin([A, B])]
+    lap = args.lap
+    if lap is None:
+        j = s[s.clean & s.clean_air].pivot_table(index="lap", columns="driver", values="lap_time_s").dropna()
+        lap = int((j[A] - j[B]).abs().idxmin())
+    ra, rb = (s[(s.driver == d) & (s.lap == lap)].iloc[0] for d in (A, B))
+    print(f"V1: {args.session} lap {lap}: {A} {ra.lap_time_s:.3f} s, {B} {rb.lap_time_s:.3f} s")
+    return ra, rb
+
+
+def v1_duel():
+    """V1: where along one lap each of two teammates gained, on the track map and in the traces."""
+    sz = plots.use_style(args.target)
+    ra, rb = v1_lap()
+    X = lp.load_X(proc(args.subset))
+    xa, xb = np.asarray(X[ra.name], dtype=np.float64), np.asarray(X[rb.name], dtype=np.float64)
+    ta, tb = plots.time_on_grid(xa, ra.length_m), plots.time_on_grid(xb, rb.length_m)
+    gap = ra.lap_time_s - rb.lap_time_s
+    closure = (ta[-1] - tb[-1]) - gap
+    print(f"V1: integrated {ta[-1]:.3f} / {tb[-1]:.3f} s; closure error {closure:+.3f} s")
+    assert abs(closure) < 0.05, "the speed-integrated times don't add up to the timed gap"
+    # The integrated times drift ~0.03 s per lap (4 Hz samples, float16 speeds), enough to flip a 0.003 s gap.
+    # The timing loop gives each total; the speed trace only says where along the lap it was spent.
+    ta *= ra.lap_time_s / ta[-1]; tb *= rb.lap_time_s / tb[-1]
+    dt = ta - tb                                      # > 0: A is behind at that point
+    edges = np.concatenate([[0.0], dt])[::16]         # 65 segment edges, starting at the line
+    gain = np.diff(edges)                             # > 0: B gained in that 1/64 of the lap
+    assert abs(gain.sum() - (dt[-1] - 0.0)) < 1e-9
+    i = np.argmax(np.abs(dt))
+    print(f"V1: biggest gap {dt[i]:+.3f} s ({ra.driver} behind if > 0) at {GRID[i] * ra.length_m / 1000:.2f} km")
+    x, y = plots.track_xy(ra.session_id, ra)
+    pts = np.column_stack([x, y]); pts = np.vstack([pts, pts[:1]])
+    z = zn.load_zones(proc(args.subset)); z = z[z.session_id == ra.session_id]
+    zi = np.round(z.zone_rel.to_numpy() * len(GRID) - 0.5).astype(int)
+    man = pd.read_csv(DATA / "manifest.csv")
+    place = man[(man.year == ra.year) & (man.rnd == ra.rnd)].location.iloc[0]
+    A, B = ra.driver, rb.driver
+    fig = plt.figure(figsize=sz["fig"] if slide else (6.5, 4.2))
+    title(fig, f"Same car, same lap, {abs(gap):.3f} s apart: two different ways to drive {place}")
+    # left: the track map, each 1/64 of the lap coloured by who gained there
+    ax = fig.add_axes([0.02, 0.22, 0.50, 0.64] if slide else [0.0, 0.17, 0.46, 0.80])
+    m = np.abs(gain).max() * 1000
+    lc = LineCollection([pts[16 * k:16 * k + 17] for k in range(64)], cmap=plots.delta_cmap, norm=Normalize(-m, m),
+                        linewidths=4 if slide else 2.5, capstyle="round")
+    lc.set_array(gain * 1000); ax.add_collection(lc)
+    ax.scatter(x[zi], y[zi], s=200 if slide else 70, facecolor="white", edgecolor=plots.INK2, lw=0.8, zorder=3)
+    for i, cn in zip(zi, z.corner_number):
+        if np.isfinite(cn):
+            ax.text(x[i], y[i], f"{cn:.0f}", ha="center", va="center", fontsize=sz["tick"] - 2, color=plots.INK,
+                    zorder=4)
+    ax.set_aspect("equal"); ax.axis("off"); ax.autoscale_view()
+    cax = fig.add_axes([0.10, 0.17, 0.34, 0.022] if slide else [0.06, 0.10, 0.34, 0.025])
+    cb = fig.colorbar(lc, cax=cax, orientation="horizontal")
+    cb.set_label(f"{A} gains  ←     →  {B} gains   (ms per 1/64 of the lap)" if slide else
+                 f"{A} gains ← → {B} gains (ms per 1/64 lap)", color=plots.INK2)
+    cb.outline.set_visible(False); cax.tick_params(length=0)
+    # right: speed, throttle and brake against distance, then the running gap
+    km = GRID * ra.length_m / 1000
+    hs = [0.25, 0.14, 0.08, 0.14] if slide else [0.26, 0.16, 0.10, 0.18]
+    y0, axes = (0.86 if slide else 0.97), []
+    for h in hs:
+        y0 -= h + (0.02 if slide else 0.025)
+        axes.append(fig.add_axes([0.58, y0, 0.35, h] if slide else [0.57, y0, 0.33, h],
+                                 sharex=axes[0] if axes else None))
+    for ch, (a, name) in enumerate(zip(axes, ["speed (km/h)", "throttle (%)", "brake"])):
+        a.plot(km, xa[:, ch], color=plots.DRIVER_A, lw=1.5)
+        a.plot(GRID * rb.length_m / 1000, xb[:, ch], color=plots.DRIVER_B, lw=1.5)
+        a.set_ylabel(name, rotation=0, ha="right", va="center")
+        for i in zi:
+            a.axvline(km[i], color=plots.GRID, lw=0.8, zorder=0)
+        a.tick_params(axis="x", labelbottom=False)
+    for i, cn in zip(zi, z.corner_number):          # corner numbers over the zones, as on the map
+        if np.isfinite(cn):
+            axes[0].text(km[i], 1.02, f"{cn:.0f}", transform=axes[0].get_xaxis_transform(), ha="center",
+                         va="bottom", color=plots.INK3, fontsize=sz["tick"] - 2)
+    for k, (d, c) in enumerate([(A, plots.DRIVER_A), (B, plots.DRIVER_B)]):      # direct labels, once
+        axes[0].text(1.01, 0.85 - 0.14 * k, d, transform=axes[0].transAxes, color=c, fontsize=sz["note"],
+                     weight="bold", va="center")
+    axes[2].set_yticks([0, 1], ["off", "on"])
+    a = axes[3]
+    a.plot(km, dt, color=plots.INK, lw=1.5); a.axhline(0, color=plots.AXIS, lw=0.6, zorder=0)
+    a.text(km[-1], dt[-1], f" {dt[-1]:+.3f} s", va="center", ha="left", color=plots.INK, fontsize=sz["note"])
+    a.set_ylabel(f"gap (s)\n{A} behind ↑", rotation=0, ha="right", va="center")
+    a.set_xlabel("distance along the lap (km)"); a.tick_params(axis="x", labelbottom=True)
+    a.set_xlim(0, km[-1])
+    if slide:
+        fig.text(0.035, 0.03, f"{ra.year} {ra.event}, lap {ra.lap}, both in clean air: {A} {ra.lap_time_s:.3f} s, "
+                 f"{B} {rb.lap_time_s:.3f} s. Circles: braking zones, with their corner numbers.", fontsize=11,
+                 color=plots.INK3)
+    save(fig, "V1_duel")
+    if args.anim and not args.quick:
+        v1_anim(ra, rb, xa, xb, ta, tb, pts, km)
+
+
+def v1_anim(ra, rb, xa, xb, ta, tb, pts, km):
+    """V1's animation: both cars on the map and cursors on the traces, run on one clock (8 s at 30 fps)."""
+    plots.use_style("slide")
+    A, B = ra.driver, rb.driver
+    kb = GRID * rb.length_m / 1000
+    out = results(args.subset) / "figures" / "anim" / "V1_duel.gif"; out.parent.mkdir(parents=True, exist_ok=True)
+    for n_frames in (240, 160):                      # VISUALS §1: at most 4 MB, else 160 frames
+        fig = plt.figure(figsize=(10, 5.2))
+        ax = fig.add_axes([0.0, 0.05, 0.48, 0.80]); ax.plot(pts[:, 0], pts[:, 1], color=plots.BASE, lw=4)
+        ax.set_aspect("equal"); ax.axis("off")
+        # the cars are metres apart, so A is a ring around B's dot: both stay visible when they overlap
+        dots = [ax.plot([], [], "o", ms=14, mfc="none", mec=plots.DRIVER_A, mew=2.5, zorder=3)[0],
+                ax.plot([], [], "o", ms=7, color=plots.DRIVER_B, mec="white", mew=0.8, zorder=4)[0]]
+        readout = fig.text(0.04, 0.90, "", fontsize=16, color=plots.INK)
+        ax.legend(handles=[Line2D([], [], marker="o", ls="", ms=12, mfc="none", mec=plots.DRIVER_A, mew=2.5, label=A),
+                           Line2D([], [], marker="o", ls="", ms=7, color=plots.DRIVER_B, label=B)],
+                  loc="lower left", bbox_to_anchor=(0.02, 0.0), fontsize=12)
+        cursors = []
+        for k, (ch, name) in enumerate(zip(range(3), ["speed", "throttle", "brake"])):
+            a = fig.add_axes([0.56, 0.66 - 0.28 * k, 0.41, 0.24 if k < 2 else 0.12])
+            a.plot(km, xa[:, ch], color=plots.DRIVER_A, lw=1.2); a.plot(kb, xb[:, ch], color=plots.DRIVER_B, lw=1.2)
+            a.set_ylabel(name); a.set_xlim(0, km[-1]); a.tick_params(labelbottom=k == 2)
+            if k == 2:
+                a.set_yticks([0, 1], ["off", "on"]); a.set_xlabel("distance along the lap (km)")
+            cursors += [a.axvline(0, color=c, lw=1.2) for c in (plots.DRIVER_A, plots.DRIVER_B)]
+        T = np.linspace(0, max(ta[-1], tb[-1]), n_frames)
+
+        def draw(i):
+            tau = T[i]
+            fa, fb = np.interp(tau, ta, GRID), np.interp(tau, tb, GRID)     # where each car is on the lap
+            for d, f in zip(dots, (fa, fb)):
+                j = min(int(f * len(GRID)), len(GRID) - 1); d.set_data([pts[j, 0]], [pts[j, 1]])
+            for c, f in zip(cursors, [fa, fb] * 3):
+                c.set_xdata([f * km[-1]] * 2)
+            if i == n_frames - 1:
+                win = A if ta[-1] < tb[-1] else B
+                readout.set_text(f"{win} first to the line by {abs(ta[-1] - tb[-1]):.3f} s")
+            else:                                     # the trailing car's time to reach the leader's spot
+                lead, f, t_trail = (A, fa, tb) if fa >= fb else (B, fb, ta)
+                readout.set_text(f"{lead} ahead by {max(np.interp(f, GRID, t_trail) - tau, 0):.2f} s")
+            return dots + cursors + [readout]
+
+        FuncAnimation(fig, draw, frames=n_frames, blit=False).save(out, writer=PillowWriter(fps=30), dpi=100)
+        plt.close(fig)
+        mb = out.stat().st_size / 2 ** 20
+        print(f"wrote {out} ({n_frames} frames, {mb:.1f} MB)")
+        if mb <= 4:
+            break
+
+
 for f in args.fig:
-    {"V3": v3_pairs, "V4": v4_controls, "V6": v6_answer}[f]()
+    {"V1": v1_duel, "V3": v3_pairs, "V4": v4_controls, "V6": v6_answer}[f]()

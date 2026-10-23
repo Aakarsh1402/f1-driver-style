@@ -9,7 +9,7 @@ against `tables.md` at the freeze (Thu 29 Oct).
 |---|---|---|---|---|---|
 | 1 | One lap is enough to tell teammates apart on an unseen circuit | The question in one line; V6's hero number | best single-lap 0.879, same-lap pairs 0.952 (E08 C1-LR); updated if a deep model beats it | A | ready (`V6_answer.png`) |
 | 2 | A model that names the driver is really recognising the car | Why we only separate teammates; E10: the share of errors that go to the teammate, against chance | [pending E10] | A | waits on E10; fallback: the argument plus C0 |
-| 3 | 151,100 clean laps from eight seasons, one lap on 1024 points | The data, the cleaning funnel (F2), the line-aligned grid; V1, the same-lap duel (LEC and SAI, Montréal 2023, lap 51, 0.003 s apart) | 370 sessions, 151,100 clean laps, ~4 Hz (`BUILD_INFO.json`, `data_qa.md`) | A | F2 ready; V1 to build |
+| 3 | 151,100 clean laps from eight seasons, one lap on 1024 points | The data, the cleaning funnel (F2), the line-aligned grid; V1, the same-lap duel (LEC and SAI, Montréal 2023, lap 51, 0.003 s apart) | 370 sessions, 151,100 clean laps, ~4 Hz (`BUILD_INFO.json`, `data_qa.md`) | A | F2 ready; V1 ready (`V1_duel.png`, `anim/V1_duel.gif`) |
 | 4 | Every number is on circuits the model never saw | 5 circuit folds; single-lap and same-lap pair accuracy; circuit bootstrap CI; permutation test; the pace-only row | 126,343 race laps, 86 pair-seasons; C0 0.520 (E01) | A | ready (needs a small fold diagram) |
 | 5 | Simple features already separate teammates; the car shapes the corners | V6 ladder (classical rows); V3 per-pair spread; V5 eigen-corners | C1-LR 0.872 [0.862, 0.880] / 0.944; LDA 0.874; SVM 0.862; RF 0.855; C2 0.836; + zones 0.879; C3 0.660; pairs 0.64–0.99 (E01, E02, E08, E09) | A | V6, V3 ready; V5 to build |
 | 6 | [N: the finding from E03/E04] | V6 ladder with the modern rows; parameters and training time | [pending E03, E04] | N | waits on E03, E04 |
@@ -26,8 +26,9 @@ against `tables.md` at the freeze (Thu 29 Oct).
    'which of the two teammates?'" *Q: Do teammates have identical cars?* No: setups and engine modes
    differ. Slide 7's controls bound how much of the signal that is.
 3. "Every lap goes on 1024 points from line to line, so the same index is the same place on track."
-   Show V1: same lap time, different braking points. *Q: Why not time?* The same instant is a
-   different place on track for each driver.
+   Show V1: same lap time, different braking points. LEC is 0.26 s up after 1.9 km and SAI takes
+   it back under braking for T8, T10 and T14. *Q: Why not time?* The same instant is a different
+   place on track for each driver.
 4. "Folds are whole circuits. Random lap splits would leak, because laps of one race look alike."
    *Q: Why is pair accuracy higher?* Two laps in identical conditions only need to be ranked.
 5. "Logistic regression and LDA are best, so the boundary is close to linear. The global model costs

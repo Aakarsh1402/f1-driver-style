@@ -1,7 +1,7 @@
 # Visualisation plan
 
-Written 20 Oct. **Built so far (21 Oct):** the §0 colours and styles (`f1style/plots.py`), and V6, V4
-and V3 (`scripts/80_visuals.py`, slide and report sizes). Their checks pass. Differences from the plan
+Written 20 Oct. **Built so far (23 Oct):** the §0 colours and styles (`f1style/plots.py`), and V6, V4,
+V3 and V1 (`scripts/80_visuals.py`, slide and report sizes). Their checks pass. Differences from the plan
 are noted under each one. The rest is still a plan. Each visual says what it shows,
 where its data come from, how to compute it, how to draw it and how to check it, so building it is
 a matter of following the steps. Owners and weeks follow `docs/PLAN.md` §5. The final figure
@@ -105,8 +105,10 @@ easy and who is hard** (V3) → **is it really style** (V4) → **what corners l
 - **Default example:** 2023 Canadian GP (`2023_08_R`), lap 51. LEC 76.191 s and SAI 76.188 s,
   0.003 s apart, both in clean air.
 - **How the default was chosen:** among the clean, clean-air same-lap pairs of
-  `2023_FER_LEC_SAI`, it has the smallest |Δ lap time|.
+  `2023_FER_LEC_SAI` in that race, it has the smallest |Δ lap time|.
   - `--session` and `--lap` override the choice. Print the choice.
+  - *Checked 23 Oct: over the whole season two laps are closer still (0.001 s: Austria lap 42 and
+    Mexico lap 57). Montréal stays the default: six well-spread zones make a clearer map.*
 - **Data:**
   - `laps.csv.gz`: the two rows;
   - `X_lap.npy`: speed, throttle and brake on the 1024 grid;
@@ -140,6 +142,15 @@ easy and who is hard** (V3) → **is it really style** (V4) → **what corners l
   - The static map's colours add up to the final gap (as above).
   - Eyeball: braking segments on the map line up with the brake panel.
 - **Effort:** static about 1.5 h, animation about 1.5 h. **Needs:** nothing new.
+- *Built 23 Oct (`V1_duel.png`, `anim/V1_duel.gif`, 240 frames, 3.7 MB). Differences from the plan:*
+  - *The first attempt used `time_on_grid` as is. It passes its check (worst of 100 laps 0.10%), but on
+    this lap it adds ~0.03 s to each driver and the end gap came out −0.002 s instead of +0.003 s:
+    the sign flips. Each driver's times are now scaled so they end at the timed lap. The closure
+    check is run before scaling (−0.006 s, inside 0.05 s).*
+  - *In the animation the cars are metres apart, so A is a ring around B's dot, with a key.*
+  - *`--drivers A B` picks the pair when `--session` is another race.*
+  - *What it shows: LEC is 0.258 s up at 1.93 km and SAI takes it back under braking for T8, the
+    hairpin (T10) and the last chicane (T14).*
 
 ### V2 · "Fingerprints" (upgrades F3)
 - **Finding:** an easy pair differs at the same places on every lap; a hard pair doesn't.
