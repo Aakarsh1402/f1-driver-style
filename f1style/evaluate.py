@@ -266,9 +266,10 @@ def nway_metrics(p, laps):
                 n=len(q)), pd.crosstab(q.driver, q.pred.rename("predicted"))
 
 
-def summarise_nway(exp_id, laps, scored, subset=None, out=None, n_boot=1000, seed=0):
+def summarise_nway(exp_id, laps, scored, subset=None, out=None, n_boot=1000, seed=0, min_laps=20):
     """Summarise an N-way experiment (T4) into summary.csv: top1, top3, teammate_share and chance_share per (model,
-    variant, seed), on T1's scored R laps (every one must be predicted), with circuit-bootstrap CIs as in summarise.
+    variant, seed), with circuit-bootstrap CIs as in summarise. Every scored R lap must be predicted; the metrics use
+    those of pair-seasons with >= 20 laps per driver, the same laps as summarise's R rows.
     The prediction files carry logit_<DRV> columns; their s isn't used."""
     root = out or results(subset)
     files = sorted((root / "preds").glob(f"{exp_id}__*.csv.gz"))
@@ -287,6 +288,8 @@ def summarise_nway(exp_id, laps, scored, subset=None, out=None, n_boot=1000, see
         if g.lap_uid.duplicated().any():
             raise ValueError(f"{exp_id} {model}/{variant}/s{s} scores some laps twice")
         q = _nway_laps(g, laps)
+        n = pd.crosstab(q.pair_season, q.driver.to_numpy() == q.pair_season.str.split("_").str[2].to_numpy())
+        q = q[q.pair_season.isin(n.index[(n.get(True, 0) >= min_laps) & (n.get(False, 0) >= min_laps)])]
         grp, gi = np.unique(q.fold_group, return_inverse=True)
         C = np.zeros((len(grp), 6))                   # per circuit: laps, top-1, top-3, wrong, to the mate, chance
         np.add.at(C, gi, np.column_stack([np.ones(len(q)), q.rank_true == 0, q.rank_true < 3, q.wrong, q.to_mate,

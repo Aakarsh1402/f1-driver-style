@@ -2,10 +2,12 @@
 teammate-masked logistic regression C2; E05/E06 = E01/E02 on the clean-air and Q splits (no retraining);
 E07 = C1-LR and C2 trained on each feature family. P4.4: E08 = C1-LR and C2 on STYLE + the zone features;
 E09 = eigen-braking-zones (C3): PCA on the zone windows, then per-pair LR on each lap's mean PC scores.
+P5.5 (classical half): E10 = C2's unmasked analogue on T4, one multinomial LR over every driver, scored N-way.
 
     python scripts/10_classical.py --exp E01 E02 E05 E06 E07 --subset pilot   (compare with PLAN Appendix G3)
     python scripts/10_classical.py --exp E01 E02 E05 E06 E07                  (full data)
     python scripts/10_classical.py --exp E08 E09                              (needs 02_build_dataset.py --zones)
+    python scripts/10_classical.py --exp E10                                  (N-way; summarised by summarise_nway)
     python scripts/10_classical.py --exp E01 E02 --subset pilot --quick   (fold 0, 50 draws, nothing kept)
 """
 import argparse
@@ -19,6 +21,7 @@ import numpy as np
 import pandas as pd
 import torch
 from sklearn.decomposition import PCA
+from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 
 matplotlib.use("Agg")
@@ -41,7 +44,7 @@ ZFC = ["zf_" + f for f in zn.ZF]                     # E08: the zone features av
 PCS = [f"pc{j}" for j in range(1, 9)]                # E09: each lap's mean score on the 8 eigen-zones
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--exp", nargs="+", choices=["E01", "E02", "E05", "E06", "E07", "E08", "E09"], required=True)
+ap.add_argument("--exp", nargs="+", choices=["E01", "E02", "E05", "E06", "E07", "E08", "E09", "E10"], required=True)
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="fold 0 only, 50 bootstrap/permutation draws, output discarded")
 ap.add_argument("--seed", type=int, default=0)
@@ -105,6 +108,20 @@ if "E09" in args.exp:
     for rows in zi.groupby([zi.lap_uid.str[:9], zi.zone_idx]).indices.values():
         Xz[rows] -= Xz[rows].mean(0)
     print(f"E09: {len(Xz)} zone windows centred ({time.time() - t0:.0f} s)")
+
+
+def nway_preds(tr, te):
+    """E10 (T4): multinomial LR (C = 0.3, PLAN P5.5) over every driver of the training laps, on standardised centred
+    STYLE, with no teammate mask. One logit_<DRV> column per driver of the data; a driver absent from this fold's
+    training stays NaN and can't be predicted. s = logit_A - logit_B, the score C2 would use; summarise_nway ignores it."""
+    ss = StandardScaler().fit(tr[STYLE])
+    lr = LogisticRegression(C=0.3, max_iter=2000).fit(ss.transform(tr[STYLE]), tr.driver)
+    L = pd.DataFrame(lr.decision_function(ss.transform(te[STYLE])), columns=lr.classes_, index=te.index)
+    L = L.reindex(columns=drivers).round(4)           # 4 decimals: ~50 columns at full precision is 10 MB a fold
+    a, b = te.pair_season.str.split("_").str[2], te.pair_season.str.split("_").str[3]
+    s = L.to_numpy()[np.arange(len(te)), a.map(D)] - L.to_numpy()[np.arange(len(te)), b.map(D)]
+    print(f"E10: {len(lr.classes_)} drivers, {lr.n_iter_[0]} iterations")
+    return pd.concat([te[["lap_uid"]].assign(s=s, split=te.ses), L.add_prefix("logit_")], axis=1)
 
 
 def eigen_zones(tr):
@@ -191,6 +208,8 @@ for k in run_folds:
         P = fit_pair_models(tr, te, STYLE + ZFC, seed=args.seed, models=["C1-LR"])
         ev.write_preds(P.assign(split=P.lap_uid.map(split_of)), "E08", "C1-LR", "style_zf", k, args.seed, out=out)
         ev.write_preds(c2_preds(tr, te, STYLE + ZFC, lam["style_zf"]), "E08", "C2", "style_zf", k, args.seed, out=out)
+    if "E10" in args.exp:
+        ev.write_preds(nway_preds(tr, te[te.ses == "R"]), "E10", "C2", "style", k, args.seed, out=out)
     if "E09" in args.exp:
         pcs, pca, sd, base = eigen_zones(tr)
         P = fit_pair_models(tr.join(pcs, on="lap_uid").fillna({p: 0.0 for p in PCS}),
@@ -215,6 +234,12 @@ for exp in [e for e in args.exp if e in ("E01", "E02", "E07", "E08", "E09")]:
     if not set(scored.fold) <= have:
         print(f"{exp}: folds {sorted(set(scored.fold) - have)} have no predictions yet; summary skipped"); continue
     rows.append(ev.summarise_exp(exp, laps, scored, out=out, n_boot=draws, n_perm=draws))
+if "E10" in args.exp:
+    have = {int(f.name.split("__f")[1].split("__")[0]) for f in (out / "preds").glob("E10__*.csv.gz")}
+    if set(scored.fold) <= have:
+        n = ev.summarise_nway("E10", laps, scored, out=out, n_boot=draws).set_index("metric")
+        print("E10 C2 (N-way, R): " + ", ".join(f"{m} {r.value:.3f} [{r.ci_lo:.3f}, {r.ci_hi:.3f}]" for m, r in n.iterrows())
+              + f"; {int(n.n_laps.iloc[0])} laps")
 for exp, split in [("E05", "R_clean_air"), ("E06", "Q")]:                  # rescored, not retrained
     if exp in args.exp:
         rows.append(ev.copy_split(exp, ["E01", "E02"], split, out=out))
