@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from f1style import evaluate as ev, laps as lp, splits                        # noqa: E402
@@ -75,14 +76,27 @@ with tempfile.TemporaryDirectory() as tmp:
     assert out.loc[("good", "R", "single"), "value"] == 1 and out.loc[("bad", "R", "single"), "value"] == 0
     assert out.loc[("good", "R_clean_air", "single"), "n_laps"] < out.loc[("good", "R", "single"), "n_laps"]
     ev.summarise_exp("TEST", laps, sc, out=tmp, n_boot=20, n_perm=20)           # a rerun replaces its rows
-    import pandas as pd
     assert len(pd.read_csv(tmp / "summary.csv")) == 2 * 3 * 2
+    # 7b: summary_inputs.json records what was summarised; copying files (a clone) keeps the hash, rewriting changes it
+    import json, shutil, os
+    h = ev.preds_hash(tmp, "TEST"); assert json.loads((tmp / "summary_inputs.json").read_text())["TEST"] == h
+    clone = tmp / "clone"; shutil.copytree(tmp / "preds", clone / "preds")
+    for x in (clone / "preds").iterdir():
+        os.utime(x, (0, 0))                                                    # a clone's files get other dates
+    assert ev.preds_hash(clone, "TEST") == h
+    ev.write_preds(f.assign(s=good), "TEST", "good", "x", 4, 0, out=tmp)        # the same scores, rewritten
+    assert ev.preds_hash(tmp, "TEST") != h
+    print("prediction hash: same after a copy with new dates, different after a rewrite")
     (tmp / "preds" / "TEST__bad__x__f4__s0.csv.gz").unlink()
     try:
         ev.summarise_exp("TEST", laps, sc, out=tmp, n_boot=20, n_perm=20)
         raise AssertionError("a model with missing scored laps must raise")
     except ValueError as e:
         print("missing laps raise:", str(e)[:70], "...")
+
+# 7c: the commit stamp is HEAD, marked -dirty when f1style/ or scripts/ differ from it
+c = ev.git_commit(); assert len(c.split("-")[0]) == 40 and c.split("-", 1)[1:] in ([], ["dirty"]), c
+print("commit stamp:", c[:12] + ("... -dirty" if c.endswith("-dirty") else "..."))
 
 # 8: N-way metrics on synthetic logits
 drivers = sorted(laps.driver.unique())
@@ -97,6 +111,29 @@ wrong = np.array([[float(d == mate.get((ts, t))) for d in drivers] for ts, t in 
 m, _ = ev.nway_metrics(q[["lap_uid"]].assign(**{f"logit_{d}": 2 * wrong[:, i] + onehot[:, i] for i, d in enumerate(drivers)}), laps)
 assert m["top1"] == 0 and m["top3"] == 1 and m["teammate_share"] == 1 and 0 < m["chance_share"] < 0.1
 print(f"nway: one-hot -> top1 1.0; teammate ranked first -> top1 0, teammate share 1.0 (chance {m['chance_share']:.3f})")
+
+# 8b: N-way prediction files into summary.csv (E10's path): one-hot logits -> top-1 = 1; the teammate first -> 0
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp); R = sc[sc.split == "R"]
+    q = laps.set_index("lap_uid").loc[R.lap_uid]
+    onehot = (q.driver.to_numpy()[:, None] == np.array(drivers)[None]).astype(float)
+    for k in range(5):
+        m = (R.fold == k).to_numpy()
+        df = R[m][["lap_uid", "split"]].assign(s=np.nan, **{f"logit_{d}": onehot[m, i] for i, d in enumerate(drivers)})
+        ev.write_preds(df, "TESTN", "oracle", "x", k, 0, out=tmp)
+    new = ev.summarise_nway("TESTN", laps, sc, out=tmp, n_boot=20).set_index("metric")
+    assert new.loc["top1", "value"] == 1 and new.loc["top3", "value"] == 1 and new.loc["top1", "n_laps"] == len(R)
+    assert (tmp / "summary_inputs.json").exists()
+    print(f"nway summary: oracle -> top1 1.0 on {len(R)} scored R laps")
+
+# 8c: several seeds are reported as their mean ± sd; one seed as itself
+S = pd.DataFrame([dict(exp_id="E", model="M", variant="v", seed=s, split="R", metric="single", value=v, ci_lo=v - .01,
+                       ci_hi=v + .01, perm_p=p) for s, v, p in [(0, .90, .001), (1, .92, .002), (2, .94, .001)]])
+r = ev.report_row(S, "E", "M", "v", "R")
+assert abs(r.value - .92) < 1e-12 and abs(r.sd - .02) < 1e-12 and r.n_seeds == 3 and abs(r.ci_lo - .91) < 1e-12
+assert r.perm_p == .002 and ev.report_row(S[S.seed == 0], "E", "M", "v", "R").value == .90
+assert ev.report_row(S, "E", "M", "w", "R") is None
+print("seeds: 0.90, 0.92, 0.94 -> 0.920 ± 0.020 (3 seeds)")
 
 # 9: retrieval metrics on synthetic embeddings
 rng = np.random.default_rng(0); y = rng.integers(0, 20, 4000); ses = rng.integers(0, 40, 4000)

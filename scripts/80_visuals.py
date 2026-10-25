@@ -97,7 +97,7 @@ def v6_answer():
     sz = plots.use_style(args.target)
     rows = []
     for label, exp, model, variant, fam in LADDER:
-        r, p = (ev.summary_row(S, exp, model, variant, "R", m) for m in ("single", "pairs"))
+        r, p = (ev.report_row(S, exp, model, variant, "R", m) for m in ("single", "pairs"))
         if r is not None:
             rows.append(dict(label=label, exp=exp, fam=fam, v=r.value, lo=r.ci_lo, hi=r.ci_hi, pairs=p.value))
     T = pd.DataFrame(rows).sort_values("v").reset_index(drop=True)
@@ -125,7 +125,7 @@ def v6_answer():
     ax.legend(handles=h, loc="lower left", bbox_to_anchor=(-0.02, 1.01), ncol=2, columnspacing=1.2,
               fontsize=sz["tick"] - (0 if slide else 1))
     # the hero number, read from summary.csv: the best row on the ladder
-    ref = ev.summary_row(S, best.exp, *next((m, v) for lab, e, m, v, _ in LADDER if lab == best.label), "R")
+    ref = ev.report_row(S, best.exp, *next((m, v) for lab, e, m, v, _ in LADDER if lab == best.label), "R")
     hx = 0.035
     if slide:
         fig.text(hx, 0.78, f"{best.v:.1%}", fontsize=72, color=plots.INK, va="top")
@@ -150,14 +150,14 @@ def v4_controls():
     have_m1 = False
     for group, rows in CONTROLS:
         shown = [(lab, kc, km) for lab, kc, km in rows
-                 if any(k and ev.summary_row(S, *k) is not None for k in (kc, km))]
+                 if any(k and ev.report_row(S, *k) is not None for k in (kc, km))]
         if not shown:
             continue
         labels.append((y, group, True)); y += 1
         for lab, kc, km in shown:
             for k, color, dy in [(kc, plots.BASE if kc and kc[1] == "C0" else plots.CLASSICAL, 0),
                                  (km, plots.MODERN, 0.28)]:
-                r = ev.summary_row(S, *k) if k else None
+                r = ev.report_row(S, *k) if k else None
                 if r is not None:
                     plots.dot_ci(ax, y + dy, r.value, r.ci_lo, r.ci_hi, color, size=9 if slide else 5)
                     plotted.append((k, ax.lines[-1].get_xdata()[0]))
@@ -192,7 +192,7 @@ def v4_controls():
     else:
         fig.legend(handles=h, loc="lower left", bbox_to_anchor=(0.0, 0.0), ncol=len(h), fontsize=sz["tick"])
     for k, x in plotted:                             # every dot is the summary.csv number, row by row
-        assert x == ev.summary_row(S, *k).value, k
+        assert x == ev.report_row(S, *k).value, k
     print(f"V4: {len(plotted)} dots checked against summary.csv")
     save(fig, "V4_controls")
 

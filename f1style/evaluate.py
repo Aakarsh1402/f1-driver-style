@@ -1,4 +1,6 @@
 """The one evaluator every model goes through: scored laps, pair metrics, CIs, permutation test (PLAN §3.7, B6)."""
+import hashlib
+import json
 import subprocess
 import time
 
@@ -102,7 +104,27 @@ def pair_table(p, min_laps=20):
 
 
 def git_commit():
-    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    """HEAD, plus "-dirty" when f1style/ or scripts/ have uncommitted or new files: the numbers then come from code
+    that HEAD doesn't contain."""
+    git = lambda *a: subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    return git("rev-parse", "HEAD") + ("-dirty" if git("status", "--porcelain", "--", "f1style", "scripts") else "")
+
+
+def preds_hash(root, exp_id):
+    """One SHA-1 over an experiment's prediction files, names and bytes. It changes when a file is added, removed or
+    rewritten, and not when a clone or a copy gives the files new dates."""
+    h = hashlib.sha1()
+    for f in sorted((root / "preds").glob(f"{exp_id}__*.csv.gz")):
+        h.update(f.name.encode()); h.update(f.read_bytes())
+    return h.hexdigest()
+
+
+def _record_hash(root, exp_id):
+    """summary_inputs.json: which prediction files each experiment's summary.csv rows were computed from."""
+    f = root / "summary_inputs.json"
+    done = json.loads(f.read_text()) if f.exists() else {}
+    done[exp_id] = preds_hash(root, exp_id)
+    f.write_text(json.dumps(dict(sorted(done.items())), indent=1) + "\n")
 
 
 def write_preds(df, exp_id, model, variant, fold, seed, subset=None, out=None):
@@ -157,6 +179,7 @@ def summarise_exp(exp_id, laps, scored, subset=None, out=None, n_boot=1000, n_pe
     new = pd.DataFrame(rows)[["exp_id", "model", "variant", "seed", "split", "metric", "value", "ci_lo", "ci_hi",
                               "perm_p", "n_pair_seasons", "n_laps", "n_pairs", "git_commit", "date"]]
     _save_rows(root / "summary.csv", new)
+    _record_hash(root, exp_id)
     return new
 
 
@@ -182,6 +205,22 @@ def summary_row(S, exp, model, variant, split, metric="single", seed=0):
     return t.iloc[0] if len(t) and pd.notna(t.iloc[0].value) else None
 
 
+def report_row(S, exp, model, variant, split, metric="single"):
+    """The number we report. With one seed in summary.csv, that seed's row. With several (deep models, PLAN §3.10),
+    a row whose value is the mean over the seeds, with sd (ddof 1) and n_seeds added; its ci_lo/ci_hi are the seeds'
+    circuit-bootstrap bounds averaged and perm_p is the largest. None if no seed has the row."""
+    t = S[(S.exp_id == exp) & (S.model == model) & (S.split == split) & (S.metric == metric)]
+    rows = [r for s in sorted(t.seed.unique()) if (r := summary_row(S, exp, model, variant, split, metric, s)) is not None]
+    if not rows:
+        return None
+    r = rows[0].copy(); r["n_seeds"] = len(rows); r["sd"] = np.nan
+    if len(rows) > 1:
+        T = pd.DataFrame(rows)
+        r[["value", "ci_lo", "ci_hi"]] = T[["value", "ci_lo", "ci_hi"]].mean().to_numpy()
+        r["sd"] = T.value.std(ddof=1); r["perm_p"] = T.perm_p.max(); r["seed"] = "mean"
+    return r
+
+
 def _save_rows(f, new):
     if f.exists():                                    # a rerun replaces its own rows, nothing else
         old = pd.read_csv(f)
@@ -191,29 +230,81 @@ def _save_rows(f, new):
     new.to_csv(f, index=False)
 
 
-def nway_metrics(p, laps):
-    """N-way driver identification (T4). p: lap_uid plus one logit_<DRV> column per driver.
+NWAY = {"E10"}                                       # N-way experiments (T4): scored by summarise_nway, not summarise_exp
 
-    Candidates are the drivers with laps in the lap's season. Returns top-1, top-3, the share of errors that
-    go to the teammate and its chance level 1/(n_season_drivers - 1), and the confusion matrix."""
+
+def _nway_laps(p, laps):
+    """Per lap of an N-way prediction: the true driver's rank among the season's drivers, the prediction, whether it
+    is wrong and goes to the teammate, and the chance of that, 1/(n_season_drivers - 1). A driver whose logit column
+    is missing or NaN (absent from that fold's training) can't be predicted."""
     drivers = np.array([c[len("logit_"):] for c in p.columns if c.startswith("logit_")])
-    q = p.merge(laps[["lap_uid", "driver", "year", "team_session"]], on="lap_uid")
+    q = p.merge(laps[["lap_uid", "driver", "year", "team_session", "pair_season", "fold_group"]], on="lap_uid")
     L = q[[f"logit_{d}" for d in drivers]].to_numpy(float)
     season = laps.groupby("year").driver.unique(); years = q.year.to_numpy()
     allowed = np.zeros(L.shape, bool)
     for y in np.unique(years):
         allowed[years == y] = np.isin(drivers, season[y])
-    L[~allowed] = -np.inf
+    L[~allowed | np.isnan(L)] = -np.inf
     true = q.driver.map({d: i for i, d in enumerate(drivers)}).to_numpy()
     rank = (L > L[np.arange(len(q)), true][:, None]).sum(1)
     pred = drivers[L.argmax(1)]
     mates = laps.drop_duplicates(["team_session", "driver"]).groupby("team_session").driver.agg(set)
     wrong = pred != q.driver.to_numpy()
     to_mate = np.array([pr in mates[ts] for pr, ts in zip(pred, q.team_session)])
-    return dict(top1=float((rank == 0).mean()), top3=float((rank < 3).mean()),
-                teammate_share=float(to_mate[wrong].mean()) if wrong.any() else np.nan,
-                chance_share=float(np.mean(1 / (allowed[wrong].sum(1) - 1))) if wrong.any() else np.nan,
-                n=len(q)), pd.crosstab(q.driver, pd.Series(pred, name="predicted"))
+    return q.assign(rank_true=rank, pred=pred, wrong=wrong, to_mate=wrong & to_mate, chance=1 / (allowed.sum(1) - 1))
+
+
+def nway_metrics(p, laps):
+    """N-way driver identification (T4). p: lap_uid plus one logit_<DRV> column per driver.
+
+    Candidates are the drivers with laps in the lap's season. Returns top-1, top-3, the share of errors that
+    go to the teammate and its chance level 1/(n_season_drivers - 1), and the confusion matrix."""
+    q = _nway_laps(p, laps); w = q[q.wrong]
+    return dict(top1=float((q.rank_true == 0).mean()), top3=float((q.rank_true < 3).mean()),
+                teammate_share=float(w.to_mate.mean()) if len(w) else np.nan,
+                chance_share=float(w.chance.mean()) if len(w) else np.nan,
+                n=len(q)), pd.crosstab(q.driver, q.pred.rename("predicted"))
+
+
+def summarise_nway(exp_id, laps, scored, subset=None, out=None, n_boot=1000, seed=0):
+    """Summarise an N-way experiment (T4) into summary.csv: top1, top3, teammate_share and chance_share per (model,
+    variant, seed), on T1's scored R laps (every one must be predicted), with circuit-bootstrap CIs as in summarise.
+    The prediction files carry logit_<DRV> columns; their s isn't used."""
+    root = out or results(subset)
+    files = sorted((root / "preds").glob(f"{exp_id}__*.csv.gz"))
+    if not files:
+        raise FileNotFoundError(f"no prediction files for {exp_id} in {root / 'preds'}")
+    P = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+    want = set(scored.lap_uid[scored.split == "R"])
+    rng = np.random.default_rng(seed)
+    rows, commit, date = [], git_commit(), time.strftime("%Y-%m-%d %H:%M:%S")
+    for (model, variant, s), g in P.groupby(["model", "variant", "seed"]):
+        g = g[g.lap_uid.isin(want)]
+        missing = want - set(g.lap_uid)
+        if missing:
+            raise ValueError(f"{exp_id} {model}/{variant}/s{s} misses {len(missing)} scored R laps, e.g. "
+                             f"{sorted(missing)[:3]}")
+        if g.lap_uid.duplicated().any():
+            raise ValueError(f"{exp_id} {model}/{variant}/s{s} scores some laps twice")
+        q = _nway_laps(g, laps)
+        grp, gi = np.unique(q.fold_group, return_inverse=True)
+        C = np.zeros((len(grp), 6))                   # per circuit: laps, top-1, top-3, wrong, to the mate, chance
+        np.add.at(C, gi, np.column_stack([np.ones(len(q)), q.rank_true == 0, q.rank_true < 3, q.wrong, q.to_mate,
+                                          np.where(q.wrong, q.chance, 0.0)]))
+        W = rng.multinomial(len(grp), np.ones(len(grp)) / len(grp), size=n_boot)
+        B = np.vstack([C.sum(0), W @ C])              # row 0: the data; then the bootstrap draws
+        with np.errstate(invalid="ignore", divide="ignore"):
+            M = dict(top1=B[:, 1] / B[:, 0], top3=B[:, 2] / B[:, 0], teammate_share=B[:, 4] / B[:, 3],
+                     chance_share=B[:, 5] / B[:, 3])
+        for metric, v in M.items():
+            rows.append(dict(exp_id=exp_id, model=model, variant=variant, seed=s, split="R", metric=metric,
+                             value=v[0], ci_lo=np.nanpercentile(v[1:], 2.5), ci_hi=np.nanpercentile(v[1:], 97.5),
+                             perm_p=np.nan, n_pair_seasons=q.pair_season.nunique(), n_laps=len(q), n_pairs=0,
+                             git_commit=commit, date=date))
+    new = pd.DataFrame(rows)
+    _save_rows(root / "summary.csv", new)
+    _record_hash(root, exp_id)
+    return new
 
 
 def _unit(Z):

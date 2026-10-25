@@ -434,3 +434,26 @@ the date, what was decided, why, and who agreed.
     every column that doesn't depend on the apex.
   - One window in a million can't move any result here, but E09 is rerun on today's windows anyway.
 - **Who:** Aakarsh.
+
+## 2026-10-26: scoring fixes from Neel's review of `evaluate.py` and `60_tables.py`
+- **What** (Neel's four notes, and a fifth found while checking them):
+  1. **The commit stamp.** `git_commit()` now adds `-dirty` when `f1style/` or `scripts/` have
+     uncommitted or new files. Before, results computed from uncommitted code were stamped with the
+     previous commit.
+  2. **N-way results had nowhere to go.** `summarise_nway` writes top1, top3, teammate_share and
+     chance_share to `summary.csv` (with circuit-bootstrap CIs), and `60_tables.py` sends E10 there
+     and writes an N-way table, instead of crashing on E10's files.
+  3. **Seeds.** `report_row` returns the mean ± sd over seeds when a model has several (PLAN §3.10); the
+     mid-eval tables, the per-experiment tables, V6 and V4 use it. With one seed nothing changes.
+     The CI shown with a mean is the seeds' bootstrap bounds averaged: the CI is about which circuits
+     were drawn, the sd about training noise, and we show both.
+  4. **Fresh clones re-summarised everything** and
+  5. **dates were read in the wrong time zone.** `summary.csv` dates are IST but pandas read them as
+     UTC, 5.5 h too new, so prediction files rewritten within 5.5 h of a summary were silently skipped.
+     Both came from comparing file dates. `60_tables.py` now compares a hash of each experiment's
+     prediction files with the one recorded when it was summarised (`results/summary_inputs.json`).
+- **Checks:** `tests/test_evaluate.py` gains a test for each (the hash survives a copy with new dates
+  and changes on a rewrite; an oracle N-way file gives top-1 = 1 on all 43,313 scored pilot R laps;
+  seeds 0.90/0.92/0.94 give 0.920 ± 0.020). The first `60_tables.py` run after this re-summarises every
+  experiment once, since none has a recorded hash; the values must come out identical.
+- **Who:** Aakarsh, after Neel's review. Changed directly on `main` (rule change above).

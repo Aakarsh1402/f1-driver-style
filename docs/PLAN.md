@@ -1137,7 +1137,13 @@ naming the card.
 - `summarise_exp(exp_id)` reads every prediction file of the experiment.
   - It groups by `(model, variant, seed, split)` and keeps the scored laps only. A missing scored
     lap is an **error**: every model must score the whole set.
-  - It calls `summarise` and appends rows to `results/summary.csv` (D4), with `git rev-parse HEAD`.
+  - It calls `summarise` and appends rows to `results/summary.csv` (D4), with `git rev-parse HEAD`
+    (plus `-dirty` if `f1style/` or `scripts/` have uncommitted changes). It records a hash of the
+    prediction files in `results/summary_inputs.json`, which is how `60_tables.py` knows what is new.
+- `summarise_nway(exp_id)` does the same for N-way experiments (T4, `evaluate.NWAY`): top1, top3,
+  teammate_share and chance_share on the scored R laps, with circuit-bootstrap CIs.
+- `report_row(summary, ...)`: the number tables and figures show. One seed: its row. Several seeds:
+  the mean, ± the sd over seeds (§3.10), with the seeds' CI bounds averaged.
 - Tests (plain asserts, on the pilot-subset lap table with synthetic scores):
   - perfect → 1.0;
   - sign-flipped → 0.0;
@@ -1149,8 +1155,10 @@ naming the card.
 - Commit: `Add 3.1 shared evaluation with circuit bootstrap and permutation test`
 
 **P3.2 Table generator.** Owner A. Needs: P3.1.
-- Out: `scripts/60_tables.py [--mid]`. It calls `summarise_exp` for new prediction files, then writes
-  `results/tables/{exp_id}.md` from `summary.csv`. Each cell is `0.851 [0.838, 0.862]`.
+- Out: `scripts/60_tables.py [--mid]`. It calls `summarise_exp` (`summarise_nway` for N-way experiments) for
+  prediction files whose content changed since they were last summarised, then writes
+  `results/tables/{exp_id}.md` from `summary.csv`. Each cell is `0.851 [0.838, 0.862]`; a model run with
+  several seeds also gets a mean ± sd row.
 - Done when: on the pilot-subset E01/E02 predictions it writes `results/tables/E01.md` and `E02.md`, and their numbers equal Appendix G3.
 - Commit: `Add 3.2 results table generator`
 
@@ -2796,7 +2804,9 @@ Computed on each 100-point window (5 m spacing). Apex = the lap's own speed mini
 - **D3 `results/preds/*.csv.gz`:** lap_uid, s, exp_id, model, variant, fold, seed, split (R, Q,
   R_clean_air is derived) [, logit_<DRV> … for N-way].
 - **D4 `results/summary.csv`:** exp_id, model, variant, seed, split, metric (single, pairs, top1, top3,
-  knn10, map, …), value, ci_lo, ci_hi, perm_p, n_pair_seasons, n_laps, n_pairs, git_commit, date.
+  teammate_share, chance_share, knn10, map, …), value, ci_lo, ci_hi, perm_p, n_pair_seasons, n_laps,
+  n_pairs, git_commit (`-dirty` if the code had uncommitted changes), date (local time).
+  `results/summary_inputs.json` holds, per experiment, the hash of the prediction files its rows came from.
 - **D5 2026 files** (P1.5): `data/manifest_2026.csv` (D1 schema), `data/processed/laps_2026.csv.gz` (D2
   schema), `X_lap_2026.npy`, `session_means_2026.npz`.
 
