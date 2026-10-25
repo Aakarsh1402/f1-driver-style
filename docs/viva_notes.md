@@ -26,7 +26,7 @@ code (a TA, 20 Oct). This file has three parts:
 | 4 | **The 1024-point line-aligned grid.** Each lap is put on distance, not time, from line to line. It has 1024 points (~5 m apart) rather than 200 (16–35 m, coarser than the data in slow corners) | PLAN §3.4, B3 | 0.5 | | |
 | 5 | **Session centring.** Subtract the mean over the session's clean laps. This removes the track, the weather and the fuel/tyre state shared by everyone. It uses no labels, so it isn't leakage. Measured: +5.6 points on R, +10 on Q (E07) | PLAN §3.4, B5 `centre`; `results/tables/E07.md` | 0.75 | | |
 | 6 | **The 12 lap features.** What each measures (full and partial throttle, coasting, braking share, brake events per km, throttle mean and jerk, up/downshift RPM, deceleration, brake-to-throttle time, minimum gear) and why they are circuit-agnostic | Appendix C1 | 0.5 | | |
-| 7 | **Braking zones.** Minima of the session's mean speed; windows from −300 to +195 m cut from the continuous telemetry; the 10 zone features. The apex caveat: close zones share an apex in ~26% of windows | PLAN B4, B4b, C2; decisions 20 Oct | 0.75 | | |
+| 7 | **Braking zones.** Minima of the session's mean speed; windows from −300 to +195 m cut from the continuous telemetry; the 10 zone features. The apex bug: the first version searched the whole window, so close zones took the next corner's apex in 26% of windows; fixed 26 Oct by searching ±50 m (E08 0.879 → 0.884) | PLAN B4, B4b, C2; decisions 20 and 26 Oct | 0.75 | | |
 
 ### B. How we evaluate (both)
 | # | Topic | Read | Hours | A | N |
@@ -57,7 +57,7 @@ code (a TA, 20 Oct). This file has three parts:
 ### E. The controls and the findings (both)
 | # | Topic | Read | Hours | A | N |
 |---|---|---|---|---|---|
-| 22 | **What each control rules out, and its number:** clean air (traffic, 0.870), race→quali (fuel, tyres and strategy, 0.787), pedals only (0.787), gears/RPM only (0.789), no centring (0.816), + pace (0.876, so pace adds little), + corner features (0.879), and from N: the N-way car confound (E10) and the 200-point grid (E23) | `results/tables/E05–E08.md`; PLAN §1 | 1 | | |
+| 22 | **What each control rules out, and its number:** clean air (traffic, 0.870), race→quali (fuel, tyres and strategy, 0.787), pedals only (0.787), gears/RPM only (0.789), no centring (0.816), + pace (0.876, so pace adds little), + corner features (0.884); the all-driver model (E10: 17.2% of errors name the teammate against 4.9% by chance), and from N: M1's all-driver head and the 200-point grid (E23) | `results/tables/E05–E08.md`, `E10.md`; PLAN §1 | 1 | | |
 | 23 | **The findings in one sentence each,** and the per-pair spread: from 0.64 (GAS/KVY 2020) to 0.99 (RIC/TSU 2023) | `report/midterm/report.md` | 0.5 | | |
 | 24 | **Only if the E28 backup slide is used:** the Mahalanobis distance (and why it is biased upward with few races; the bootstrap bias correction 2D − mean(D*)), an OLS slope and a sign test | L07; P11.1; `results/tables/E28.md` | 0.75 | | |
 
@@ -109,9 +109,10 @@ and 23. Every number on the slides rests on these.
 
 ## Part 3 · Likely questions (draft answers; rewrite them in your own words)
 
-- **Why teammates?** An N-way driver model mostly learns the car. Teammates share the car, the
-  circuit, the session and the weather, so a model that separates them must use how each one
-  drives. Setups and engine modes still differ, which is why we run the controls.
+- **Why teammates?** An N-way driver model picks up the car. Measured (E10): an all-driver logistic
+  regression sends 17% of its wrong guesses to the teammate, 3.5 times chance. Teammates share the
+  car, the circuit, the session and the weather, so a model that separates them must use how each
+  one drives. Setups and engine modes still differ, which is why we run the controls.
 - **Why is centring not leakage?** The session mean uses every clean lap of the session, with no
   labels. It is the same operation at test time on a new circuit. It removes what everyone shares
   that day: track, weather, rubber.

@@ -1,10 +1,10 @@
 # Telling Drivers Apart from F1 Telemetry: Driving Style vs. Car Performance
 
-**Mid-evaluation report (draft of 20 Oct).** Aakarsh Mishra (2024111007), Neel Rajesh (2024102007).
+**Mid-evaluation report (draft of 20 Oct, updated 26 Oct).** Aakarsh Mishra (2024111007), Neel Rajesh (2024102007).
 Mentor TA: Sai Aditya.
 
-> **Draft status.** Full data, 2018–25. The classical half is complete (E01, E02, E05–E09). The
-> modern half (E03, E04, E10, E23) is pending; sentences waiting for it are marked [pending Exx] or
+> **Draft status.** Full data, 2018–25. The classical half is complete (E01, E02, E05–E09, and E10's
+> all-driver logistic regression). The modern half (E03, E04, E10's CNN, E23) is pending; sentences waiting for it are marked [pending Exx] or
 > [N]. Every number is copied from `results/tables/` (the source is named after it). The frozen
 > version is checked against `tables.md` on Thu 29 Oct.
 
@@ -21,7 +21,9 @@ Results so far:
   - Lap time alone gets **52.0%**.
 - The signal holds without traffic (87.0%), carries over from races to qualifying (78.7%), and is
   present in the pedal inputs alone (78.7%).
-- Per-corner features add a little (87.9%).
+- Per-corner features add a little (88.4%).
+- Asked to name the driver out of the whole grid, a model sends 17% of its wrong guesses to the
+  teammate, 3.5 times chance: the car shows through, which is why we compare teammates (E10).
 - Eigen-braking-zones show that the largest differences between corners are mostly the car's, not
   the driver's.
 - [pending E03, E04] The deep models' results.
@@ -103,7 +105,7 @@ Results so far:
   - clean-air laps (at least 2 s to the car ahead at both line crossings);
   - race → qualifying transfer;
   - feature-family ablations;
-  - an all-driver model to measure the car confound [pending E10].
+  - an all-driver model to measure the car confound (E10).
 
 ## 5. Methods
 ### 5.1 Classical
@@ -115,6 +117,9 @@ Results so far:
   pair, and it is what makes first-time pairings (Q3) possible later. The L2 strength was picked on
   the validation circuits (λ = 0).
 - **E08:** C1-LR and C2 with the 10 zone features added, averaged over the lap's zones.
+- **E10, the car confound (T4):** one multinomial logistic regression (`C = 0.3`) over every driver
+  of the training laps, on the same centred features, with no teammate mask. A lap's candidates are
+  the drivers of its season.
 - **C3, eigen-braking-zones (E09):**
   1. Take the speed, throttle and brake windows, each minus the mean window of its (session, zone),
      and standardise them.
@@ -142,9 +147,9 @@ qualifying (10,896 laps, 73 pair-seasons).
 | C1-SVM (RBF) | 0.862 [0.853, 0.870] | 0.934 | 0.780 | 0.872 | E01 |
 | C1-RF | 0.855 [0.845, 0.863] | 0.930 | 0.769 | 0.872 | E01 |
 | C2 global masked LR | 0.836 [0.827, 0.843] | 0.922 | 0.775 | 0.869 | E02 |
-| C1-LR + zone features | 0.879 [0.871, 0.887] | 0.952 | 0.795 | 0.896 | E08 |
-| C2 + zone features | 0.853 [0.843, 0.862] | 0.937 | 0.789 | 0.880 | E08 |
-| C3 eigen-zones | 0.660 [0.651, 0.671] | 0.738 | 0.620 | 0.681 | E09 |
+| C1-LR + zone features | 0.884 [0.875, 0.893] | 0.958 | 0.803 | 0.907 | E08 |
+| C2 + zone features | 0.854 [0.845, 0.864] | 0.939 | 0.791 | 0.883 | E08 |
+| C3 eigen-zones | 0.663 [0.654, 0.673] | 0.739 | 0.618 | 0.678 | E09 |
 | M1 CNN | [pending E03] | | | | |
 | M2 Transformer, M1b InceptionTime-lite | [pending E04] | | | | |
 
@@ -170,7 +175,7 @@ Every row has permutation p ≤ 0.001 (`results/tables/E01.md`, `E02.md`, `E06.m
 | Gear and RPM features only | 0.789 | 0.716 | — (what the car-side features carry) | E07 |
 | No session centring | 0.816 | 0.784 | — (what centring is worth) | E07 |
 | + pace (lap time, speeds) | 0.876 | 0.843 | — (pace adds little) | E07 |
-| N-way car confound | [pending E10] | | the car | E10 |
+| All-driver model (N-way) | — | top-1 0.484; 17.2% of errors name the teammate (chance 4.9%) | — (measures how much the car shows) | E10 |
 | 200 points instead of 1024 | [pending E23] | | — | E23 |
 
 - **Traffic doesn't explain it.** Clean air changes nothing (0.870).
@@ -178,8 +183,15 @@ Every row has permutation p ≤ 0.001 (`results/tables/E01.md`, `E02.md`, `E06.m
   new tyres, maximum attack (0.787). Centring matters most there: without it, qualifying drops to
   0.687.
 - **Driver inputs alone are distinctive.** Pedals only reach 0.787. Gear and RPM reach about the
-  same (0.789), and those could partly be the car's engine maps. That is why E10 is needed [pending
-  E10].
+  same (0.789), and those could partly be the car's engine maps.
+- **The car shows through when nothing controls for it (E10).** One logistic regression over every
+  driver of the season names the right driver of a race lap 48.4% of the time [47.0, 49.6], out of
+  about 21, and has them in its top three 77.6% of the time.
+  - Of its wrong guesses, 17.2% [15.9, 18.4] name the teammate, against 4.9% if the errors were
+    spread evenly over the season's other drivers: 3.5 times chance.
+  - So the same car makes two drivers look alike, which is why every other number here separates
+    teammates only. But most of the confusions are with drivers in other cars, so on these centred
+    features the car is not the whole story either. [N: the CNN's all-driver head, E10.]
 - **Adding pace changes almost nothing** (+0.4 points). The signal isn't speed.
 
 ### 6.3 Which teammates are hard to tell apart
@@ -202,18 +214,21 @@ Per pair-season single-lap accuracy (C1-LR, E01; `evaluate.pair_table`) ranges w
     test over pairs counts.
 
 ### 6.4 Corners
-- **Per-corner features help a little:** C1-LR goes from 0.872 to 0.879, and C2 from 0.836 to 0.853
+- **Per-corner features help a little:** C1-LR goes from 0.872 to 0.884, and C2 from 0.836 to 0.854
   (E08).
-  - A caveat we found: when two zones are less than ~200 m apart, the apex search picks the slower
-    corner for both, in ~26% of windows. A one-line fix is proposed (`docs/decisions.md`, 20 Oct).
-- **Eigen-braking-zones alone are weak (0.660, E09).** The figure F-PCA shows why:
-  - **PC1 (15% of the variance) is "brakes later".** Both Ferrari drivers of 2024 score +4.0 on it,
-    and both Mercedes drivers +1.5 to +1.7 (`results/tables/E09_pcs.md`). It separates cars, not
-    teammates.
+  - **A bug we found and fixed.** The first version took a zone's apex as the slowest point of the
+    whole 500 m window. When two zones are less than ~200 m apart, that is the next, slower corner:
+    at Monaco, Mirabeau, the hairpin and Portier all read the hairpin's 44 km/h. It happened in 26%
+    of windows. Searching only within ±50 m of the zone fixed it, and E08 rose from 0.879 to 0.884
+    (`docs/decisions.md`, 26 Oct).
+- **Eigen-braking-zones alone are weak (0.663, E09).** The figure F-PCA shows why:
+  - **PC1 (15% of the variance) is "brakes later".** Both Ferrari drivers of 2024 score +3.9 to +4.0
+    on it, and both Mercedes drivers +1.5 to +1.7 (`results/tables/E09_pcs.md`). It separates cars,
+    not teammates.
   - **Teammates differ more on smaller components:** PC3 is "brakes deeper into the corner", where
-    HAM is +0.5 and RUS −1.0.
+    HAM is +0.5 and RUS −1.1.
   - **How much is the car (V5):** over the ten full-time 2024 pairings, 92% of the PC1 spread is
-    between teams and 68% of the PC3 spread. Teammates are about as far apart on PC1 as on PC3;
+    between teams and 65% of the PC3 spread. Teammates are about as far apart on PC1 as on PC3;
     PC1 just spreads the teams much further apart.
 
 ### 6.5 Modern models [N, pending E03, E04]
@@ -231,7 +246,8 @@ Per pair-season single-lap accuracy (C1-LR, E01; `evaluate.pair_table`) ranges w
 - **Same car is not identical car:** setups, engine modes and team orders differ. E10 and the
   ablations bound this.
 - **Telemetry is ~4 Hz, and the brake is on/off only.**
-- **The zone apex caveat** (§6.4).
+- **The ±50 m apex search** misses the true speed minimum in about 0.5% of zone windows, where it lies
+  just beyond 50 m (§6.4).
 - **2018 data quality:** blank track status and one race without car data.
 
 ## 9. Plan to the final (PLAN §5)

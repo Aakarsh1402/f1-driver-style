@@ -457,3 +457,39 @@ the date, what was decided, why, and who agreed.
   seeds 0.90/0.92/0.94 give 0.920 ± 0.020). The first `60_tables.py` run after this re-summarises every
   experiment once, since none has a recorded hash; the values must come out identical.
 - **Who:** Aakarsh, after Neel's review. Changed directly on `main` (rule change above).
+
+## 2026-10-26: E08 and E09 after the apex fix, and E10's classical half
+- **E08** (rerun on the fixed zone features; `runs/P4_4_apex/log.txt`):
+  - C1-LR: 0.884 [0.875, 0.893] single / 0.958 pairs on R (was 0.879 / 0.952), Q 0.803 (0.795);
+  - C2: 0.854 [0.845, 0.864] / 0.939 (was 0.853 / 0.937), Q 0.791 (0.789), λ = 0 again;
+  - so the corner features are worth 1.2 points to C1-LR (0.7 before) and 1.8 to C2. It is still
+    a small gain, and the slide-1 hero is now 88.4%.
+  - Pilot: C1-LR 0.863 (was 0.859), C2 0.848 (0.846).
+- **E09:** 0.663 [0.654, 0.673] / 0.739, Q 0.618 (was 0.660 / 0.738, Q 0.620).
+  - E09 doesn't use the zone features. It moved because the 20 Oct windows had the one corrupted
+    window of the previous entries (a brake value of 10,720 at 2023 Qatar). That inflated the brake
+    channel's standardisation in folds 0, 1 and 4, which train on Qatar. Fold 2 (Qatar in validation)
+    is identical to the old run, and fold 3 (Qatar in test) changed only for 2% of laps.
+  - The pilot, whose windows had no such fault, gives an identical E09.
+  - `E09_pcs.md` moves by a few hundredths (LEC +4.01, SAI +3.94 on PC1; RUS −1.09 on PC3). V5's
+    between-team shares are 92% for PC1 and 65% for PC3 (was 68%).
+- **The rest of `summary.csv`:** `60_tables.py` re-summarised E01, E02 and E07 once, to record their
+  hashes; every value came out identical, on the full data and the pilot.
+- **E10, classical half (P5.5, step 3):** a multinomial LR (C = 0.3) over all drivers of the training
+  laps, on standardised centred `STYLE`, no mask; candidates are the season's drivers.
+  - Full data, the same 126,343 race laps as Table 1: top-1 0.484 [0.470, 0.496], top-3 0.776
+    [0.762, 0.787]. 17.2% [15.9, 18.4] of the wrong guesses name the teammate, against 4.9% if they
+    fell evenly on the season's other drivers.
+  - Pilot: top-1 0.549, 21.4% vs 4.6%. The card's pilot reference (26% vs 7%) didn't say which model
+    it was; ours is the same order.
+  - A separate implementation, written from scratch over the prediction files, gives the same four
+    numbers to 4 decimals.
+  - **Reading it:** the car does make teammates look alike (3.5 times chance), which is why
+    everything else compares teammates. But 83% of the confusions are with drivers in other cars,
+    so on these centred features the car is not most of the signal. Slide 2's title is softened to
+    say what was measured.
+  - Scoring uses only pair-seasons with ≥ 20 laps per driver, like every T1 table (126,343 laps,
+    not the 126,379 scored R laps).
+  - The logits are stored to 4 decimals. At full precision the five files were 50 MB, more than every
+    other experiment together; now they are 17.5 MB, and every metric is the same to 3 decimals.
+- **Who:** Aakarsh.

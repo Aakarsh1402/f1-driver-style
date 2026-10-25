@@ -304,6 +304,10 @@ easy and who is hard** (V3) → **is it really style** (V4) → **what corners l
     because a positive score is what panel B plots. The morph shows both signs.*
   - *Seven labels in the crowded middle are placed by hand (`V5_LABELS`); the rest go on the side
     away from the teammate.*
+  - *Redrawn 26 Oct after the zone rebuild (`docs/decisions.md`, 26 Oct). The 20 Oct windows had one
+    corrupted window (a brake value of 10,720 at Qatar 2023), which had skewed E09's standardisation in
+    the folds that train on Qatar. Now: PC1 92% between teams, PC3 65% (was 68%); over all eight PCs
+    59% (PC6) to 97% (PC2); rms teammate half-gap 0.59 on PC1 and 0.53 on PC3. The title follows.*
 
 ### V6 · "The answer so far" (upgrades F4; slide 1 and slide 5)
 - **Finding:** from a single lap, on circuits never seen in training, the right teammate is picked
@@ -328,6 +332,7 @@ easy and who is hard** (V3) → **is it really style** (V4) → **what corners l
 - **Checks:** the hero number is read from `summary.csv`, never typed in.
   - *Built 21 Oct. The hero shows "87.9%" rather than "0.879": a percentage reads faster on a slide.
     The caption's lap and pair counts are read from `summary.csv` too.*
+  - *Redrawn 26 Oct after the apex fix: the hero is now 88.4% (95.8% for same-lap pairs).*
 - **Effort:** about 1 h.
 
 **Mid-eval total:** about 11 h of agent time, plus about 1 h of looking at the figures and

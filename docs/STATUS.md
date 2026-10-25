@@ -14,26 +14,26 @@ One line per task card in docs/PLAN.md §6: `card | status | date | note`.
 | P1.5 The 2026 season (for E25 only) | todo | | |
 | P2.1 Lap table and R-lap arrays | done | 2026-10-13 | pilot = G1 exactly; full 181,865 relaxed in 138 s |
 | P2.2 Lap features check and centring | done | 2026-10-13 | pilot medians = G2; max NaN share 0.13% (full) |
-| P2.3 Braking zones | done | 2026-10-20 | pilot = G4; full 1,218,274 windows, 8.18 zones per race; apex-search proposal in decisions.md |
+| P2.3 Braking zones | done | 2026-10-26 | pilot = G4; full 1,218,274 windows, 8.18 zones per race; apex searched within ±50 m since 26 Oct (G4 updated) |
 | P2.4 Season tables and the teammate graph | done | 2026-10-13 | pilot = G4; full 95 pair-seasons, 30 movers, 11 predictable |
 | P2.5 T2b and T3 split files | done | 2026-10-13 | T2b 450 tests, 29 circuits, 3 layout skips; T3 11 pairings |
-| P3.1 `evaluate.py` | done | 2026-10-13 | tests pass; ~5 s per 43k-lap summary; Neel to review |
+| P3.1 `evaluate.py` | done | 2026-10-26 | tests pass; ~5 s per 43k-lap summary; Neel's review fixed 26 Oct (stamps, hashes, seeds, N-way rows) |
 | P3.2 Table generator | done | 2026-10-13 | pilot E01.md, E02.md = G3 |
 | P4.1 E01: pace baseline and per-pair classical models on T1 | done | 2026-10-13 | pilot = G3 (max diff 0.0005); full C1-LR 0.872, C0 0.520 |
 | P4.2 E02: global masked logistic regression (C2) | done | 2026-10-13 | pilot = G3 (λ 1e-5); full 0.836 (λ 0) |
 | P4.3 Classical controls (E05, E06, E07) | done | 2026-10-13 | pilot E05/E06 = G3; full: clean air 0.870, Q 0.787, pedal-only 0.787 (C1-LR) |
-| P4.4 Zone features and eigen-braking-zones (E08, E09) | done | 2026-10-20 | E08 C1-LR 0.879, C2 0.853; E09 C3 0.660; F-PCA |
+| P4.4 Zone features and eigen-braking-zones (E08, E09) | done | 2026-10-26 | rerun after the apex fix: E08 C1-LR 0.884, C2 0.854; E09 C3 0.663; F-PCA |
 | P4.5 E15: 1-NN and the DTW window sweep on T2b | todo | | |
 | P5.1 Torch dataset | todo | | |
 | P5.2 E03: CNN (M1) on T1 | todo | | |
 | P5.3 CNN controls, E23 and seeds | todo | | |
 | P5.4 E04: patch Transformer (M2) and InceptionTime-lite (M1b) | todo | | |
-| P5.5 E10: car confound (T4) | todo | | |
+| P5.5 E10: car confound (T4) | in progress | 2026-10-26 | classical half done (A): C2 top-1 0.484, 17.2% of errors to the teammate vs 4.9%; M1 heads and F8 to come (N) |
 | P5.6 E26 (optional): zone-set attention model (M3) | todo | | |
 | P6.1 Mid-eval tables | done | 2026-10-21 | `60_tables.py --mid` → report/midterm/tables.md + F5; classical rows; rerun at the freeze for N's rows |
 | P6.2 Mid-eval report and slides | in progress | 2026-10-20 | drafts in report/midterm/ (classical half filled in); updated as results land |
 | P6.3 Rehearsal and viva prep | todo | | |
-| P6.4 Mid-eval visuals (V1–V6) | done | 2026-10-23 | V1–V6 built (80_visuals.py; GIFs for V1, V5); rerun V6, V4 at the freeze for N's rows |
+| P6.4 Mid-eval visuals (V1–V6) | done | 2026-10-26 | V1–V6 built (80_visuals.py; GIFs for V1, V5); V4–V6 redrawn after the apex fix; rerun V6, V4 at the freeze for N's rows |
 | P7.1 E11: masked-reconstruction pretraining (M4) | todo | | |
 | P7.2 E12: learning curves (the data-efficiency axis) | todo | | |
 | P7.3 E13: triplet style embedding (M5) | todo | | |
