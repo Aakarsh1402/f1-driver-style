@@ -5,7 +5,10 @@
    necessary, stop and write the proposal in docs/decisions.md for the humans to decide.
 2. Work on one task card (docs/PLAN.md §6) at a time. When its "Done when" checks pass, update
    docs/STATUS.md and commit.
-3. Port Appendix B code as printed; it was executed as written. Don't redesign it.
+3. Port Appendix B code as printed; it was executed as written. Don't redesign it. If a block is
+   wrong, one person may fix it alone, but only once the fix is fully verified: show what the old
+   code got wrong, rerun the pilot (Appendix G) and every full-data result the block feeds, and
+   write the change, the checks and the numbers that moved in docs/decisions.md.
 4. Run every data/model script with --subset pilot first and compare with Appendix G. A mismatch
    beyond the stated tolerance is a bug: find it before running on full data.
 5. Git: you commit as the human who owns this laptop, through the repository's git config

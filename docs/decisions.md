@@ -381,3 +381,18 @@ the date, what was decided, why, and who agreed.
   so they don't cover T1's scored set. Its table comes from `evaluate.pair_table` in
   `scripts/70_questions.py`.
 - **Who:** Aakarsh.
+
+## 2026-10-26: one person may fix reference code; shared modules need no PR
+- **What:**
+  - AGENTS.md rule 3 and PLAN §0.2: a wrong Appendix B block may be fixed by one person alone, but
+    only once the fix is fully verified. That means showing what the old code got wrong, rerunning
+    the pilot and every full-data result the block feeds, and writing the change, the checks and
+    the numbers that moved here. Anything less is still written up for both of us to decide.
+  - PLAN §8: shared modules (`evaluate.py`, `splits.py`, `ids.py`) are changed directly on `main`,
+    with no pull request. Pull first, run `tests/test_evaluate.py`, and say in the commit body what
+    changed.
+- **Why:** waiting for both of us held up two fixes we already knew were right (the apex search,
+  and the scoring bugs Neel found in `evaluate.py` and `60_tables.py`). With three days to the
+  freeze a PR round trip costs more than it catches. Gate 4 still has each of us review the other's
+  code.
+- **Who:** Aakarsh.

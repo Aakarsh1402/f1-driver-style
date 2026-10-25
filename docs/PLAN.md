@@ -39,7 +39,10 @@ out under **your** name from **your** laptop, never the agent's (§4.5).
    - **Done when** (acceptance checks; all of them must pass);
    - **Commit** (the commit subject).
 3. **Port Appendix B, don't redesign it.** Every block there was executed exactly as printed
-   (Appendix G). If a block seems wrong, stop and write it up in `docs/decisions.md`.
+   (Appendix G). If a block is wrong, one person may fix it alone, but only once the fix is fully
+   verified: show what the old code got wrong, rerun the pilot (Appendix G) and every full-data
+   result the block feeds, and record the change, the checks and the numbers that moved in
+   `docs/decisions.md`. If you can't verify it fully, write it up there for both of us to decide.
 4. **Pilot subset first.** Every data or model script accepts `--subset pilot` (the 77 sessions
    already downloaded). Run it there before anything else, and match the numbers in **Appendix G**
    within the stated tolerance. A mismatch is a bug until proven otherwise. v1's checks found one
@@ -1862,7 +1865,7 @@ About 7 GB in total; 22 GB were free on 8 Oct.
 | Leakage | T1 single-lap close to 1.0 | Assert that no test fold group appears in training; statistics from training only; the permutation test |
 | Q3 has small n (~16) | Wide CIs | Report per pairing; sign-flip test; claim only what p supports. A negative Q3 is an acceptable result |
 | SSL gives no gain | E12 curves overlap | That's a result: "on this data, supervision across circuits is enough" |
-| Partner availability or merge conflicts | — | Module ownership (§4.3). Shared modules (`evaluate.py`, `splits.py`, `ids.py`) change only through a reviewed PR |
+| Partner availability or merge conflicts | — | Module ownership (§4.3). Shared modules (`evaluate.py`, `splits.py`, `ids.py`) are changed directly on `main`, no PR: pull first, run `tests/test_evaluate.py`, and say in the commit body what changed so the other person sees it on their next pull |
 | Commit-policy penalty | Commits bunched together | One commit per card, pushed the same day. `STATUS.md` shows the rhythm |
 | Too few wet laps for a test | < 10 wet laps per driver in most pair-seasons | E30 stays descriptive: the per-session table and the case studies |
 | The risk index only measures pace | `C` tracks lap time almost one for one; deleted laps don't score higher | Report `K` on its own and `risk` residualised on lap-time rank. A failed validation is a result |
@@ -2022,7 +2025,10 @@ Drive and link it from the README and the report's title page.
    necessary, stop and write the proposal in docs/decisions.md for the humans to decide.
 2. Work on one task card (docs/PLAN.md §6) at a time. When its "Done when" checks pass, update
    docs/STATUS.md and commit.
-3. Port Appendix B code as printed; it was executed as written. Don't redesign it.
+3. Port Appendix B code as printed; it was executed as written. Don't redesign it. If a block is
+   wrong, one person may fix it alone, but only once the fix is fully verified: show what the old
+   code got wrong, rerun the pilot (Appendix G) and every full-data result the block feeds, and
+   write the change, the checks and the numbers that moved in docs/decisions.md.
 4. Run every data/model script with --subset pilot first and compare with Appendix G. A mismatch
    beyond the stated tolerance is a bug: find it before running on full data.
 5. Git: you commit as the human who owns this laptop, through the repository's git config
