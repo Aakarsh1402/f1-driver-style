@@ -2286,8 +2286,12 @@ def braking_zones(mean_speed):                       # (1024,) speed channel of 
 ```
 
 ### B4b. Zone windows from continuous telemetry, and the 10 zone features (Appendix C2)
+*Changed 26 Oct: the apex is searched within ±50 m of the zone (`APEX`), not the whole window. The whole-window
+search found the next, slower corner when two zones are < ~200 m apart, in 26% of the full data's windows
+(`docs/decisions.md`, 26 Oct). G4 lists the numbers before and after.*
 ```python
 OFF = np.arange(-300, 200, 5.0)                       # 100 points, 5 m apart, around the zone position
+APEX = slice(50, 71)                                  # -50 m to +50 m: where this zone's apex can be
 
 def session_distance(car):
     """Cumulative distance (m) over a driver's whole session, so a window may cross the start/finish line."""
@@ -2309,7 +2313,7 @@ def zone_features(w):
     v, thr, brk, gear, rpm = w.T
     if np.isnan(v).any():
         return None
-    ia = int(np.argmin(v)); on = brk > 0.5; ms = v / 3.6
+    ia = APEX.start + int(np.argmin(v[APEX])); on = brk > 0.5; ms = v / 3.6
     acc = ms * np.gradient(ms, 5.0)                   # a = v dv/ds, m/s^2
     b = np.flatnonzero(on[:ia + 1])                   # braking points up to the apex
     if len(b):
@@ -2940,15 +2944,17 @@ The largest NaN share in any feature on clean laps is 0.0.
 
 ### G4. Other blocks
 - **Braking zones (54 races):** 6–12 zones per race, mean 7.93.
-- **Zone windows** (5 races: 2023 Bahrain, Monaco, Spa, Monza, São Paulo):
+- **Zone windows** (5 races: 2023 Bahrain, Monaco, Spa, Monza, São Paulo), with B4b's ±50 m apex search
+  (26 Oct; the whole-window search of 7 Oct in brackets):
   - 31,162 windows; 4.9% cross the line;
-  - median brake onset 125 m before the apex;
-  - within-driver sd median 15.5 m (IQR 10.6–27.3).
-- **NaN share of the zone features:**
-  - `thr_full_m` 15.6% (full throttle not reached within +195 m);
-  - `thr_on_m` 4.5%;
-  - `brake_onset_m` 3.7% (lift-only corners);
-  - `downshift_rpm` 3.1%;
+  - median brake onset 125 m before the apex (125 m);
+  - within-driver sd median 15.7 m, IQR 10.5–29.2 (15.5 m, 10.6–27.3).
+- **NaN share of the zone features** (the same 5 races):
+  - `thr_full_m` 10.4% (15.6%): full throttle not reached within +195 m;
+  - `thr_on_m` 0.0% (4.5%);
+  - `brake_onset_m` 0.1% (3.7%). The 7 Oct search's "lift-only corners" were mostly a wrong apex placed
+    before the braking;
+  - `downshift_rpm` 3.1% (3.1%; it doesn't depend on the apex);
   - the others ≈ 0.
 - **Lineups (pilot):**
   - 35 edges;

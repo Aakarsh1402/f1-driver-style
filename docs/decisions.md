@@ -396,3 +396,41 @@ the date, what was decided, why, and who agreed.
   freeze a PR round trip costs more than it catches. Gate 4 still has each of us review the other's
   code.
 - **Who:** Aakarsh.
+
+## 2026-10-26: the apex search looks within ±50 m of the zone (B4b fixed)
+- **What:** `zones.zone_features` finds the apex (the speed minimum) only within ±50 m of the zone,
+  window points 50–70, not anywhere in the 500 m window. This is the proposal of 20 Oct, applied
+  under the new rule 3 (previous entry). B4b and G4 in the plan are updated to match.
+- **What the old search got wrong** (full data, all 1,218,274 windows):
+  - the apex was more than 50 m from the zone in 26.4% of windows (24.6% more than 100 m), and
+    there its speed was a median 27 km/h lower than the speed found within ±50 m;
+  - the apex speed was more than 15 km/h away from the session's mean speed at that zone in 21.6% of
+    windows. With the fix: 1.9%;
+  - at 2023 Monaco, 6 of the 10 zones took the apex speed of a slower corner nearby. Zones 2, 3 and 4
+    (corners 5, 6 and 8: Mirabeau, the hairpin and Portier) all read the hairpin's 44 km/h. With the
+    fix every zone's median apex speed is within 1 km/h of the session's mean trace;
+  - the new apex is a median 5 m from the zone (90th percentile 15 m). It sits on the ±50 m edge in
+    0.7% of windows, and in about 70% of those the speed is still falling just outside, so for about
+    0.5% of windows the true minimum is slightly further away. We accept that.
+- **What changes:** `v_apex`, `brake_onset_m`, `thr_on_m`, `thr_full_m` and `coast_m` (all measured from
+  the apex), in 7–26% of windows. The windows themselves and the other five features don't change.
+- **Pilot (G4's 5 races):** 31,162 windows; median brake onset 125 m (was 125 m); within-driver sd
+  15.7 m, IQR 10.5–29.2 (was 15.5 m, 10.6–27.3). NaN shares: `brake_onset_m` 0.1% (was 3.7%),
+  `thr_on_m` 0.0% (4.5%), `thr_full_m` 10.4% (15.6%), `downshift_rpm` 3.1% (3.1%). Most of the old
+  "lift-only corners" were a wrong apex placed before the braking. The old features reproduce G4
+  exactly from the 20 Oct files.
+- **Full data:** 367 sessions in 316 s; 8.18 zones per race and 2.5% of windows crossing the line, as
+  before; within-driver sd median 14.4 m (was 14.3 m).
+- **A machine problem found on the way:**
+  - The zone build on this laptop is not exactly repeatable. Two identical pilot builds differed in 3
+    of 374,355 windows: one or two points of a window were scrambled (e.g. a speed of 32 km/h and a
+    brake value of 2 at a point where the raw data says 80 km/h and 0).
+  - Rebuilding those windows from the raw data by hand gives the uncorrupted values every time, and
+    45 back-to-back rebuilds of three sessions gave identical results. So the code is deterministic,
+    and the fault is in the machine (memory most likely), at about one window per 200k per build.
+  - The 20 Oct full build has one such window (row 788156, 2023_17_R_PER_054, zone 3); today's full
+    build matches a hand rebuild there and is byte-identical to the 20 Oct build everywhere else. The
+    pilot files were repaired (row 52969 rebuilt by hand) and now match the 20 Oct pilot features in
+    every column that doesn't depend on the apex.
+  - One window in a million can't move any result here, but E09 is rerun on today's windows anyway.
+- **Who:** Aakarsh.

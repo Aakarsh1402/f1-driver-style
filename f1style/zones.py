@@ -12,7 +12,8 @@ from .laps import load_laps, load_session_means
 from .paths import RAW
 
 OFF = np.arange(-300, 200, 5.0)                       # 100 points, 5 m apart, around the zone position
-ZF = ["brake_onset_m", "brake_len_s", "decel_mean", "decel_peak", "v_apex", "thr_on_m", "thr_full_m",
+APEX = slice(50, 71)                                  # -50 m to +50 m: where this zone's apex can be
+ZF =["brake_onset_m", "brake_len_s", "decel_mean", "decel_peak", "v_apex", "thr_on_m", "thr_full_m",
       "coast_m", "downshift_rpm", "gear_min"]
 
 
@@ -40,11 +41,14 @@ def zone_windows(car, cum, t_start, length_m, zone_rel):
 
 
 def zone_features(w):
-    """F-zone (Appendix C2) from one (100, 5) window, relative to the lap's own apex (speed minimum)."""
+    """F-zone (Appendix C2) from one (100, 5) window, relative to the lap's own apex (speed minimum).
+
+    The apex is searched within +-50 m of the zone, not the whole window: B4b's whole-window search found the
+    next, slower corner when two zones are < ~200 m apart (26% of the full data's windows; decisions.md 26 Oct)."""
     v, thr, brk, gear, rpm = w.T
     if np.isnan(v).any():
         return None
-    ia = int(np.argmin(v)); on = brk > 0.5; ms = v / 3.6
+    ia = APEX.start + int(np.argmin(v[APEX])); on = brk > 0.5; ms = v / 3.6
     acc = ms * np.gradient(ms, 5.0)                   # a = v dv/ds, m/s^2
     b = np.flatnonzero(on[:ia + 1])                   # braking points up to the apex
     if len(b):
