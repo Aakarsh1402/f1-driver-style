@@ -788,6 +788,10 @@ has new cards, so each person commits at least twice a week (the course's commit
   - Does the Transformer beat the small CNN here? Why or why not?
 
 #### W3 · 26 Oct – 1 Nov · the mid-eval package
+> **28 Oct: superseded for coding by `docs/MIDEVAL_SPRINT.md`.** Our slot is requested for Wed 4 Nov.
+> N's P5.3, P5.5 and P5.4 run until Sat 31 Oct (hard stop Sun 1 Nov, 12:00); the freeze moves there
+> from Thu 29; report, slides and rehearsal are Sun 1 – Tue 3 Nov. Commit limits are waived until 31 Oct.
+
 **To do**
 - **A:**
   - Mon 26 – Wed 28: P6.4, the mid-eval visuals (V1–V6 in `docs/VISUALS.md`), then P6.2, the

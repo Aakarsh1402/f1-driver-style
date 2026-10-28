@@ -510,3 +510,17 @@ the date, what was decided, why, and who agreed.
   - The logits are stored to 4 decimals. At full precision the five files were 50 MB, more than every
     other experiment together; now they are 17.5 MB, and every metric is the same to 3 decimals.
 - **Who:** Aakarsh.
+
+## 2026-10-28: the mid-eval sprint (freeze moves to Sat 31 Oct)
+- **What:** `docs/MIDEVAL_SPRINT.md` replaces PLAN §5 W3 for coding until Sun 1 Nov.
+  - N runs P5.3, P5.5 (CNN half) and P5.4 until Sat 31 Oct; hard stop Sun 1 Nov 12:00. A freezes the
+    mid-eval tables and figures after N's last push. Report, slides and rehearsal move to Sun 1 – Tue 3
+    Nov (slot requested for Wed 4 Nov).
+  - Files are split so neither person needs the other's review: N alone writes `summary.csv` until
+    the freeze; `evaluate.py` and `plots.py` stay as they are.
+  - Commit pacing is waived until 31 Oct. N commits after every unit and pushes after every commit.
+  - P5.5 step 2, the team-ID CNN, moves to after the mid-eval: scoring it needs new `evaluate.py` code,
+    and its files under E10 would break `summarise_nway`. It isn't in the card's "Done when".
+- **Why:** P5.1 and P5.2 landed on 28 Oct instead of 22 Oct, so the remaining ~17 h of runs need two
+  nights. The scope stays at the plan's 28 of 50 cards by the mid-eval.
+- **Who:** Aakarsh; Neel to read it before starting P5.3.
