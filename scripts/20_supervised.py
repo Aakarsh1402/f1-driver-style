@@ -25,12 +25,16 @@ import tempfile
 import time
 from pathlib import Path
 
+import matplotlib
 import numpy as np
 import pandas as pd
 import torch
 
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt                                               # noqa: E402
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from f1style import evaluate as ev, laps as lp, splits                        # noqa: E402
+from f1style import evaluate as ev, laps as lp, plots, splits                 # noqa: E402
 from f1style.data_torch import LapData, cap_laps                              # noqa: E402
 from f1style.models import CNN, InceptionLite, PatchTransformer               # noqa: E402
 from f1style.paths import RUNS, proc, results                                 # noqa: E402
@@ -186,6 +190,34 @@ def nway_scores(model, data, idx, k):
                       pd.DataFrame(L, columns=[f"logit_{d}" for d in drivers])], axis=1)
 
 
+def plot_f8(S):
+    """F8 (P5.5): whose laps each driver's are taken for, C2 and M1 side by side, on E10's scored R laps of the
+    pair-seasons summarise_nway uses. Rows sum to 1; drivers are grouped by the team they raced for most, so a
+    teammate confusion lands inside a block on the diagonal. The numbers in the titles come from summary.csv."""
+    s = plots.use_style("slide")
+    team = laps.groupby("driver").lineage.agg(lambda x: x.value_counts().index[0])
+    R = sc[sc.split == "R"].merge(laps[["lap_uid", "driver", "pair_season"]], on="lap_uid")
+    n = pd.crosstab(R.pair_season, R.driver == R.pair_season.str.split("_").str[2])
+    keep = set(R.lap_uid[R.pair_season.isin(n.index[(n[True] >= 20) & (n[False] >= 20)])])
+    fig, axes = plt.subplots(1, 2, figsize=s["fig"], constrained_layout=True)
+    for ax, model in zip(axes, ["C2", "M1"]):
+        p = pd.concat([pd.read_csv(f) for f in sorted((out / "preds").glob(f"E10__{model}__*__s{args.seed}.csv.gz"))])
+        C = ev.nway_metrics(p[p.lap_uid.isin(keep)], laps)[1]
+        order = sorted(set(C.index) | set(C.columns), key=lambda d: (team[d], d))
+        C = C.reindex(index=order, columns=order, fill_value=0)
+        im = ax.imshow(C.div(C.sum(1).replace(0, 1), axis=0).to_numpy(), cmap=plots.seq_cmap, vmin=0, vmax=1)
+        t = team[order].to_numpy()
+        for e in np.flatnonzero(t[1:] != t[:-1]) + 0.5:   # team boundaries
+            ax.axhline(e, color="white", lw=0.8); ax.axvline(e, color="white", lw=0.8)
+        ax.set_xticks(range(len(order)), order, rotation=90, fontsize=6); ax.set_yticks(range(len(order)), order, fontsize=6)
+        r = S[(S.model == model) & (S.seed == args.seed)].set_index("metric").value
+        ax.set_title(f"{model}: top-1 {r.top1:.0%}\n{r.teammate_share:.0%} of errors name the teammate "
+                     f"(chance {r.chance_share:.0%})", fontsize=s["label"])
+        ax.set_xlabel("predicted driver"); ax.set_ylabel("true driver")
+    fig.colorbar(im, ax=axes, shrink=0.6, label="share of the driver's laps")
+    return plots.save(fig, "F8", subset=args.subset)
+
+
 def pred_file(exp, variant, k):
     return out / "preds" / f"{exp}__{model_name}__{variant}__f{k}__s{args.seed}.csv.gz"
 
@@ -232,6 +264,8 @@ def run_exp(exp):
             log(f"{exp} {model:3s} N-way R: top-1 {r.value.top1:.3f} [{r.ci_lo.top1:.3f}, {r.ci_hi.top1:.3f}], top-3 "
                 f"{r.value.top3:.3f}, errors to the teammate {r.value.teammate_share:.1%} against {r.value.chance_share:.1%}"
                 f" by chance, n {int(r.n_laps.top1)}" + (" | PLAN pilot: 26% vs 7%" if args.subset == "pilot" else ""))
+        if not args.quick and {"C2", "M1"} <= set(S.model):
+            log(f"F8: {plot_f8(S)}")
         return S
     S = ev.summarise_exp(exp, laps, scored, out=out, n_boot=draws, n_perm=draws)
     log(f"\n{exp} done after {(time.time() - t0) / 60:.1f} min{' (quick: output discarded)' if args.quick else ''}")
