@@ -524,3 +524,16 @@ the date, what was decided, why, and who agreed.
 - **Why:** P5.1 and P5.2 landed on 28 Oct instead of 22 Oct, so about 17 h of runs remain before
   the freeze. The scope stays at the plan's 28 of 50 cards by the mid-eval.
 - **Who:** Aakarsh; Neel to read it before starting P5.3.
+
+## 2026-10-28: E07's CNN "all" row is E03, not a retrained copy; the pilot checks of P5.3
+- **What:** E07 `M1/all` is E03 at seed 0, filed again under E07 (`20_supervised.py` copies E03's
+  prediction files when lr and width are the defaults). The other E07 variants and E23 are retrained.
+- **Why:** same settings, same seed, and training is deterministic on the CPU: the fold-0 tuning run and
+  E03's fold 0 gave the same validation accuracy at every epoch. Retraining would cost ~50 min for
+  identical files.
+- **Pilot checks** (5 folds, seed 0, R laps, single lap / pairs): `stb` 0.755 / 0.890, inside the card's
+  0.79 ± 0.05 but at its low end (v1's pipeline differed); `grid200` 0.857 / 0.956; `speed` 0.664,
+  `gear_rpm` 0.921, `all_uncentred` 0.912, `team_centred` 0.951 (no reference for these).
+- **Pilot hashes:** `results/pilot/summary_inputs.json` keeps A's E07 hash. Pilot prediction files are not
+  committed, and this laptop has only the M1 ones, so a hash from here would never match A's files.
+- **Who:** Neel.

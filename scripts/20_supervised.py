@@ -1,13 +1,17 @@
-"""P5.2: supervised deep models on T1 (unseen circuits). E03 = the 1D-CNN (M1): encoder -> 64-d embedding -> one
-weight row per driver, trained with cross-entropy over the drivers of the lap's team-session only (B5, B11, B13).
+"""P5.2-P5.3: supervised deep models on T1 (unseen circuits). E03 = the 1D-CNN (M1): encoder -> 64-d embedding ->
+one weight row per driver, trained with cross-entropy over the drivers of the lap's team-session only (B5, B11, B13).
+E07 = M1 retrained on channel subsets and other centrings; E23 = M1 on the 200-point grid; E05/E06 = E03 rescored
+on the clean-air and Q splits (no retraining).
 
     python scripts/20_supervised.py --model cnn --exp E03 --subset pilot --quick    (fold 0, 3 sessions, 1 epoch)
     python scripts/20_supervised.py --model cnn --exp E03 --subset pilot            (compare with PLAN Appendix G3)
     python scripts/20_supervised.py --model cnn --exp E03 --tune                    (§3.8 grid on fold 0 validation)
     nohup python scripts/20_supervised.py --model cnn --exp E03 --folds 0-4 --seed 0 --resume > /dev/null 2>&1 &
+    python scripts/20_supervised.py --model cnn --exp E07 E23 E05 E06 --resume      (P5.3; E07 all = E03's files)
+    python scripts/20_supervised.py --model cnn --exp E03 --seed 1 --resume
 
-Each fold writes its prediction file (R and Q scored laps), runs/<exp>/hist_f<k>_s<seed>.csv and the model
-weights; results/tables/<exp>_folds.csv keeps the best epoch and the cost per fold (E17 and E24 need them).
+Each fold writes its prediction file (R and Q scored laps), runs/<exp>/hist_<variant>_f<k>_s<seed>.csv and the
+model weights; results/tables/<exp>_folds.csv keeps the best epoch and the cost per fold (E17 and E24 need them).
 --resume skips folds whose prediction file exists, so a restarted laptop loses at most one fold.
 """
 import argparse
@@ -28,14 +32,21 @@ from f1style.models import CNN                                                # 
 from f1style.paths import RUNS, proc, results                                 # noqa: E402
 from f1style.train import pair_scores, train_supervised                       # noqa: E402
 
-LR, WIDTH = 2e-3, 32                                  # the B13 recipe; §3.8 tuning may replace them (decisions.md)
+LR, WIDTH = 2e-3, 32                                  # the B13 recipe, kept after §3.8 tuning (decisions.md 2026-10-22)
 GRID = [(1e-3, 32), (1e-3, 64), (2e-3, 32), (2e-3, 64)]                  # §3.8: lr x width, fold 0 validation
-# PLAN Appendix G3 (pilot subset): single-lap / same-lap pairs, for R, Q and R clean air
-G3 = {"M1": [(.924, .990), (.841, .909), (.918, .990)]}
+# LapData options per variant; channels are [speed, throttle, brake, gear, rpm] (§3.4)
+VARIANTS = {"all": {}, "speed": dict(channels=(0,)), "stb": dict(channels=(0, 1, 2)), "gear_rpm": dict(channels=(3, 4)),
+            "all_uncentred": dict(centring="none"), "team_centred": dict(centring="team"), "grid200": dict(grid=200)}
+DEFAULT = {"E03": ["all"], "E07": ["speed", "stb", "gear_rpm", "all", "all_uncentred", "team_centred"],
+           "E23": ["grid200"]}
+# PLAN Appendix G3 (pilot subset): single-lap / same-lap pairs, for R, Q and R clean air; P5.3: stb near v1's 0.79
+G3 = {("E03", "all"): [(.924, .990), (.841, .909), (.918, .990)]}
+PILOT_STB = 0.79
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", choices=["cnn"], required=True)
-ap.add_argument("--exp", choices=["E03"], required=True)
+ap.add_argument("--exp", nargs="+", choices=["E03", "E05", "E06", "E07", "E23"], required=True)
+ap.add_argument("--variant", nargs="+", choices=list(VARIANTS), help="default: every variant of the experiment")
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="fold 0, 3 training sessions, 1 epoch, 50 draws, output discarded")
 ap.add_argument("--seed", type=int, default=0)
@@ -49,15 +60,21 @@ torch.set_num_threads(8)
 run_folds = [0] if args.quick or args.tune else (
     list(range(int(args.folds[0]), int(args.folds[-1]) + 1)) if "-" in args.folds else [int(k) for k in args.folds.split(",")])
 out = Path(tempfile.mkdtemp(prefix="f1q_")) if args.quick else results(args.subset)
-runs = out / "runs" if args.quick else RUNS / (args.exp + ("_pilot" if args.subset else ""))
-runs.mkdir(parents=True, exist_ok=True)
 draws = 50 if args.quick else 1000
-model_name, variant = {"cnn": "M1"}[args.model], "all"
-logf = open(runs / ("tune.txt" if args.tune else "log.txt"), "a")
+model_name = {"cnn": "M1"}[args.model]
+logf = None
 
 
 def log(*a):
     line = " ".join(str(x) for x in a); print(line, flush=True); logf.write(line + "\n"); logf.flush()
+
+
+def open_log(exp, name="log.txt"):
+    global logf, runs
+    runs = out / "runs" / exp if args.quick else RUNS / (exp + ("_pilot" if args.subset else ""))
+    runs.mkdir(parents=True, exist_ok=True)
+    logf = open(runs / name, "a")
+    log(f"\n{time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(sys.argv[1:])}")
 
 
 t0 = time.time()
@@ -67,9 +84,8 @@ sc = ev.scored_laps(laps, folds)
 row = pd.Series(np.arange(len(laps)), index=laps.lap_uid)
 drivers = sorted(laps.driver.unique())
 rs = (laps.clean & laps.ses.isin(["R", "S"])).to_numpy()
-log(f"\n{time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(sys.argv[1:])}")
-log(f"{len(laps)} laps, {rs.sum()} clean R+S, {len(drivers)} drivers, scored set {len(sc)} ({time.time() - t0:.0f} s)")
-json.dump(dict(vars(args), drivers=drivers, git_commit=ev.git_commit()), open(runs / "config.json", "w"), indent=1)
+split_of = sc.set_index("lap_uid").split
+print(f"{len(laps)} laps, {rs.sum()} clean R+S, {len(drivers)} drivers, scored set {len(sc)} ({time.time() - t0:.0f} s)")
 
 
 def train_val(k):
@@ -83,12 +99,12 @@ def train_val(k):
     return tr, va
 
 
-def fit(k, lr, width, tag):
+def fit(k, variant, lr, width, tag):
     """One model on fold k: returns (model, data, history, cost)."""
     tr, va = train_val(k)
-    data = LapData(laps, X, tr, drivers, seed=args.seed)
+    data = LapData(laps, X, tr, drivers, seed=args.seed, **VARIANTS[variant])
     torch.manual_seed(args.seed)                      # the same initial weights for every fold and config
-    model = CNN(c_in=10, n_drivers=len(drivers), width=width)
+    model = CNN(c_in=data.batch(tr[:1])[0].shape[1], n_drivers=len(drivers), width=width)
     t1 = time.time()
     model, hist = train_supervised(model, data, tr, va, lr, seed=args.seed, max_epochs=1 if args.quick else 15,
                                    log=lambda h: log(f"{tag} epoch {h['epoch'] + 1} loss {h['loss']:.4f} "
@@ -112,10 +128,21 @@ def ms_per_lap(model, data, idx):
     return 1000 * (time.perf_counter() - t) / (5 * len(x))
 
 
+def save_cost(exp, cost):
+    t = out / "tables" / f"{exp}_folds.csv"; t.parent.mkdir(parents=True, exist_ok=True)
+    new = pd.DataFrame([cost])
+    if t.exists():                                    # a rerun replaces its own row, nothing else
+        old = pd.read_csv(t)
+        old = old[~((old.fold == cost["fold"]) & (old.seed == cost["seed"]) & (old.model == cost["model"])
+                    & (old.variant == cost["variant"]))]
+        new = pd.concat([old, new], ignore_index=True)
+    new.sort_values(["model", "variant", "seed", "fold"]).to_csv(t, index=False)
+
+
 if args.tune:
-    res = []
+    open_log("E03", "tune.txt"); res = []
     for lr, width in GRID:
-        _, _, hist, cost = fit(0, lr, width, f"tune lr {lr:g} width {width}")
+        _, _, hist, cost = fit(0, "all", lr, width, f"tune lr {lr:g} width {width}")
         res.append(cost); log(f"tune lr {lr:g} width {width}: best val {cost['best_val_acc']} at epoch "
                               f"{cost['best_epoch']}, {cost['sec_per_epoch']} s/epoch, {cost['params']} params")
     res = pd.DataFrame(res); res.to_csv(runs / "tune.csv", index=False)
@@ -123,44 +150,60 @@ if args.tune:
     log(f"chosen on fold-0 validation: lr {b.lr:g}, width {b.width} ({b.best_val_acc}); record it in docs/decisions.md")
     sys.exit()
 
-split_of = sc.set_index("lap_uid").split
-for k in run_folds:
-    f = out / "preds" / f"{args.exp}__{model_name}__{variant}__f{k}__s{args.seed}.csv.gz"
-    if args.resume and f.exists():
-        log(f"fold {k}: {f.name} exists, skipped"); continue
-    tk = time.time()
-    model, data, hist, cost = fit(k, args.lr, args.width, f"fold {k}")
-    te = np.sort(row[sc[sc.fold == k].lap_uid].to_numpy())
-    P = pair_scores(model, data, te, laps, drivers)
-    ev.write_preds(P.assign(split=P.lap_uid.map(split_of)), args.exp, model_name, variant, k, args.seed, out=out)
-    hist.to_csv(runs / f"hist_f{k}_s{args.seed}.csv", index=False)
-    torch.save(model.state_dict(), runs / f"model_f{k}_s{args.seed}.pt")
-    if not args.quick:
-        t = out / "tables" / f"{args.exp}_folds.csv"; t.parent.mkdir(parents=True, exist_ok=True)
-        new = pd.DataFrame([cost])
-        if t.exists():                                # a rerun replaces its own row, nothing else
-            old = pd.read_csv(t)
-            old = old[~((old.fold == k) & (old.seed == args.seed) & (old.model == model_name) & (old.variant == variant))]
-            new = pd.concat([old, new], ignore_index=True)
-        new.sort_values(["model", "variant", "seed", "fold"]).to_csv(t, index=False)
-    log(f"fold {k}: best epoch {cost['best_epoch']} (val {cost['best_val_acc']}), {cost['sec_per_epoch']} s/epoch, "
-        f"{len(te)} test laps, {(time.time() - tk) / 60:.1f} min")
 
-scored = sc[sc.fold.isin(run_folds)] if args.quick else sc
-have = {int(p.name.split("__f")[1].split("__")[0]) for p in (out / "preds").glob(f"{args.exp}__*__s{args.seed}.csv.gz")}
-if not set(scored.fold) <= have:
-    log(f"{args.exp}: folds {sorted(set(scored.fold) - have)} have no predictions yet; summary skipped"); sys.exit()
-S = ev.summarise_exp(args.exp, laps, scored, out=out, n_boot=draws, n_perm=draws)
-log(f"\n{args.exp} done in {(time.time() - t0) / 60:.1f} min{' (quick: output discarded)' if args.quick else ''}")
-worst = None
-for split in ["R", "Q", "R_clean_air"]:
-    r = S[(S.split == split) & (S.model == model_name) & (S.seed == args.seed)].set_index("metric")
-    line = (f"{args.exp} {model_name} {split:12s} single {r.value.single:.3f} [{r.ci_lo.single:.3f}, {r.ci_hi.single:.3f}] "
-            f"pairs {r.value.pairs:.3f} p {r.perm_p.single:.3f} n {int(r.n_laps.single)}")
-    if args.subset == "pilot" and not args.quick:
-        g = G3[model_name][["R", "Q", "R_clean_air"].index(split)]
-        d = max(abs(r.value.single - g[0]), abs(r.value.pairs - g[1])); worst = max(worst or 0, d)
-        line += f" | G3 {g[0]:.3f}/{g[1]:.3f} diff {d:.3f}"
-    log(line)
-if worst is not None:
-    log(f"largest difference from Appendix G3: {worst:.4f} (must be <= 0.03)")
+def pred_file(exp, variant, k):
+    return out / "preds" / f"{exp}__{model_name}__{variant}__f{k}__s{args.seed}.csv.gz"
+
+
+def run_exp(exp):
+    open_log(exp)
+    json.dump(dict(vars(args), drivers=drivers, git_commit=ev.git_commit()), open(runs / "config.json", "w"), indent=1)
+    variants = [v for v in DEFAULT[exp] if v in (args.variant or DEFAULT[exp])]
+    for variant in variants:
+        for k in run_folds:
+            f = pred_file(exp, variant, k)
+            if args.resume and f.exists():
+                log(f"{variant} fold {k}: {f.name} exists, skipped"); continue
+            src = pred_file("E03", "all", k)
+            if exp == "E07" and variant == "all" and src.exists() and args.lr == LR and args.width == WIDTH:
+                # E07's "all" row is E03 itself (same settings and seed; training is deterministic on the CPU)
+                ev.write_preds(pd.read_csv(src)[["lap_uid", "s", "split"]], exp, model_name, variant, k, args.seed, out=out)
+                log(f"{variant} fold {k}: copied from {src.name}"); continue
+            tk = time.time()
+            model, data, hist, cost = fit(k, variant, args.lr, args.width, f"{variant} fold {k}")
+            te = np.sort(row[sc[sc.fold == k].lap_uid].to_numpy())
+            P = pair_scores(model, data, te, laps, drivers)
+            ev.write_preds(P.assign(split=P.lap_uid.map(split_of)), exp, model_name, variant, k, args.seed, out=out)
+            hist.to_csv(runs / f"hist_{variant}_f{k}_s{args.seed}.csv", index=False)
+            torch.save(model.state_dict(), runs / f"model_{variant}_f{k}_s{args.seed}.pt")
+            if not args.quick:
+                save_cost(exp, cost)
+            log(f"{variant} fold {k}: best epoch {cost['best_epoch']} (val {cost['best_val_acc']}), "
+                f"{cost['sec_per_epoch']} s/epoch, {len(te)} test laps, {(time.time() - tk) / 60:.1f} min")
+    scored = sc[sc.fold.isin(run_folds)] if args.quick else sc
+    missing = [(v, k) for v in variants for k in sorted(set(scored.fold)) if not pred_file(exp, v, k).exists()]
+    if missing:
+        log(f"{exp}: no predictions yet for {missing}; summary skipped"); return None
+    S = ev.summarise_exp(exp, laps, scored, out=out, n_boot=draws, n_perm=draws)
+    log(f"\n{exp} done after {(time.time() - t0) / 60:.1f} min{' (quick: output discarded)' if args.quick else ''}")
+    for variant in variants:
+        for i, split in enumerate(["R", "Q", "R_clean_air"]):
+            # S also holds the experiment's classical rows (E07 has C1-LR and C2 variants of the same names)
+            r = S[(S.model == model_name) & (S.split == split) & (S.variant == variant) & (S.seed == args.seed)].set_index("metric")
+            line = (f"{exp} {model_name} {variant:14s} {split:12s} single {r.value.single:.3f} [{r.ci_lo.single:.3f}, "
+                    f"{r.ci_hi.single:.3f}] pairs {r.value.pairs:.3f} p {r.perm_p.single:.3f} n {int(r.n_laps.single)}")
+            if args.subset == "pilot" and not args.quick and args.seed == 0 and (exp, variant) in G3:
+                g = G3[(exp, variant)][i]
+                line += f" | G3 {g[0]:.3f}/{g[1]:.3f} diff {max(abs(r.value.single - g[0]), abs(r.value.pairs - g[1])):.3f} (<= 0.03)"
+            if args.subset == "pilot" and not args.quick and variant == "stb" and split == "R":
+                line += f" | v1 {PILOT_STB} diff {abs(r.value.single - PILOT_STB):.3f} (<= 0.05)"
+            log(line)
+    return S
+
+
+for exp in [e for e in args.exp if e in DEFAULT]:
+    run_exp(exp)
+for exp, split in [("E05", "R_clean_air"), ("E06", "Q")]:                  # rescored, not retrained
+    if exp in args.exp and not args.quick:
+        ev.copy_split(exp, ["E03"], split, out=out)
+        print(f"{exp}: E03's {split} rows filed under {exp}")
