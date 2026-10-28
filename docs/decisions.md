@@ -521,6 +521,6 @@ the date, what was decided, why, and who agreed.
   - Commit pacing is waived until 31 Oct. N commits after every unit and pushes after every commit.
   - P5.5 step 2, the team-ID CNN, moves to after the mid-eval: scoring it needs new `evaluate.py` code,
     and its files under E10 would break `summarise_nway`. It isn't in the card's "Done when".
-- **Why:** P5.1 and P5.2 landed on 28 Oct instead of 22 Oct, so the remaining ~17 h of runs need two
-  nights. The scope stays at the plan's 28 of 50 cards by the mid-eval.
+- **Why:** P5.1 and P5.2 landed on 28 Oct instead of 22 Oct, so about 17 h of runs remain before
+  the freeze. The scope stays at the plan's 28 of 50 cards by the mid-eval.
 - **Who:** Aakarsh; Neel to read it before starting P5.3.

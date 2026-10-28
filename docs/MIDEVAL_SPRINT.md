@@ -48,9 +48,9 @@ and the final figures for the deck are done Sun 1 – Tue 3 Nov and are not in t
      git push origin main
      ```
      If the push fails (credentials, network), say so to Neel at once and fix it before starting the next
-     unit. Never start an overnight run with an unpushed commit on the laptop.
-   - Overnight runs end with results but no commit: the first thing the next session does is commit and
-     push them, one commit per finished experiment (§2).
+     unit. Never start a long run with an unpushed commit on the laptop.
+   - A long run ends with results but no commit: as soon as it finishes (or at the start of the next
+     session), commit and push them, one commit per finished experiment (§2).
 4. **Long runs:** nohup, mains power, performance profile, at most 8 threads (already set in
    `20_supervised.py`), logged to `runs/<exp>/log.txt`, always with `--resume`. One job at a time: chain
    them in one shell script (§2), don't run two in parallel. Stop the laptop sleeping, including when the
@@ -71,10 +71,20 @@ and the final figures for the deck are done Sun 1 – Tue 3 Nov and are not in t
 ## 2. N's units, in order, with commit points
 
 Compute, measured on machine B: one 5-fold M1 run ≈ 50 min (E03: 7.5–14 min a fold, 75–88 s an epoch).
-The schedule assumes two overnight windows (Wed 28 → Thu 29, Thu 29 → Fri 30) and keeps Fri night as
-spare.
+In all, about 17 h of runs.
 
-### Wed 28 evening: P5.3 code, then the first overnight chain
+**There is no day-by-day schedule.** N and his agent finish the units whenever suits them, as fast as they
+like; doing it all in one or two sessions is fine. The only deadline: everything pushed by **Sat 31 Oct,
+18:00** (hard stop Sun 1 Nov, 12:00). Finishing early is better: it leaves time to rerun anything that
+fails.
+- The order below follows the dependencies and puts what the slides need most first. Parts A, B and C
+  don't depend on each other, so they can be reordered; inside a part, keep the order.
+- Only one long run at a time (rule 4), so the fastest route is to keep the laptop always running
+  something: write and `--quick`-test the next part's code while a chain runs, and queue the next chain
+  the moment one ends.
+- How the runs are grouped into chains is up to N; the chains below are a suggestion.
+
+### Part A: P5.3 (CNN controls, E23 and seeds)
 
 **U1. E05/E06 for M1 (no retraining).** `ev.copy_split("E05", ["E03"], "R_clean_air")` and
 `ev.copy_split("E06", ["E03"], "Q")`. These only add M1 rows; the classical E05/E06 rows stay (the
@@ -107,12 +117,12 @@ replace key includes the model).
 - **Commit + push:** `Add 5.3 channel, centring and grid variants to the CNN script`
   (with the pilot rows it wrote and a `decisions.md` line on E07 `all`).
 
-**Overnight chain 1** (`runs/chain1.sh`, ≈ 7 h), each line `--folds 0-4 --resume`:
+**Chain 1** (`runs/chain1.sh`, ≈ 7 h), each line `--folds 0-4 --resume`:
 1. E07 `speed`, 2. E07 `stb`, 3. E07 `gear_rpm`, 4. E07 `all_uncentred`, 5. E07 `team_centred`,
 6. E23 `grid200`, 7. E03 `--seed 1`, 8. E03 `--seed 2`.
 Before starting it: everything committed **and pushed** (rule 3).
 
-### Thu 29 morning: commit chain 1, one experiment at a time
+When it ends, commit its results one experiment at a time, **pushing after each**:
 
 **U3.** `Add 5.3 CNN channel ablations (E07: speed, pedals, gears and RPM)`
 **U4.** `Add 5.3 CNN centring ablations (E07: uncentred, team-centred)`
@@ -120,9 +130,9 @@ Before starting it: everything committed **and pushed** (rule 3).
 **U6.** `Add 5.3 E03 seeds 1 and 2` + `docs/STATUS.md` P5.3 → done (note the mean ± sd).
 - Rerun U1's two `copy_split` calls after E03's seeds land, so E05/E06 carry all three seeds too.
 - Each: the prediction files, its `summary.csv` rows, the fold table; **push after each one.**
-- If a run in the chain failed, commit what finished, fix, and rerun the rest in the day.
+- If a run in the chain failed, commit what finished, fix, and rerun the rest.
 
-### Thu 29 day: P5.5 (the CNN half of E10), then P5.4 code
+### Part B: P5.5 (the CNN half of E10)
 
 **U7. E10 M1: the all-driver head.** Same CNN, softmax **unmasked** over every driver with laps in that
 season (the PLAN P5.5 step 1 mask), trained on the same folds and recipe as E03 (lr 2e-3, width 32).
@@ -131,7 +141,7 @@ season (the PLAN P5.5 step 1 mask), trained on the same folds and recipe as E03 
   and `s = logit_A − logit_B`. `ev.summarise_nway("E10", ...)` then scores M1 next to C2; `NWAY` already
   contains E10, so no `evaluate.py` change is needed.
 - Pilot first (`summarise_nway` on the pilot); PLAN's pilot reference is 26% of errors to the teammate
-  against 7% by chance. Then full data (≈ 1 h, in the day).
+  against 7% by chance. Then full data (≈ 1 h).
 - **Commit + push** after the pilot works: `Add 5.5 all-driver head for the CNN (E10, pilot)`
 - **Commit + push** after the full run: `Add 5.5 E10 for the CNN on the full data`
 
@@ -143,6 +153,8 @@ function it calls), writing `results/figures/F8.png`. Use `plots.py`'s style wit
   code, and its files under E10 would break `summarise_nway`, which reads every E10 file as a driver
   head. It isn't in the card's "Done when" and no mid-eval slide needs it.
 
+### Part C: P5.4 (Transformer and InceptionTime-lite)
+
 **U9. P5.4 code.** `--model transformer|inception` in `20_supervised.py`; both classes already exist in
 `models.py` (B11, B11b), and `train_supervised` already takes `warmup`.
 - M2 (`PatchTransformer`): `warmup=True` (linear over epoch 1), training laps capped with
@@ -152,21 +164,19 @@ function it calls), writing `results/figures/F8.png`. Use `plots.py`'s style wit
   ms/lap (E24).
 - `--quick` and `--subset pilot` for both.
 - **Commit + push:** `Add 5.4 Transformer and InceptionTime-lite options`
-- Then run both `--tune` grids in the afternoon/evening. Measure one epoch first: if a full-data M2 epoch
+- Then run both `--tune` grids. Measure one epoch first: if a full-data M2 epoch
   takes over ~10 min even at 25 laps per driver-session, tune only lr 5e-4 and say so in decisions.md.
 - **Commit + push:** `Add 5.4 fold-0 tuning for M2 and M1b` (the tune tables in `decisions.md`).
 
-**Overnight chain 2** (`runs/chain2.sh`): E04 M2 5 folds at the chosen lr, then E04 M1b 5 folds.
-Everything pushed before it starts.
-
-### Fri 30: commit chain 2, buffer
+**Chain 2** (`runs/chain2.sh`): E04 M2 5 folds at the chosen lr, then E04 M1b 5 folds.
+Everything pushed before it starts. When it ends:
 
 **U10.** `Add 5.4 patch Transformer on unseen circuits (E04 M2)`
 **U11.** `Add 5.4 InceptionTime-lite on unseen circuits (E04 M1b)` + STATUS P5.4 → done.
 - Push after each.
-- Fri day and Fri night are spare: rerun whatever failed. Nothing new is started.
+- Any time left before the deadline is for rerunning whatever failed. Nothing new is started.
 
-### Sat 31: last checks, by 18:00
+### Last: check and hand over (by Sat 31, 18:00 at the latest)
 
 - `python tests/test_evaluate.py && python tests/test_data_torch.py`; `git status` clean; nothing
   unpushed (`git log origin/main..HEAD` empty).
