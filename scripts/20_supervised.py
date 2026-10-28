@@ -2,7 +2,8 @@
 one weight row per driver, trained with cross-entropy over the drivers of the lap's team-session only (B5, B11, B13).
 E07 = M1 retrained on channel subsets and other centrings; E23 = M1 on the 200-point grid; E05/E06 = E03 rescored
 on the clean-air and Q splits (no retraining). P5.5: E10 = M1 with the softmax over every driver of the lap's season
-instead of its team-session (T4), scored N-way by evaluate.summarise_nway.
+instead of its team-session (T4), scored N-way by evaluate.summarise_nway. P5.4: E04 = the patch Transformer (M2,
+--model transformer) and InceptionTime-lite (M1b, --model inception) with the same head, trainer and folds.
 
     python scripts/20_supervised.py --model cnn --exp E03 --subset pilot --quick    (fold 0, 3 sessions, 1 epoch)
     python scripts/20_supervised.py --model cnn --exp E03 --subset pilot            (compare with PLAN Appendix G3)
@@ -11,6 +12,7 @@ instead of its team-session (T4), scored N-way by evaluate.summarise_nway.
     python scripts/20_supervised.py --model cnn --exp E07 E23 E05 E06 --resume      (P5.3; E07 all = E03's files)
     python scripts/20_supervised.py --model cnn --exp E03 --seed 1 --resume
     python scripts/20_supervised.py --model cnn --exp E10 --subset pilot            (P5.5; pilot: 26% of errors to the mate)
+    python scripts/20_supervised.py --model transformer --exp E04 --tune            (P5.4: lr grid on fold 0 validation)
 
 Each fold writes its prediction file (R and Q scored laps), runs/<exp>/hist_<variant>_f<k>_s<seed>.csv and the
 model weights; results/tables/<exp>_folds.csv keeps the best epoch and the cost per fold (E17 and E24 need them).
@@ -29,31 +31,35 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from f1style import evaluate as ev, laps as lp, splits                        # noqa: E402
-from f1style.data_torch import LapData                                        # noqa: E402
-from f1style.models import CNN                                                # noqa: E402
+from f1style.data_torch import LapData, cap_laps                              # noqa: E402
+from f1style.models import CNN, InceptionLite, PatchTransformer               # noqa: E402
 from f1style.paths import RUNS, proc, results                                 # noqa: E402
 from f1style.train import pair_scores, predict, train_supervised              # noqa: E402
 
 LR, WIDTH = 2e-3, 32                                  # the B13 recipe, kept after §3.8 tuning (decisions.md 2026-10-22)
-GRID = [(1e-3, 32), (1e-3, 64), (2e-3, 32), (2e-3, 64)]                  # §3.8: lr x width, fold 0 validation
+# per model: default lr, the fold-0 tuning grid of (lr, width), warm-up over epoch 1, and the cap on training laps
+# per driver-session (§3.8, P5.4; M2 is capped at 25 to fit the compute budget, §7.2)
+MODELS = {"cnn": dict(name="M1", lr=LR, grid=[(1e-3, 32), (1e-3, 64), (2e-3, 32), (2e-3, 64)], warmup=False, cap=None),
+          "transformer": dict(name="M2", lr=5e-4, grid=[(2.5e-4, None), (5e-4, None)], warmup=True, cap=25),
+          "inception": dict(name="M1b", lr=2e-3, grid=[(1e-3, None), (2e-3, None)], warmup=False, cap=None)}
 # LapData options per variant; channels are [speed, throttle, brake, gear, rpm] (§3.4)
 VARIANTS = {"all": {}, "speed": dict(channels=(0,)), "stb": dict(channels=(0, 1, 2)), "gear_rpm": dict(channels=(3, 4)),
             "all_uncentred": dict(centring="none"), "team_centred": dict(centring="team"), "grid200": dict(grid=200)}
 DEFAULT = {"E03": ["all"], "E07": ["speed", "stb", "gear_rpm", "all", "all_uncentred", "team_centred"],
-           "E23": ["grid200"], "E10": ["all"]}
+           "E23": ["grid200"], "E10": ["all"], "E04": ["all"]}
 # PLAN Appendix G3 (pilot subset): single-lap / same-lap pairs, for R, Q and R clean air; P5.3: stb near v1's 0.79
 G3 = {("E03", "all"): [(.924, .990), (.841, .909), (.918, .990)]}
 PILOT_STB = 0.79
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--model", choices=["cnn"], required=True)
-ap.add_argument("--exp", nargs="+", choices=["E03", "E05", "E06", "E07", "E10", "E23"], required=True)
+ap.add_argument("--model", choices=list(MODELS), required=True)
+ap.add_argument("--exp", nargs="+", choices=["E03", "E04", "E05", "E06", "E07", "E10", "E23"], required=True)
 ap.add_argument("--variant", nargs="+", choices=list(VARIANTS), help="default: every variant of the experiment")
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="fold 0, 3 training sessions, 1 epoch, 50 draws, output discarded")
 ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--folds", default="0-4", help="e.g. 0-4 or 0,2")
-ap.add_argument("--lr", type=float, default=LR)
+ap.add_argument("--lr", type=float, help="default: the model's chosen lr (MODELS)")
 ap.add_argument("--width", type=int, default=WIDTH)
 ap.add_argument("--tune", action="store_true", help="the §3.8 grid on fold 0's validation circuits; no test predictions")
 ap.add_argument("--resume", action="store_true", help="skip folds that already have a prediction file")
@@ -63,7 +69,7 @@ run_folds = [0] if args.quick or args.tune else (
     list(range(int(args.folds[0]), int(args.folds[-1]) + 1)) if "-" in args.folds else [int(k) for k in args.folds.split(",")])
 out = Path(tempfile.mkdtemp(prefix="f1q_")) if args.quick else results(args.subset)
 draws = 50 if args.quick else 1000
-model_name = {"cnn": "M1"}[args.model]
+M = MODELS[args.model]; model_name = M["name"]; args.lr = args.lr or M["lr"]
 logf = None
 
 
@@ -112,17 +118,22 @@ def season_mask():
 def fit(k, variant, lr, width, tag, nway=False):
     """One model on fold k: returns (model, data, history, cost). nway: train and stop early on the season mask."""
     tr, va = train_val(k)
+    if M["cap"]:                                      # statistics then come from the capped training laps too
+        tr = cap_laps(laps, tr, M["cap"], seed=args.seed)
     data = LapData(laps, X, tr, drivers, seed=args.seed, **VARIANTS[variant])
     if nway:
         data.mask = season_mask()                     # the loss and the validation accuracy both use data.mask
     torch.manual_seed(args.seed)                      # the same initial weights for every fold and config
-    model = CNN(c_in=data.batch(tr[:1])[0].shape[1], n_drivers=len(drivers), width=width)
+    x = data.batch(tr[:1])[0]; n = len(drivers)
+    model = {"cnn": lambda: CNN(c_in=x.shape[1], n_drivers=n, width=width),
+             "transformer": lambda: PatchTransformer(c_in=x.shape[1], n_drivers=n, T=x.shape[2]),
+             "inception": lambda: InceptionLite(c_in=x.shape[1], n_drivers=n)}[args.model]()
     t1 = time.time()
-    model, hist = train_supervised(model, data, tr, va, lr, seed=args.seed, max_epochs=1 if args.quick else 15,
+    model, hist = train_supervised(model, data, tr, va, lr, seed=args.seed, max_epochs=1 if args.quick else 15, warmup=M["warmup"],
                                    log=lambda h: log(f"{tag} epoch {h['epoch'] + 1} loss {h['loss']:.4f} "
                                                      f"val {h['val_acc']:.4f} {h['sec']:.0f} s"))
     best = int(hist.val_acc.idxmax())
-    cost = dict(fold=k, seed=args.seed, model=model_name, variant=variant, lr=lr, width=width, n_train=len(tr),
+    cost = dict(fold=k, seed=args.seed, model=model_name, variant=variant, lr=lr, width=width if args.model == "cnn" else np.nan, n_train=len(tr),
                 n_val=len(va), best_epoch=best + 1, best_val_acc=round(hist.val_acc[best], 4), epochs=len(hist),
                 sec_per_epoch=round(hist.sec.mean(), 1), train_s=round(time.time() - t1),
                 params=sum(p.numel() for p in model.parameters()), ms_per_lap=round(ms_per_lap(model, data, tr), 3))
@@ -152,14 +163,15 @@ def save_cost(exp, cost):
 
 
 if args.tune:
-    open_log("E03", "tune.txt"); res = []
-    for lr, width in GRID:
-        _, _, hist, cost = fit(0, "all", lr, width, f"tune lr {lr:g} width {width}")
-        res.append(cost); log(f"tune lr {lr:g} width {width}: best val {cost['best_val_acc']} at epoch "
+    open_log("E03" if args.model == "cnn" else "E04", f"tune_{args.model}.txt"); res = []
+    for lr, width in M["grid"]:
+        tag = f"tune {model_name} lr {lr:g}" + (f" width {width}" if width else "")
+        _, _, hist, cost = fit(0, "all", lr, width or WIDTH, tag)
+        res.append(cost); log(f"{tag}: best val {cost['best_val_acc']} at epoch "
                               f"{cost['best_epoch']}, {cost['sec_per_epoch']} s/epoch, {cost['params']} params")
-    res = pd.DataFrame(res); res.to_csv(runs / "tune.csv", index=False)
+    res = pd.DataFrame(res); res.to_csv(runs / f"tune_{args.model}.csv", index=False)
     b = res.loc[res.best_val_acc.idxmax()]
-    log(f"chosen on fold-0 validation: lr {b.lr:g}, width {b.width} ({b.best_val_acc}); record it in docs/decisions.md")
+    log(f"chosen on fold-0 validation: lr {b.lr:g}" + (f", width {b.width:g}" if args.model == "cnn" else "") + f" ({b.best_val_acc}); record it in docs/decisions.md")
     sys.exit()
 
 
@@ -188,7 +200,8 @@ def run_exp(exp):
             if args.resume and f.exists():
                 log(f"{variant} fold {k}: {f.name} exists, skipped"); continue
             src = pred_file("E03", "all", k)
-            if exp == "E07" and variant == "all" and src.exists() and args.lr == LR and args.width == WIDTH:
+            if exp == "E07" and variant == "all" and src.exists() and args.model == "cnn" and args.lr == LR \
+                    and args.width == WIDTH:
                 # E07's "all" row is E03 itself (same settings and seed; training is deterministic on the CPU)
                 ev.write_preds(pd.read_csv(src)[["lap_uid", "s", "split"]], exp, model_name, variant, k, args.seed, out=out)
                 log(f"{variant} fold {k}: copied from {src.name}"); continue
@@ -201,8 +214,8 @@ def run_exp(exp):
                 te = np.sort(row[sc[sc.fold == k].lap_uid].to_numpy())
                 P = pair_scores(model, data, te, laps, drivers).pipe(lambda p: p.assign(split=p.lap_uid.map(split_of)))
             ev.write_preds(P, exp, model_name, variant, k, args.seed, out=out)
-            hist.to_csv(runs / f"hist_{variant}_f{k}_s{args.seed}.csv", index=False)
-            torch.save(model.state_dict(), runs / f"model_{variant}_f{k}_s{args.seed}.pt")
+            hist.to_csv(runs / f"hist_{model_name}_{variant}_f{k}_s{args.seed}.csv", index=False)
+            torch.save(model.state_dict(), runs / f"model_{model_name}_{variant}_f{k}_s{args.seed}.pt")
             if not args.quick:
                 save_cost(exp, cost)
             log(f"{variant} fold {k}: best epoch {cost['best_epoch']} (val {cost['best_val_acc']}), "
