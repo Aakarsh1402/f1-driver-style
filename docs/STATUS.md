@@ -26,7 +26,7 @@ One line per task card in docs/PLAN.md §6: `card | status | date | note`.
 | P4.5 E15: 1-NN and the DTW window sweep on T2b | todo | | |
 | P5.1 Torch dataset | done | 2026-10-21 | tests/test_data_torch.py passes; batch of 256 in 8.5 ms (battery); grid 200 and per driver-session cap added |
 | P5.2 E03: CNN (M1) on T1 | done | 2026-10-22 | pilot = G3 (diff 0.0005); full 0.930 / 0.986 (R), 7.8-13.9 min per fold; lr 2e-3 width 32 (decisions.md) |
-| P5.3 CNN controls, E23 and seeds | todo | | |
+| P5.3 CNN controls, E23 and seeds | in progress | 2026-10-28 | E05/E06 M1 rows; E07, E23 and E03 seeds run on machine B |
 | P5.4 E04: patch Transformer (M2) and InceptionTime-lite (M1b) | todo | | |
 | P5.5 E10: car confound (T4) | in progress | 2026-10-26 | classical half done (A): C2 top-1 0.484, 17.2% of errors to the teammate vs 4.9%; M1 heads and F8 to come (N) |
 | P5.6 E26 (optional): zone-set attention model (M3) | todo | | |
