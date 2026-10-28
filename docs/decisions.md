@@ -536,4 +536,11 @@ the date, what was decided, why, and who agreed.
   `gear_rpm` 0.921, `all_uncentred` 0.912, `team_centred` 0.951 (no reference for these).
 - **Pilot hashes:** `results/pilot/summary_inputs.json` keeps A's E07 hash. Pilot prediction files are not
   committed, and this laptop has only the M1 ones, so a hash from here would never match A's files.
+- **Repeatability across reboots:** runs are identical within one boot, but not exactly across reboots.
+  E03 `--quick` gave 0.628 (val 0.7385) on 21 Oct and 0.629 (val 0.7362) on 28 Oct with the same code;
+  three runs on 28 Oct, one per script version, all gave 0.629. The E07 `all` copy is unaffected (it is
+  E03's own files). The seed spread is the noise that matters: E03 R single lap is 0.930, 0.933 and
+  0.933 over seeds 0-2 (0.932 ± 0.002).
+- **E03 seed 1, fold 3 cost row:** 728 s per epoch because the laptop slept mid-fold; the other 14
+  E03 folds take 77-95 s per epoch. Use those for timing.
 - **Who:** Neel.
