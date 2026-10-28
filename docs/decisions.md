@@ -544,3 +544,15 @@ the date, what was decided, why, and who agreed.
 - **E03 seed 1, fold 3 cost row:** 728 s per epoch because the laptop slept mid-fold; the other 14
   E03 folds take 77-95 s per epoch. Use those for timing.
 - **Who:** Neel.
+
+## 2026-10-29: E10's CNN pilot is far above the 26% vs 7% reference; that is the confound, not a bug
+- **What:** M1 with the softmax over the whole season (pilot, 5 folds, seed 0, R laps): top-1 0.886
+  [0.869, 0.903], top-3 0.990, and 52.4% of its errors name the teammate against 4.6% by chance. C2 on the
+  same laps: top-1 0.549, 21.4% against 4.6%.
+- **Why it is not a bug:** PLAN's pilot reference (26% vs 7%) comes from v1 and names no model; C2 is
+  close to it. M1's share agrees with E03. Masked to the team, M1 is right on 0.924 of pilot R laps, so
+  ~7.6% of laps are teammate errors even when the car is right. Here 0.524 x 11.4% = 6.0% of laps go to
+  the teammate. The CNN nearly always finds the car, so what it gets wrong is mostly the teammate: the
+  T4 confound in its plainest form, and the reason the masked head is the headline.
+- **Pilot hash:** `results/pilot/summary_inputs.json` keeps A's E10 hash, as for E07 (28 Oct).
+- **Who:** Neel.

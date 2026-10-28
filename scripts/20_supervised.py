@@ -1,7 +1,8 @@
 """P5.2-P5.3: supervised deep models on T1 (unseen circuits). E03 = the 1D-CNN (M1): encoder -> 64-d embedding ->
 one weight row per driver, trained with cross-entropy over the drivers of the lap's team-session only (B5, B11, B13).
 E07 = M1 retrained on channel subsets and other centrings; E23 = M1 on the 200-point grid; E05/E06 = E03 rescored
-on the clean-air and Q splits (no retraining).
+on the clean-air and Q splits (no retraining). P5.5: E10 = M1 with the softmax over every driver of the lap's season
+instead of its team-session (T4), scored N-way by evaluate.summarise_nway.
 
     python scripts/20_supervised.py --model cnn --exp E03 --subset pilot --quick    (fold 0, 3 sessions, 1 epoch)
     python scripts/20_supervised.py --model cnn --exp E03 --subset pilot            (compare with PLAN Appendix G3)
@@ -9,6 +10,7 @@ on the clean-air and Q splits (no retraining).
     nohup python scripts/20_supervised.py --model cnn --exp E03 --folds 0-4 --seed 0 --resume > /dev/null 2>&1 &
     python scripts/20_supervised.py --model cnn --exp E07 E23 E05 E06 --resume      (P5.3; E07 all = E03's files)
     python scripts/20_supervised.py --model cnn --exp E03 --seed 1 --resume
+    python scripts/20_supervised.py --model cnn --exp E10 --subset pilot            (P5.5; pilot: 26% of errors to the mate)
 
 Each fold writes its prediction file (R and Q scored laps), runs/<exp>/hist_<variant>_f<k>_s<seed>.csv and the
 model weights; results/tables/<exp>_folds.csv keeps the best epoch and the cost per fold (E17 and E24 need them).
@@ -30,7 +32,7 @@ from f1style import evaluate as ev, laps as lp, splits                        # 
 from f1style.data_torch import LapData                                        # noqa: E402
 from f1style.models import CNN                                                # noqa: E402
 from f1style.paths import RUNS, proc, results                                 # noqa: E402
-from f1style.train import pair_scores, train_supervised                       # noqa: E402
+from f1style.train import pair_scores, predict, train_supervised              # noqa: E402
 
 LR, WIDTH = 2e-3, 32                                  # the B13 recipe, kept after §3.8 tuning (decisions.md 2026-10-22)
 GRID = [(1e-3, 32), (1e-3, 64), (2e-3, 32), (2e-3, 64)]                  # §3.8: lr x width, fold 0 validation
@@ -38,14 +40,14 @@ GRID = [(1e-3, 32), (1e-3, 64), (2e-3, 32), (2e-3, 64)]                  # §3.8
 VARIANTS = {"all": {}, "speed": dict(channels=(0,)), "stb": dict(channels=(0, 1, 2)), "gear_rpm": dict(channels=(3, 4)),
             "all_uncentred": dict(centring="none"), "team_centred": dict(centring="team"), "grid200": dict(grid=200)}
 DEFAULT = {"E03": ["all"], "E07": ["speed", "stb", "gear_rpm", "all", "all_uncentred", "team_centred"],
-           "E23": ["grid200"]}
+           "E23": ["grid200"], "E10": ["all"]}
 # PLAN Appendix G3 (pilot subset): single-lap / same-lap pairs, for R, Q and R clean air; P5.3: stb near v1's 0.79
 G3 = {("E03", "all"): [(.924, .990), (.841, .909), (.918, .990)]}
 PILOT_STB = 0.79
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", choices=["cnn"], required=True)
-ap.add_argument("--exp", nargs="+", choices=["E03", "E05", "E06", "E07", "E23"], required=True)
+ap.add_argument("--exp", nargs="+", choices=["E03", "E05", "E06", "E07", "E10", "E23"], required=True)
 ap.add_argument("--variant", nargs="+", choices=list(VARIANTS), help="default: every variant of the experiment")
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="fold 0, 3 training sessions, 1 epoch, 50 draws, output discarded")
@@ -99,10 +101,20 @@ def train_val(k):
     return tr, va
 
 
-def fit(k, variant, lr, width, tag):
-    """One model on fold k: returns (model, data, history, cost)."""
+def season_mask():
+    """E10 (P5.5 step 1): every driver with laps in the lap's season, in place of the lap's team-session."""
+    D = {d: i for i, d in enumerate(drivers)}; mask = np.zeros((len(laps), len(drivers)), bool)
+    for y, rows in laps.groupby("year").indices.items():
+        mask[np.ix_(rows, sorted({D[d] for d in laps.driver.to_numpy()[rows]}))] = True
+    return mask
+
+
+def fit(k, variant, lr, width, tag, nway=False):
+    """One model on fold k: returns (model, data, history, cost). nway: train and stop early on the season mask."""
     tr, va = train_val(k)
     data = LapData(laps, X, tr, drivers, seed=args.seed, **VARIANTS[variant])
+    if nway:
+        data.mask = season_mask()                     # the loss and the validation accuracy both use data.mask
     torch.manual_seed(args.seed)                      # the same initial weights for every fold and config
     model = CNN(c_in=data.batch(tr[:1])[0].shape[1], n_drivers=len(drivers), width=width)
     t1 = time.time()
@@ -151,6 +163,17 @@ if args.tune:
     sys.exit()
 
 
+def nway_scores(model, data, idx, k):
+    """E10's prediction file, as 10_classical.py writes C2's: one logit_<DRV> column per driver, 4 decimals (a fold
+    is ~50 MB at full precision), NaN for a driver with no training laps in fold k; s = logit_A - logit_B."""
+    L, idx = predict(model, data, idx); L = L.round(4)
+    L[:, ~np.isin(drivers, laps.driver.iloc[train_val(k)[0]].unique())] = np.nan
+    D = {d: i for i, d in enumerate(drivers)}; ps = laps.pair_season.to_numpy()[idx]; n = np.arange(len(idx))
+    s = L[n, [D[p.split("_")[2]] for p in ps]] - L[n, [D[p.split("_")[3]] for p in ps]]
+    return pd.concat([pd.DataFrame({"lap_uid": laps.lap_uid.to_numpy()[idx], "s": s, "split": "R"}),
+                      pd.DataFrame(L, columns=[f"logit_{d}" for d in drivers])], axis=1)
+
+
 def pred_file(exp, variant, k):
     return out / "preds" / f"{exp}__{model_name}__{variant}__f{k}__s{args.seed}.csv.gz"
 
@@ -170,10 +193,14 @@ def run_exp(exp):
                 ev.write_preds(pd.read_csv(src)[["lap_uid", "s", "split"]], exp, model_name, variant, k, args.seed, out=out)
                 log(f"{variant} fold {k}: copied from {src.name}"); continue
             tk = time.time()
-            model, data, hist, cost = fit(k, variant, args.lr, args.width, f"{variant} fold {k}")
-            te = np.sort(row[sc[sc.fold == k].lap_uid].to_numpy())
-            P = pair_scores(model, data, te, laps, drivers)
-            ev.write_preds(P.assign(split=P.lap_uid.map(split_of)), exp, model_name, variant, k, args.seed, out=out)
+            model, data, hist, cost = fit(k, variant, args.lr, args.width, f"{variant} fold {k}", nway=exp in ev.NWAY)
+            if exp in ev.NWAY:                        # N-way is scored on the R laps only (summarise_nway)
+                te = np.sort(row[sc[(sc.fold == k) & (sc.split == "R")].lap_uid].to_numpy())
+                P = nway_scores(model, data, te, k)
+            else:
+                te = np.sort(row[sc[sc.fold == k].lap_uid].to_numpy())
+                P = pair_scores(model, data, te, laps, drivers).pipe(lambda p: p.assign(split=p.lap_uid.map(split_of)))
+            ev.write_preds(P, exp, model_name, variant, k, args.seed, out=out)
             hist.to_csv(runs / f"hist_{variant}_f{k}_s{args.seed}.csv", index=False)
             torch.save(model.state_dict(), runs / f"model_{variant}_f{k}_s{args.seed}.pt")
             if not args.quick:
@@ -184,6 +211,15 @@ def run_exp(exp):
     missing = [(v, k) for v in variants for k in sorted(set(scored.fold)) if not pred_file(exp, v, k).exists()]
     if missing:
         log(f"{exp}: no predictions yet for {missing}; summary skipped"); return None
+    if exp in ev.NWAY:
+        S = ev.summarise_nway(exp, laps, scored, out=out, n_boot=draws)
+        log(f"\n{exp} done after {(time.time() - t0) / 60:.1f} min{' (quick: output discarded)' if args.quick else ''}")
+        for model, g in S[S.seed == args.seed].groupby("model"):  # C2's rows too, for the comparison
+            r = g.set_index("metric")
+            log(f"{exp} {model:3s} N-way R: top-1 {r.value.top1:.3f} [{r.ci_lo.top1:.3f}, {r.ci_hi.top1:.3f}], top-3 "
+                f"{r.value.top3:.3f}, errors to the teammate {r.value.teammate_share:.1%} against {r.value.chance_share:.1%}"
+                f" by chance, n {int(r.n_laps.top1)}" + (" | PLAN pilot: 26% vs 7%" if args.subset == "pilot" else ""))
+        return S
     S = ev.summarise_exp(exp, laps, scored, out=out, n_boot=draws, n_perm=draws)
     log(f"\n{exp} done after {(time.time() - t0) / 60:.1f} min{' (quick: output discarded)' if args.quick else ''}")
     for variant in variants:
