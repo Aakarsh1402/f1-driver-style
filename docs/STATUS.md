@@ -27,7 +27,7 @@ One line per task card in docs/PLAN.md §6: `card | status | date | note`.
 | P5.1 Torch dataset | done | 2026-10-21 | tests/test_data_torch.py passes; batch of 256 in 8.5 ms (battery); grid 200 and per driver-session cap added |
 | P5.2 E03: CNN (M1) on T1 | done | 2026-10-22 | pilot = G3 (diff 0.0005); full 0.930 / 0.986 (R), 7.8-13.9 min per fold; lr 2e-3 width 32 (decisions.md) |
 | P5.3 CNN controls, E23 and seeds | done | 2026-10-28 | E03 over seeds 0-2: R 0.932 ± 0.002 (pairs 0.987 ± 0.001), Q 0.863 ± 0.005; E05/E06 carry all three seeds; E07 and E23 at seed 0 (machine B) |
-| P5.4 E04: patch Transformer (M2) and InceptionTime-lite (M1b) | todo | | |
+| P5.4 E04: patch Transformer (M2) and InceptionTime-lite (M1b) | done | 2026-10-29 | R single / pairs at seed 0: M2 0.899 / 0.968 (lr 2.5e-4), M1b 0.915 / 0.985 (lr 2e-3), M1 0.930 / 0.986; cost rows in E04_folds.csv |
 | P5.5 E10: car confound (T4) | done | 2026-10-29 | classical half done (A): C2 top-1 0.484, 17.2% of errors to the teammate vs 4.9%; M1 (N): top-1 0.874, 46.4% vs 4.9%; F8 drawn. Team-ID CNN (step 2) deferred to after the mid-eval |
 | P5.6 E26 (optional): zone-set attention model (M3) | todo | | |
 | P6.1 Mid-eval tables | done | 2026-10-21 | `60_tables.py --mid` → report/midterm/tables.md + F5; classical rows; rerun at the freeze for N's rows |
