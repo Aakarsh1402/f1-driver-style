@@ -556,3 +556,23 @@ the date, what was decided, why, and who agreed.
   T4 confound in its plainest form, and the reason the masked head is the headline.
 - **Pilot hash:** `results/pilot/summary_inputs.json` keeps A's E10 hash, as for E07 (28 Oct).
 - **Who:** Neel.
+
+## 2026-10-29: M2 and M1b settings from the fold-0 tuning (P5.4)
+- **What:** E04 runs M2 (patch Transformer) at lr 2.5e-4 and M1b (InceptionTime-lite) at lr 2e-3, each
+  the grid point with the best fold-0 validation accuracy. `runs/n_chain4.sh` picks it from the tune CSV
+  with that rule alone; no test fold was looked at.
+- **Tuning (§3.8, fold 0 validation, full data, seed 0, machine B on mains):**
+
+  | model | lr | best val | at epoch | s/epoch | params |
+  |---|---|---|---|---|---|
+  | M2 | 2.5e-4 | **0.899** | 10 (stopped at 12) | 158 | 634,624 |
+  | M2 | 5e-4 | 0.894 | 6 (stopped at 8) | 156 | 634,624 |
+  | M1b | 1e-3 | 0.916 | 4 (stopped at 6) | 343 | 254,080 |
+  | M1b | 2e-3 | **0.938** | 12 (stopped at 14) | 342 | 254,080 |
+- **Notes:**
+  - M2 trains on 59,131 laps of fold 0 (at most 25 per driver-session) against 97,159 for M1b and M1.
+    At 158 s per epoch it is far below the sprint's ~10 min limit, so both grid points were tuned.
+  - M2's margin (0.005) is inside the validation noise; the rule still picks the best value, and the
+    two points cost about the same.
+  - For comparison, M1 at its settings reached 0.939 on the same validation laps (22 Oct).
+- **Who:** Neel.
