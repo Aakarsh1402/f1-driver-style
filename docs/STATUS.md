@@ -30,10 +30,10 @@ One line per task card in docs/PLAN.md §6: `card | status | date | note`.
 | P5.4 E04: patch Transformer (M2) and InceptionTime-lite (M1b) | done | 2026-10-29 | R single / pairs at seed 0: M2 0.899 / 0.968 (lr 2.5e-4), M1b 0.915 / 0.985 (lr 2e-3), M1 0.930 / 0.986; cost rows in E04_folds.csv |
 | P5.5 E10: car confound (T4) | done | 2026-10-29 | classical half done (A): C2 top-1 0.484, 17.2% of errors to the teammate vs 4.9%; M1 (N): top-1 0.874, 46.4% vs 4.9%; F8 drawn. Team-ID CNN (step 2) deferred to after the mid-eval |
 | P5.6 E26 (optional): zone-set attention model (M3) | todo | | |
-| P6.1 Mid-eval tables | done | 2026-10-21 | `60_tables.py --mid` → report/midterm/tables.md + F5; classical rows; rerun at the freeze for N's rows |
+| P6.1 Mid-eval tables | done | 2026-10-29 | frozen 29 Oct: `60_tables.py --mid` → report/midterm/tables.md + F5 with every N row (M1 3 seeds, M2, M1b, E07/E23 M1, E10 M1); identical on a second run |
 | P6.2 Mid-eval report and slides | in progress | 2026-10-20 | drafts in report/midterm/ (classical half filled in); updated as results land |
 | P6.3 Rehearsal and viva prep | todo | | |
-| P6.4 Mid-eval visuals (V1–V6) | done | 2026-10-26 | V1–V6 built (80_visuals.py; GIFs for V1, V5); V4–V6 redrawn after the apex fix; rerun V6, V4 at the freeze for N's rows |
+| P6.4 Mid-eval visuals (V1–V6) | done | 2026-10-29 | V1–V6 built (80_visuals.py; GIFs for V1, V5); V6 and V4 redrawn at the freeze with the M1, M2, M1b rows (V4: 16 dots checked) |
 | P7.1 E11: masked-reconstruction pretraining (M4) | todo | | |
 | P7.2 E12: learning curves (the data-efficiency axis) | todo | | |
 | P7.3 E13: triplet style embedding (M5) | todo | | |
