@@ -49,16 +49,16 @@ code (a TA, 20 Oct). This file has three parts:
 ### D. Modern methods (N's half; A must explain them too)
 | # | Topic | Read | Hours | A | N |
 |---|---|---|---|---|---|
-| 18 | **1D CNN (M1).** Convolution along the distance axis, input channels and filters, kernel size, pooling, receptive field, global average pooling, and the shared masked driver head | PLAN B11; Neel's E03 | 1.5 | | |
+| 18 | **1D CNN (M1).** Convolution along the distance axis, input channels and filters, kernel size, pooling, receptive field, global average pooling, and the shared masked driver head. Ours: 140k parameters, 0.932 ± 0.002 over 3 seeds, the best model | PLAN B11; `results/tables/E03.md` | 1.5 | | |
 | 19 | **Training.** Masked cross-entropy, mini-batches, AdamW (Adam plus decoupled weight decay), learning rate, early stopping on the validation circuits, seeds and run-to-run variance | PLAN B13 | 1 | | |
-| 20 | **Patch Transformer (M2).** Patches as tokens, the patch embedding, positional encodings, self-attention `softmax(QKᵀ/√d)·V`, multiple heads. Why it may not beat the CNN with this much data | PLAN B11; Neel's E04 | 1.5 | | |
-| 21 | **InceptionTime-lite (M1b).** Parallel kernels of several sizes, the 1×1 bottleneck, residual connections | PLAN B11b | 0.5 | | |
+| 20 | **Patch Transformer (M2).** Patches as tokens, the patch embedding, positional encodings, self-attention `softmax(QKᵀ/√d)·V`, multiple heads. Why it doesn't beat the CNN here (0.899 with 635k parameters: ~60k training laps a fold, 25 per driver-session, and no built-in locality) | PLAN B11; `results/tables/E04.md` | 1.5 | | |
+| 21 | **InceptionTime-lite (M1b).** Parallel kernels of several sizes, the 1×1 bottleneck, residual connections. Ours: 254k parameters, 0.915 | PLAN B11b; `results/tables/E04.md` | 0.5 | | |
 
 ### E. The controls and the findings (both)
 | # | Topic | Read | Hours | A | N |
 |---|---|---|---|---|---|
-| 22 | **What each control rules out, and its number:** clean air (traffic, 0.870), race→quali (fuel, tyres and strategy, 0.787), pedals only (0.787), gears/RPM only (0.789), no centring (0.816), + pace (0.876, so pace adds little), + corner features (0.884); the all-driver model (E10: 17.2% of errors name the teammate against 4.9% by chance), and from N: M1's all-driver head and the 200-point grid (E23) | `results/tables/E05–E08.md`, `E10.md`; PLAN §1 | 1 | | |
-| 23 | **The findings in one sentence each,** and the per-pair spread: from 0.64 (GAS/KVY 2020) to 0.99 (RIC/TSU 2023) | `report/midterm/report.md` | 0.5 | | |
+| 22 | **What each control rules out, and its number:** clean air (traffic, 0.870), race→quali (fuel, tyres and strategy, 0.787), pedals only (0.787), gears/RPM only (0.789), no centring (0.816), + pace (0.876, so pace adds little), + corner features (0.884); the all-driver model (E10: 17.2% of errors name the teammate against 4.9% by chance). The CNN's numbers (`tables.md` Table 2): clean air 0.931, quali 0.863, speed/throttle/brake 0.844, gears/RPM 0.923, no centring 0.879, 200 points 0.866; its all-driver head: top-1 0.874, 46.4% of errors to the teammate, which is about 5.8% of laps against C2's 8.9% | `report/midterm/tables.md`; `results/tables/E05–E10.md`, `E23.md`; F8 | 1.25 | | |
+| 23 | **The findings in one sentence each,** and the per-pair spread: C1-LR from 0.64 (GAS/KVY 2020) to 0.99 (RIC/TSU 2023); M1 from 0.75 (GAS/KVY 2019) to 1.00 (LEC/SAI 2023, 2024) | `report/midterm/report.md` | 0.5 | | |
 | 24 | **Only if the E28 backup slide is used:** the Mahalanobis distance (and why it is biased upward with few races; the bootstrap bias correction 2D − mean(D*)), an OLS slope and a sign test | L07; P11.1; `results/tables/E28.md` | 0.75 | | |
 
 **Total: about 19 h per person** if nothing is done before Fri 30 Oct:
@@ -110,7 +110,8 @@ and 23. Every number on the slides rests on these.
 ## Part 3 · Likely questions (draft answers; rewrite them in your own words)
 
 - **Why teammates?** An N-way driver model picks up the car. Measured (E10): an all-driver logistic
-  regression sends 17% of its wrong guesses to the teammate, 3.5 times chance. Teammates share the
+  regression sends 17% of its wrong guesses to the teammate, 3.5 times chance; the CNN 46%, 9.5
+  times chance. Teammates share the
   car, the circuit, the session and the weather, so a model that separates them must use how each
   one drives. Setups and engine modes still differ, which is why we run the controls.
 - **Why is centring not leakage?** The session mean uses every clean lap of the session, with no
@@ -128,4 +129,18 @@ and 23. Every number on the slides rests on these.
 - **Why does Q3 need the graph?** For a first-time pairing, no model has seen the two together.
   The global model learns each driver's weights against past teammates; only differences `W_A − W_B`
   are identified, and the teammate graph links the two through shared teammates.
+- **The CNN sends 46% of its errors to the teammate, the classical model 17%: is the CNN worse?**
+  No. It makes far fewer errors (top-1 0.874 against 0.484). As a share of all laps, about 5.8% go
+  to the teammate for the CNN against 8.9% for C2. The CNN nearly always finds the right car (top-3
+  0.984), so what it still gets wrong is the hard part: which of the car's two drivers.
+- **Gears and RPM alone give the CNN 0.923: isn't that just the car?** Partly, perhaps. Gearing and
+  engine maps belong to the car, but both teammates have the same car, and *when* to shift and how
+  high to rev is the driver's choice. This control can't separate the two; interpretability (E20–E22,
+  after the mid-eval) looks at where in the lap the signal sits.
+- **Why does the small CNN beat the Transformer and InceptionTime?** About 60,000–100,000 training
+  laps a fold is not much for 635k (M2) or 254k (M1b) parameters; the Transformer also trains on 25
+  laps per driver-session, and convolutions build in locality that a Transformer has to learn.
+  Validation choices were made on fold 0's validation circuits only.
+- **How stable is 0.932?** Three seeds give 0.930, 0.933, 0.933 (sd 0.002); the circuit-bootstrap CI
+  [0.924, 0.941] is wider, so circuits, not seeds, are the main source of uncertainty.
 - *(Add to this list after the mid-eval, from the TAs' actual questions.)*

@@ -1,12 +1,11 @@
 # Telling Drivers Apart from F1 Telemetry: Driving Style vs. Car Performance
 
-**Mid-evaluation report (draft of 20 Oct, updated 26 Oct).** Aakarsh Mishra (2024111007), Neel Rajesh (2024102007).
+**Mid-evaluation report (draft of 20 Oct, updated 29 Oct at the freeze).** Aakarsh Mishra (2024111007), Neel Rajesh (2024102007).
 Mentor TA: Sai Aditya.
 
-> **Draft status.** Full data, 2018–25. The classical half is complete (E01, E02, E05–E09, and E10's
-> all-driver logistic regression). The modern half (E03, E04, E10's CNN, E23) is pending; sentences waiting for it are marked [pending Exx] or
-> [N]. Every number is copied from `results/tables/` (the source is named after it). The frozen
-> version is checked against `tables.md` on Thu 29 Oct.
+> **Draft status.** Full data, 2018–25. Numbers frozen on 29 Oct (`report/midterm/tables.md`): both
+> halves are in (E01–E10, E23). Every number is copied from `results/tables/` or `tables.md` (the
+> source is named after it). Neel to check §5.2 and §6.5 (his half).
 
 ## Abstract
 Two Formula 1 teammates drive the same car, at the same circuit, in the same conditions. If a model
@@ -15,24 +14,25 @@ FastF1 telemetry from 2018–25 (speed, throttle, brake, gear and RPM at ~4 Hz) 
 single lap, on circuits the model has never seen.
 
 Results so far:
-- A per-pair logistic regression on 12 lap features picks the right teammate on **87.2%** of single
-  race laps.
-  - It picks the right one of a same-lap pair **94.4%** of the time (E01).
-  - Lap time alone gets **52.0%**.
-- The signal holds without traffic (87.0%), carries over from races to qualifying (78.7%), and is
-  present in the pedal inputs alone (78.7%).
-- Per-corner features add a little (88.4%).
-- Asked to name the driver out of the whole grid, a model sends 17% of its wrong guesses to the
-  teammate, 3.5 times chance: the car shows through, which is why we compare teammates (E10).
+- A 1D-CNN on the whole lap picks the right teammate on **93.2%** of single race laps (± 0.2 over
+  three seeds), and the right one of a same-lap pair **98.7%** of the time (E03).
+  - Lap time alone gets **52.0%**, so the signal is not pace.
+  - The best classical model, a per-pair logistic regression on 12 lap features plus per-corner
+    features, gets 88.4% (E08; 87.2% without the corners, E01).
+  - Larger models don't help: InceptionTime-lite 91.5%, a patch Transformer 89.9% (E04).
+- The signal holds without traffic (CNN 93.1%), carries over from races to qualifying (86.3%), and
+  survives with speed, throttle and brake alone (84.4%) (E05–E07).
+- Asked to name the driver out of the whole grid, the CNN is right 87.4% of the time; 46% of its
+  wrong guesses name the teammate, against 5% by chance (E10). The car is easy to find; telling the
+  two drivers of one car apart is the hard part, which is why we compare teammates.
 - Eigen-braking-zones show that the largest differences between corners are mostly the car's, not
-  the driver's.
-- [pending E03, E04] The deep models' results.
+  the driver's (E09).
 
 ## 1. Introduction
 - **The question.** Can we tell two F1 teammates apart from lap telemetry alone, on circuits the
   model has never seen? And does a driver's signature follow them into a new car?
-- **The trap.** A model that names the driver of a lap from the whole grid mostly recognises the
-  car: each car has its own top speed, braking and gearing. So we only ever separate teammates, who
+- **The trap.** A model that names the driver of a lap from the whole grid can lean on the car:
+  each car has its own top speed, braking and gearing (E10 measures how much). So we only ever separate teammates, who
   share the car. What remains is closer to driving style. It is not only style: setups, engine
   modes and team orders can still differ, so we test that with controls (§6.2).
 - **Questions for the mid-eval:**
@@ -126,12 +126,23 @@ Results so far:
   2. Fit PCA(8) on 50,000 training windows.
   3. Average each lap's scores over its zones, then fit a per-pair logistic regression.
 
-### 5.2 Modern [N]
-- **M1:** a 1D-CNN on the 5 × 1024 lap, with the same teammate-masked head as C2.
-- **M2:** a patch Transformer.
-- **M1b:** InceptionTime-lite.
-- Training: AdamW, with early stopping on the validation circuits. [N: the details and the
-  parameter counts.]
+### 5.2 Modern
+- **Input:** the 5 × 1024 lap twice over, once standardised and once minus the session's mean lap
+  (session centring), so 10 channels. Normalisation statistics come from 5,000 training laps only.
+- **M1:** a 1D-CNN: five convolution blocks (kernels 9, 7, 5, 5, 3; three of them stride 2, so 1024 →
+  128 points), global average pooling over distance, a 64-d embedding, then one weight row per driver
+  with the same teammate-masked softmax as C2: 140,064 parameters.
+- **M1b:** InceptionTime-lite: a stride-4 stem (1024 → 256 points), then three inception blocks
+  (a 1×1 bottleneck and parallel kernels of 9, 19 and 39 points) with one residual connection:
+  254,080 parameters.
+- **M2:** a patch Transformer (patches of 16 points, 3 layers, 4 heads, d = 128): 634,624 parameters,
+  trained on at most 25 laps per driver-session (~58,000 laps a fold) to keep an epoch near 2.5 min.
+- **Training:** AdamW, batches of 256, early stopping on the validation circuits (patience 2).
+  Learning rate (and width for M1) picked on fold 0's validation circuits only: M1 lr 2e-3, width 32;
+  M1b lr 2e-3; M2 lr 2.5e-4 with a one-epoch warm-up (`docs/decisions.md`, 22 and 29 Oct).
+- **Cost** on one laptop CPU (8 threads): M1 ~80 s an epoch, ~10 min a fold; M1b ~340 s an epoch;
+  M2 ~157 s an epoch. Inference 0.2 ms (M1), 0.4 ms (M2) and 0.8 ms (M1b) a lap.
+- **Seeds:** M1 over seeds 0–2; the rest at seed 0.
 
 ## 6. Results
 ### 6.1 Q1/Q2: one lap, unseen circuits
@@ -150,11 +161,12 @@ qualifying (10,896 laps, 73 pair-seasons).
 | C1-LR + zone features | 0.884 [0.875, 0.893] | 0.958 | 0.803 | 0.907 | E08 |
 | C2 + zone features | 0.854 [0.845, 0.864] | 0.939 | 0.791 | 0.883 | E08 |
 | C3 eigen-zones | 0.663 [0.654, 0.673] | 0.739 | 0.618 | 0.678 | E09 |
-| M1 CNN | [pending E03] | | | | |
-| M2 Transformer, M1b InceptionTime-lite | [pending E04] | | | | |
+| M1 CNN (3 seeds) | **0.932** [0.924, 0.941] ± 0.002 | **0.987** | **0.863** | **0.960** | E03 |
+| M1b InceptionTime-lite | 0.915 [0.903, 0.926] | 0.985 | 0.848 | 0.959 | E04 |
+| M2 patch Transformer | 0.899 [0.889, 0.908] | 0.968 | 0.829 | 0.933 | E04 |
 
-Every row has permutation p ≤ 0.001 (`results/tables/E01.md`, `E02.md`, `E06.md`, `E08.md`,
-`E09.md`).
+Every row has permutation p ≤ 0.001 (`results/tables/E01.md`–`E04.md`, `E08.md`, `E09.md`). The
+"± 0.002" is the sd over seeds 0–2; the CI is the seeds' circuit-bootstrap CIs averaged.
 
 - **Lap time alone is near chance (0.52).** Teammates are about equally fast, so whatever separates
   them is not pace.
@@ -166,24 +178,30 @@ Every row has permutation p ≤ 0.001 (`results/tables/E01.md`, `E02.md`, `E06.m
   driver across all of their pairs and seasons, which we need for Q3.
 
 ### 6.2 Is it really style?
-| Condition | C1-LR R single | C2 R single | What it rules out | Source |
-|---|---|---|---|---|
-| All 12 features (reference) | 0.872 | 0.836 | — | E01, E02 |
-| Clean-air laps only | 0.870 | 0.836 | traffic and dirty air | E05 |
-| Train on races, test on qualifying | 0.787 | 0.775 | fuel load, tyre wear, race strategy | E06 |
-| Pedal features only | 0.787 | 0.768 | gear and RPM, which can be engine maps | E07 |
-| Gear and RPM features only | 0.789 | 0.716 | — (what the car-side features carry) | E07 |
-| No session centring | 0.816 | 0.784 | — (what centring is worth) | E07 |
-| + pace (lap time, speeds) | 0.876 | 0.843 | — (pace adds little) | E07 |
-| All-driver model (N-way) | — | top-1 0.484; 17.2% of errors name the teammate (chance 4.9%) | — (measures how much the car shows) | E10 |
-| 200 points instead of 1024 | [pending E23] | | — | E23 |
+| Condition | C1-LR R single | C2 R single | M1 R single | What it rules out | Source |
+|---|---|---|---|---|---|
+| Reference (12 features; M1: the whole lap) | 0.872 | 0.836 | 0.932 ± 0.002 | — | E01–E03 |
+| Clean-air laps only | 0.870 | 0.836 | 0.931 ± 0.003 | traffic and dirty air | E05 |
+| Train on races, test on qualifying | 0.787 | 0.775 | 0.863 ± 0.005 | fuel load, tyre wear, race strategy | E06 |
+| Pedals only (M1: speed, throttle, brake traces) | 0.787 | 0.768 | 0.844 | gear and RPM, which can be engine maps | E07 |
+| Gear and RPM only | 0.789 | 0.716 | 0.923 | — (what the car-side channels carry) | E07 |
+| No session centring | 0.816 | 0.784 | 0.879 | — (what centring is worth) | E07 |
+| + pace (lap time, speeds) | 0.876 | 0.843 | — | — (pace adds little) | E07 |
+| 200 points instead of 1024 | — | — | 0.866 | — (what the finer grid is worth) | E23 |
+| All-driver model (N-way), top-1 | — | 0.484 | 0.874 | — (measures how much the car shows) | E10 |
+| … its errors that name the teammate (chance 4.9%) | — | 17.2% | 46.4% | | E10 |
 
 - **Traffic doesn't explain it.** Clean air changes nothing (0.870).
 - **It carries over from races to qualifying,** although qualifying laps are different: low fuel,
   new tyres, maximum attack (0.787). Centring matters most there: without it, qualifying drops to
   0.687.
-- **Driver inputs alone are distinctive.** Pedals only reach 0.787. Gear and RPM reach about the
-  same (0.789), and those could partly be the car's engine maps.
+- **Driver inputs alone are distinctive.** Pedals only reach 0.787 (C1-LR), and the CNN on the speed,
+  throttle and brake traces 0.844. Speed alone gives the CNN 0.709.
+- **Gear and RPM carry almost everything for the CNN (0.923 against 0.932 with all five).** For C1-LR
+  they reach about the same as the pedals (0.789). Gear and RPM can be the car's engine maps and
+  gearing, but they also record when the driver shifts; this result can't tell the two apart.
+- **Centring is worth 5 points for both branches** (C1-LR 0.872 → 0.816, CNN 0.932 → 0.879), and the
+  fine grid 6 points for the CNN (200 points: 0.866).
 - **The car shows through when nothing controls for it (E10).** One logistic regression over every
   driver of the season names the right driver of a race lap 48.4% of the time [47.0, 49.6], out of
   about 21, and has them in its top three 77.6% of the time.
@@ -191,7 +209,15 @@ Every row has permutation p ≤ 0.001 (`results/tables/E01.md`, `E02.md`, `E06.m
     spread evenly over the season's other drivers: 3.5 times chance.
   - So the same car makes two drivers look alike, which is why every other number here separates
     teammates only. But most of the confusions are with drivers in other cars, so on these centred
-    features the car is not the whole story either. [N: the CNN's all-driver head, E10.]
+    features the car is not the whole story either.
+  - **The CNN's all-driver head (E10, F8)** names the right driver 87.4% [85.7, 89.0] of the time and
+    has them in its top three 98.4% of the time. Of its wrong guesses, 46.4% [41.1, 52.2] name the
+    teammate: about 9.5 times chance.
+  - The share is higher than C2's because the CNN makes far fewer errors, and the ones it still makes
+    are mostly between the two drivers of one car. As a share of all laps, about 5.8% go to the
+    teammate for the CNN and 8.9% for C2 (top-1 error × teammate share). The car is easy to find
+    from the telemetry; telling its two drivers apart is the hard part, and that is the task we
+    score.
 - **Adding pace changes almost nothing** (+0.4 points). The signal isn't speed.
 
 ### 6.3 Which teammates are hard to tell apart
@@ -200,6 +226,9 @@ Per pair-season single-lap accuracy (C1-LR, E01; `evaluate.pair_table`) ranges w
   2024); 0.71 for ALO/STR (Aston Martin 2023).
 - **The easiest:** 0.98–0.99 for RIC/TSU (2023), GAS/OCO (Alpine 2023) and LEC/SAI (Ferrari 2023).
 - So how different two teammates are matters more than the choice of classifier.
+- **The CNN narrows the spread but keeps the order roughly** (`tables.md`, M1 column): from 0.749
+  (GAS/KVY, Toro Rosso 2019) to 1.000 (LEC/SAI, Ferrari 2023 and 2024). Its five hardest pairs are all
+  Toro Rosso/AlphaTauri or Racing Point. It is below C1-LR on 15 of the 86 pair-seasons.
 - **Do long-term teammates converge? Not clearly (Q7, E28 first look; `results/tables/E28.md`,
   F15).**
   - **What we tested:** the 23 pairs that share ≥ 2 seasons (two pairings of substitutes drop out).
@@ -231,7 +260,18 @@ Per pair-season single-lap accuracy (C1-LR, E01; `evaluate.pair_table`) ranges w
     between teams and 65% of the PC3 spread. Teammates are about as far apart on PC1 as on PC3;
     PC1 just spreads the teams much further apart.
 
-### 6.5 Modern models [N, pending E03, E04]
+### 6.5 Modern models
+- **The small CNN is the best model we have (0.932 ± 0.002, E03),** 4.8 points above the best
+  classical model (0.884, with corner features) and 6 points above C1-LR on the 12 lap features
+  (0.872). Its three seeds give 0.930, 0.933 and 0.933.
+- **Bigger models don't help.** InceptionTime-lite (1.8× the parameters) gets 0.915, the patch
+  Transformer (4.5×) 0.899 (E04). With 60,000–100,000 training laps per fold, the extra capacity
+  doesn't pay; the Transformer also sees fewer laps (25 per driver-session).
+- **Same-lap pairs are nearly solved** for M1 and M1b (0.987, 0.985).
+- **Qualifying stays harder** for every model (M1 0.863): the model is trained on race laps, and
+  qualifying laps are a different kind of lap.
+- **Caveat:** training on this CPU is repeatable within one boot but not exactly across reboots; the
+  seed spread (± 0.002) is the noise that matters (`docs/decisions.md`, 28 Oct).
 
 ## 7. What changed from the proposal
 - **1024 line-aligned points instead of 200,** plus braking-zone windows. 200 points was coarser
