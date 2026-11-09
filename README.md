@@ -15,7 +15,8 @@ on the same splits and with the same evaluation code:
 
 ## Status
 
-Work in progress. `docs/PLAN.md` is the full plan, and `docs/STATUS.md` tracks progress task by task.
+Work in progress. `docs/PLAN.md` is the full plan; from 9 Nov the remaining work is the ordered list in
+`docs/TODO.md`, which also tracks progress.
 
 ## How to reproduce
 

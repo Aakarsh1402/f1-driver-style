@@ -576,3 +576,50 @@ the date, what was decided, why, and who agreed.
     two points cost about the same.
   - For comparison, M1 at its settings reached 0.939 on the same validation laps (22 Oct).
 - **Who:** Neel.
+
+## 2026-11-09: mid-eval feedback (Wed 4 Nov), and the plan becomes one ordered list
+- **Feedback** from Prof. Sai Kiran Bulusu and our mentor TA Sai Aditya. Both follow F1; they liked the
+  work overall. Three points, plus ours:
+  1. **Try an RNN.** They think a recurrent model suits this data, and named one or two specific types,
+     which we couldn't recall afterwards. We're confirming with the TA; until then the default is both
+     gated RNNs, a bidirectional LSTM and GRU over the lap (TODO T04–T06).
+  2. **The 52% lap-time baseline doesn't make sense as shown.** Use an F1 score, and show the pairs
+     where the lap-time classifier does work (their example was a Verstappen–Hadjar type pair)
+     (T02, T03, T13).
+  3. **Weather, done properly.** Train classifiers separately per condition (rain etc.). The condition
+     is known at test time, so a rain lap goes to the rain classifier (T01, T08–T10). Also: make sure
+     we use the right type of Transformer (T06, T07).
+  - Ours: the braking-zone features should have been on the slides (T17, T28); we needed a whiteboard,
+    so the final deck has to explain itself (T28); and we couldn't define a same-lap pair on the spot
+    (T28 slide 1).
+- **What we checked today**, to plan against. Scratch scripts on the frozen prediction files and data;
+  the numbers will be recomputed by the items' own code:
+  - F1 changes only the degenerate baseline. Macro-F1 per pair-season, macro mean over the 86 R
+    pair-seasons: C0 0.501 (balanced accuracy 0.520), C1-LR 0.872 (0.872), M1 seed 0 0.930 (0.930).
+  - Why C0 is low: a driver's clean race lap times have a median SD of 0.89 s within a race (fuel,
+    tyres, traffic), against teammate gaps of mostly 0.1–0.4 s. C0 follows the pace gap (Spearman 0.71
+    with |median gap|). Where the gap is big it works, mostly on same-lap pairs: VER–TSU 2025 (1.01
+    s/lap) 0.660 single / 0.915 pairs; VER–ALB 2020 0.597 / 0.838; VER–GAS 2019 0.635 / 0.819; VER–PER
+    2024 0.592 / 0.776. Only 3 of 86 pair-seasons reach 0.60 single-lap; 24 are below 0.5.
+  - RNN cost on machine A (8 threads, batch 256 × 10 × 1024, forward + backward + step): CNN 0.19 s;
+    BiLSTM with a stride-4 conv stem, h 64, 0.23 s; BiGRU, same, 0.37 s; BiGRU over all 1024 steps,
+    1.21 s. So an RNN with the stem costs about the same as the CNN per epoch.
+  - Wet laps (inters/wets, relaxed): 9,705 in 35 sessions (R 6,709, Q 2,418, S 578). Per T1 fold:
+    3.7k–6.8k training laps, 167–1,103 validation laps, 8–46 test pair-seasons with ≥ 10 wet laps per
+    driver. Enough for a dry model fine-tuned on wet laps, thin for one trained only on wet laps, so
+    T09 runs both.
+  - No weather was ever downloaded (P1.2 loaded `weather=False, messages=False`), so T01 fetches it,
+    together with the race-control messages P11.2 needs.
+- **Metric change (AGENTS rule 1):** macro-F1 is added *next to* balanced accuracy, reversing PLAN §0.3
+  row 15, because the feedback asked for it. Splits, filters, IDs and inputs are unchanged.
+- **Process change:** the TA and the professor confirmed that the commit history doesn't count for the
+  project. From today:
+  - no commit pacing or per-day limit, and all work may come from one laptop;
+  - every commit is pushed at once, to `main`, with no branches or pull requests;
+  - no A/N card ownership: either of us asks Claude for the next item of `docs/TODO.md`, the single
+    ordered list that replaces PLAN §5;
+  - `docs/STATUS.md` is frozen as of today, and `docs/MIDEVAL_SPRINT.md` is history.
+  - The authorship rules (no AI trailers, the repo's own identity) are unchanged.
+- **The TA can advise more than we used him.** Open questions to him are in TODO §2 (T00), and his
+  answers go here, dated.
+- **Who:** Aakarsh (with Neel; feedback as we both remember it).

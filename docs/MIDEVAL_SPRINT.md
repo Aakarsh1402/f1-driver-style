@@ -1,3 +1,5 @@
+> **Finished on Sat 31 Oct; kept as history.** Don't follow it. From 9 Nov the plan is `docs/TODO.md`.
+
 # Mid-eval sprint: Wed 28 Oct – Sat 31 Oct (hard stop Sun 1 Nov, 12:00)
 
 Written 28 Oct, after Neel's push of P5.1 and P5.2 (44039b9). Coding and runs only: the report, slides

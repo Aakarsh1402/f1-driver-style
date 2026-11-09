@@ -1,5 +1,8 @@
 # Status
 
+> **Frozen on Mon 9 Nov 2026.** From then on, progress is tracked in `docs/TODO.md`, the one
+> ordered list for the rest of the project. Every row still `todo` below is an item there.
+
 One line per task card in docs/PLAN.md §6: `card | status | date | note`.
 
 | Card | Status | Date | Note |

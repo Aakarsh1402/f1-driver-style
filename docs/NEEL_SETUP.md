@@ -132,7 +132,7 @@ Also:
 - **Run long jobs** in the background with `nohup`, on mains power, logging to `runs/{exp}/`.
   - If one fold takes much longer than ~15 min, say so early. The fallbacks (§8) are
     `max_laps_per_driver_session=25`, Colab, or Aakarsh's laptop overnight.
-- **One card per commit, pushed the same day.** Spread the commits over the week; don't push
-  several cards at once.
+- **(Changed 9 Nov.)** There's no commit pacing any more. Commit as often as the work needs, push after
+  every commit, and work on `main` only (`docs/TODO.md` §0.1).
 - **By the end of each week,** go through that week's Understand list in §5. Start with W0 and W1,
   which cover Aakarsh's half too. Then tick it in the "Understood" table in `docs/STATUS.md`.

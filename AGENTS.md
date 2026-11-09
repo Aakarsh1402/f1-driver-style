@@ -3,8 +3,9 @@
 1. Read docs/PLAN.md §3 (fixed decisions), §4 (conventions) and Appendix B (reference code) first.
    Do not change splits, metrics, lap filters, IDs or the input definition. If a change seems
    necessary, stop and write the proposal in docs/decisions.md for the humans to decide.
-2. Work on one task card (docs/PLAN.md §6) at a time. When its "Done when" checks pass, update
-   docs/STATUS.md and commit.
+2. Work on one item of docs/TODO.md at a time, in its order (from 9 Nov it replaces the calendar and
+   the card ownership; items point to the PLAN §6 cards for their spec). When its "Done when" checks
+   pass, mark it done in docs/TODO.md, commit and push.
 3. Port Appendix B code as printed; it was executed as written. Don't redesign it. If a block is
    wrong, one person may fix it alone, but only once the fix is fully verified: show what the old
    code got wrong, rerun the pilot (Appendix G) and every full-data result the block feeds, and
@@ -12,11 +13,13 @@
 4. Run every data/model script with --subset pilot first and compare with Appendix G. A mismatch
    beyond the stated tolerance is a bug: find it before running on full data.
 5. Git: you commit as the human who owns this laptop, through the repository's git config
-   identity only (PLAN §4.5). Commit only that person's cards. Never add Co-Authored-By,
-   Claude-Session, "Generated with ..." lines or emojis, in commits or PR descriptions; never use
-   --author / --trailer / GIT_AUTHOR_* overrides or --no-verify. If the commit-msg hook rejects a
-   commit, fix the message. Subject: imperative, <= 70 chars, names the task (e.g. "Add 2.3
-   braking-zone detection ..."). Body: wrapped at 80 columns, explains why.
+   identity only (PLAN §4.5). Either of us may do any item on either laptop; there is no limit on
+   commits per day. Never add Co-Authored-By, Claude-Session, "Generated with ..." lines or emojis
+   in commits; never use --author / --trailer / GIT_AUTHOR_* overrides or --no-verify. If the
+   commit-msg hook rejects a commit, fix the message. Subject: imperative, <= 70 chars, names the
+   task (e.g. "Add 2.3 braking-zone detection ..."). Body: wrapped at 80 columns, explains why.
+   After every commit, push at once: `git pull --rebase origin main`, both test files,
+   `git push origin main`. Work on main only: no branches, no pull requests.
 6. Never commit data/, runs/, *.npz, *.npy, *.pt, FastF1 caches or notebook outputs over 1 MB.
    Never keep anything you need in /tmp (it is wiped on reboot).
 7. Libraries: numpy, pandas, scipy, matplotlib, scikit-learn, torch, fastf1. Nothing else without a

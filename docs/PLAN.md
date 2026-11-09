@@ -7,6 +7,11 @@ Aakarsh Mishra (2024111007) · Neel Rajesh (2024102007) · SMAI Monsoon 2026
 re-run end to end on real data, following this document literally (§2.2). The Appendix B code was
 then executed exactly as printed here (Appendix G). The fixes those runs produced are listed in §0.3.
 
+> **From Mon 9 Nov 2026 (after the mid-eval): the remaining work is the ordered list in
+> `docs/TODO.md`.** It replaces the calendar (§5), the A/N ownership of cards (§4.3, §6) and the commit
+> pacing (§4.1 item 4). §3, §4 and the appendices still hold, and the §6 cards remain the spec that
+> TODO items point to. The mid-eval feedback is in `docs/decisions.md` (entry of 9 Nov).
+
 This plan builds on `smai_project_proposal.pdf` and `feasibility_research.md`. Every number marked
 **(measured)** was run on Aakarsh's laptop (Intel Core Ultra 9 185H, 22 threads, 30 GB RAM, no
 NVIDIA GPU). The scripts are in `~/ff1_pilot_research/feasibility_2026-09-25/` (v1) and
@@ -491,6 +496,11 @@ classical model C2, so the two branches differ only in the representation.
    - breaking the policy costs **25%**.
 
    So: **one commit per task card, pushed the same day**, by both authors.
+
+   **Retired on 9 Nov:** the TA and the professor confirmed at the mid-eval that the commit history
+   doesn't count for the project. There is no pacing and no per-day limit, and all commits may come
+   from one laptop. Every commit is pushed straight away to `main`, with no branches or pull requests
+   (`docs/TODO.md` §0.1).
 5. **No AI trailers in commits:** no `Co-Authored-By`, no `Claude-Session`, no "Generated with" (§4.5).
    AI use is disclosed the A1 way: a committed `claude_code_chat_history.md` plus a README paragraph.
 6. **TA mapping:** Sai Aditya. The TAs' list misspells the title ("Telling *Errors* Apart …") and
@@ -620,9 +630,10 @@ part of P0.2 (Neel: `docs/NEEL_SETUP.md` walks through it):
    If Neel uses a different email, change his line on both laptops.
 4. **Agent rules** (Appendix A, rule 5). Claude Code reads the committed `CLAUDE.md`, which imports
    `AGENTS.md`, so every session on either laptop starts with the rules loaded.
-   - An agent commits only on its owner's laptop, and only that owner's cards.
+   - An agent commits only under the identity of the laptop it runs on. (Until 9 Nov it also committed
+     only that owner's cards; from 9 Nov either of us may do any item, `docs/TODO.md`.)
    - It never passes `--no-verify`.
-   - Pull-request descriptions carry no "Generated with" line either.
+   - There are no pull requests (from 9 Nov, everything goes straight to `main`).
 5. **Before every push**, read the diff; you must be able to explain it in the viva (§9.5). After
    the push, this prints nothing:
    ```bash
@@ -632,6 +643,9 @@ part of P0.2 (Neel: `docs/NEEL_SETUP.md` walks through it):
 
 ---
 ## 5. Calendar (TA email of 7 Oct; mid-eval dates announced 20 Oct)
+
+> **Superseded on 9 Nov by `docs/TODO.md`** (one ordered list, no owners, no weekly schedule). This
+> section is kept as the record of how the work up to the mid-eval was planned.
 
 **Known.**
 - The project is approved; the mentor TA is **Sai Aditya**.
@@ -649,7 +663,8 @@ part of P0.2 (Neel: `docs/NEEL_SETUP.md` walks through it):
 
 Owners: **A** = Aakarsh (data + classical), **N** = Neel (modern). Gates are numbered Gate 1–4;
 "G0–G4" always means a section of Appendix G. If a gate fails, fix it before moving on. Every week
-has new cards, so each person commits at least twice a week (the course's commit-timeline rule).
+has new cards, so each person commits at least twice a week (the course's commit-timeline rule;
+retired on 9 Nov, see §4.1 item 4).
 
 | Week | Dates | Focus | Gate / milestone |
 |---|---|---|---|
@@ -907,6 +922,10 @@ has new cards, so each person commits at least twice a week (the course's commit
 ## 6. Task cards
 
 Owners: A = Aakarsh, N = Neel. Every card ends with "update `docs/STATUS.md`" and one commit.
+
+> **From 9 Nov:** the open cards are items in `docs/TODO.md`, in its order, and the owners no longer
+> apply. A card's steps and "Done when" still hold unless the TODO item changes them. Status is
+> tracked in `docs/TODO.md`, and `docs/STATUS.md` is frozen as of 9 Nov.
 Commit subjects follow `^(Add|Fix|Run) \d+\.\d+ ` where possible: imperative, ≤ 70 characters,
 naming the card.
 
@@ -1878,7 +1897,7 @@ About 7 GB in total; 22 GB were free on 8 Oct.
 | Q3 has small n (~16) | Wide CIs | Report per pairing; sign-flip test; claim only what p supports. A negative Q3 is an acceptable result |
 | SSL gives no gain | E12 curves overlap | That's a result: "on this data, supervision across circuits is enough" |
 | Partner availability or merge conflicts | — | Module ownership (§4.3). Shared modules (`evaluate.py`, `splits.py`, `ids.py`) are changed directly on `main`, no PR: pull first, run `tests/test_evaluate.py`, and say in the commit body what changed so the other person sees it on their next pull |
-| Commit-policy penalty | Commits bunched together | One commit per card, pushed the same day. `STATUS.md` shows the rhythm |
+| Commit-policy penalty | Commits bunched together | Retired on 9 Nov: the TA and the professor confirmed the commit history doesn't count for the project |
 | Too few wet laps for a test | < 10 wet laps per driver in most pair-seasons | E30 stays descriptive: the per-session table and the case studies |
 | The risk index only measures pace | `C` tracks lap time almost one for one; deleted laps don't score higher | Report `K` on its own and `risk` residualised on lap-time rank. A failed validation is a result |
 
@@ -2028,6 +2047,9 @@ Drive and link it from the README and the report's title page.
 
 ---
 ## Appendix A: `AGENTS.md` (copy verbatim into the repo)
+
+> The text below is the 7 Oct original. The repo's `AGENTS.md` is authoritative: rules 2 and 5 were
+> updated on 9 Nov (TODO list, no card ownership, push after every commit, `main` only).
 
 ```markdown
 # Rules for coding agents in this repository
