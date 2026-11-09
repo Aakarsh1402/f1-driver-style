@@ -1,4 +1,5 @@
-"""Teammate-masked head and the deep encoders: CNN, patch Transformer, InceptionTime-lite, SSL decoder (PLAN B5, B11, B11b, B12)."""
+"""Teammate-masked head and the deep encoders: CNN, patch Transformer, RNN (LSTM/GRU), InceptionTime-lite, SSL decoder
+(PLAN B5, B11, B11b, B12; the RNN is TODO T04)."""
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -42,6 +43,28 @@ class PatchTransformer(nn.Module):                   # ~635k params
         b = x.shape[0]
         z = x.unfold(2, self.p, self.p).permute(0, 2, 1, 3).reshape(b, self.T // self.p, -1)
         return self.emb(self.enc(self.proj(z) + self.pos).mean(1))
+    def forward(self, x):
+        return self.head(self.embed(x))
+
+
+class RNN(nn.Module):                                # M7: bidirectional LSTM or GRU, ~73k (LSTM) / ~60k (GRU) params at h 64
+    """A strided convolution turns the 1024 points into 256 steps of ~20 m (an RNN over all 1024 steps is ~6x slower
+    on the CPU, and its gradients have to cross 1024 steps), then a bidirectional LSTM or GRU reads the lap.
+    pool: "meanmax" = mean and max of the outputs over the lap; "last" = the forward state at the end and the
+    backward state at the start (the textbook RNN classifier, kept as the first attempt)."""
+    def __init__(self, cell="lstm", c_in=10, n_drivers=50, hidden=64, stem=4, pool="meanmax"):
+        super().__init__(); self.pool = pool
+        self.stem = (nn.Sequential(nn.Conv1d(c_in, 32, 2 * stem + 1, stride=stem, padding=stem), nn.BatchNorm1d(32),
+                                   nn.ReLU()) if stem > 1 else nn.Identity())
+        self.rnn = {"lstm": nn.LSTM, "gru": nn.GRU}[cell](32 if stem > 1 else c_in, hidden, batch_first=True,
+                                                          bidirectional=True)
+        self.emb = nn.Linear((4 if pool == "meanmax" else 2) * hidden, 64); self.head = DriverHead(64, n_drivers)
+    def embed(self, x):
+        o, h = self.rnn(self.stem(x).transpose(1, 2))   # o: (B, steps, 2 * hidden)
+        if self.pool == "last":
+            h = h[0] if isinstance(h, tuple) else h      # the LSTM also returns its cell state
+            return self.emb(torch.cat([h[0], h[1]], 1))  # forward state after the last step, backward after the first
+        return self.emb(torch.cat([o.mean(1), o.max(1).values], 1))
     def forward(self, x):
         return self.head(self.embed(x))
 

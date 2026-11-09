@@ -88,9 +88,9 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T02 | Macro-F1 in the evaluator, for every summary row | light | — | 1–2 h | todo | |
 | T03 | The pace baseline explained: per-pair table, pace gap, two stronger pace baselines | light | T02 | 2 h | todo | |
 | T03b | Fill the blank cells of the controls figure and table (V4, tables.md Table 2): code, quick, pilot | light | T03 | 2–3 h | todo | its two CNN runs go in T06's chain |
-| T04 | RNN encoders, bidirectional LSTM and GRU (M7): code, quick, pilot | light | — | 2 h | todo | |
-| T05 | RNN tuning on fold 0 | chain | T04 | ~3 h | todo | |
-| T06 | LSTM and GRU on unseen circuits; the Transformer without its 25-lap cap; T03b's two CNN runs | chain | T05, T03b | ~11 h | todo | |
+| T04 | RNN encoders, bidirectional LSTM and GRU (M7): code, quick, pilot | light | — | 2 h | doing (A) | code and quick done 9 Nov; pilots run first in `runs/chain_t05_t06.sh` |
+| T05 | RNN tuning on fold 0 | chain | T04 | ~3 h | doing (A) | in `runs/chain_t05_t06.sh`, started 9 Nov night |
+| T06 | LSTM and GRU on unseen circuits; the Transformer without its 25-lap cap; T03b's two CNN runs | chain | T05, T03b | ~11 h | doing (A) | LSTM, GRU and uncapped M2 in `runs/chain_t05_t06.sh`; T03b's CNN runs still to queue |
 | T07 | The "right type of Transformer" | light (chain if built) | T00 answer, T06 | 1 h (+ ~5 h) | todo | |
 | T08 | Lap weather table, wet-clean laps, the condition label | light | T01 | 2–3 h | todo | |
 | T09 | Weather-stratified classifiers, routed by the known condition (E30) | light + chain | T08 | ~4 h | todo | |

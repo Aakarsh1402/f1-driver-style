@@ -24,7 +24,7 @@ def masked_acc(model, data, idx):
 
 
 def train_supervised(model, data, tr_idx, va_idx, lr, seed=0, max_epochs=15, patience=2, fixed_epochs=None,
-                     warmup=False, log=print):
+                     warmup=False, log=print, clip=None):
     torch.manual_seed(seed); rng = np.random.default_rng(seed)
     opt = torch.optim.AdamW(model.parameters(), lr, weight_decay=1e-2)
     steps = max(1, len(tr_idx) // 256)
@@ -34,7 +34,10 @@ def train_supervised(model, data, tr_idx, va_idx, lr, seed=0, max_epochs=15, pat
         t0 = time.time(); perm = rng.permutation(tr_idx); tot = 0.0
         for k in range(0, len(perm), 256):
             x, y, m, _ = data.batch(perm[k:k + 256])
-            loss = masked_ce(model(x), y, m); opt.zero_grad(); loss.backward(); opt.step(); tot += loss.item() * len(y)
+            loss = masked_ce(model(x), y, m); opt.zero_grad(); loss.backward()
+            if clip:                                  # RNNs: cap the gradient norm (exploding gradients through time)
+                torch.nn.utils.clip_grad_norm_(model.parameters(), clip)
+            opt.step(); tot += loss.item() * len(y)
             if sched:
                 sched.step()
         acc = masked_acc(model, data, va_idx) if fixed_epochs is None else np.nan

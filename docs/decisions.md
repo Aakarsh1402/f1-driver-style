@@ -623,3 +623,19 @@ the date, what was decided, why, and who agreed.
 - **The TA can advise more than we used him.** Open questions to him are in TODO §2 (T00), and his
   answers go here, dated.
 - **Who:** Aakarsh (with Neel; feedback as we both remember it).
+
+## 2026-11-09: the RNN encoders (T04), and denormal floats on the CPU
+- **What:** `models.RNN` (M7): a stride-4 convolution (1024 points → 256 steps of ~20 m), then a
+  bidirectional LSTM or GRU, mean + max pooling over the steps, the 64-d embedding and the usual masked
+  head. `--model lstm|gru` in `20_supervised.py` (E04), with `--hidden`, `--stem` and `--pool`, and
+  gradient-norm clipping at 1.0 for the RNNs only. M2 also gets an `all_uncapped` variant (T06).
+- **Denormals:** `--pool last` (the final hidden states only) trained ~10× slower than mean + max
+  pooling: 3.0 s against 0.24 s per batch for the LSTM. The profiler put all of it in oneDNN's RNN
+  backward. When the gradient enters only at the ends of the lap, it shrinks over 256 steps into
+  denormal floats, which the CPU processes very slowly. `torch.set_flush_denormal(True)` brings `last`
+  to 0.24 s. It also speeds up `--stem 1` (23 → 7.5 s per quick epoch). It is set for the RNN runs only,
+  so M1, M2 and M1b stay bit-for-bit as run. The CNN's `--quick` output is identical before and after
+  the edit (val 0.5602, R single 0.509).
+- **Runs:** the pilots, the fold-0 tuning grid (T05) and the 5-fold E04 runs (T06) are queued in one
+  overnight chain on machine A, from this commit.
+- **Who:** Aakarsh.

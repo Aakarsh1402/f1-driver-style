@@ -3,7 +3,8 @@ one weight row per driver, trained with cross-entropy over the drivers of the la
 E07 = M1 retrained on channel subsets and other centrings; E23 = M1 on the 200-point grid; E05/E06 = E03 rescored
 on the clean-air and Q splits (no retraining). P5.5: E10 = M1 with the softmax over every driver of the lap's season
 instead of its team-session (T4), scored N-way by evaluate.summarise_nway. P5.4: E04 = the patch Transformer (M2,
---model transformer) and InceptionTime-lite (M1b, --model inception) with the same head, trainer and folds.
+--model transformer) and InceptionTime-lite (M1b, --model inception) with the same head, trainer and folds. TODO T04-T06:
+the bidirectional LSTM and GRU (M7-LSTM, M7-GRU, --model lstm|gru) in E04, and M2 without its lap cap (all_uncapped).
 
     python scripts/20_supervised.py --model cnn --exp E03 --subset pilot --quick    (fold 0, 3 sessions, 1 epoch)
     python scripts/20_supervised.py --model cnn --exp E03 --subset pilot            (compare with PLAN Appendix G3)
@@ -13,6 +14,9 @@ instead of its team-session (T4), scored N-way by evaluate.summarise_nway. P5.4:
     python scripts/20_supervised.py --model cnn --exp E03 --seed 1 --resume
     python scripts/20_supervised.py --model cnn --exp E10 --subset pilot            (P5.5; pilot: 26% of errors to the mate)
     python scripts/20_supervised.py --model transformer --exp E04 --tune            (P5.4: lr grid on fold 0 validation)
+    python scripts/20_supervised.py --model lstm --exp E04 --tune                   (T05: lr x hidden on fold 0 validation)
+    python scripts/20_supervised.py --model lstm --exp E04 --tune --lr 1e-3 --hidden 64 --pool last   (one check)
+    python scripts/20_supervised.py --model transformer --exp E04 --variant all_uncapped --resume      (T06)
 
 Each fold writes its prediction file (R and Q scored laps), runs/<exp>/hist_<variant>_f<k>_s<seed>.csv and the
 model weights; results/tables/<exp>_folds.csv keeps the best epoch and the cost per fold (E17 and E24 need them).
@@ -36,7 +40,7 @@ import matplotlib.pyplot as plt                                               # 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from f1style import evaluate as ev, laps as lp, plots, splits                 # noqa: E402
 from f1style.data_torch import LapData, cap_laps                              # noqa: E402
-from f1style.models import CNN, InceptionLite, PatchTransformer               # noqa: E402
+from f1style.models import CNN, RNN, InceptionLite, PatchTransformer          # noqa: E402
 from f1style.paths import RUNS, proc, results                                 # noqa: E402
 from f1style.train import pair_scores, predict, train_supervised              # noqa: E402
 
@@ -45,12 +49,19 @@ LR, WIDTH = 2e-3, 32                                  # the B13 recipe, kept aft
 # per driver-session (§3.8, P5.4; M2 is capped at 25 to fit the compute budget, §7.2)
 MODELS = {"cnn": dict(name="M1", lr=LR, grid=[(1e-3, 32), (1e-3, 64), (2e-3, 32), (2e-3, 64)], warmup=False, cap=None),
           "transformer": dict(name="M2", lr=5e-4, grid=[(2.5e-4, None), (5e-4, None)], warmup=True, cap=25),
-          "inception": dict(name="M1b", lr=2e-3, grid=[(1e-3, None), (2e-3, None)], warmup=False, cap=None)}
+          "inception": dict(name="M1b", lr=2e-3, grid=[(1e-3, None), (2e-3, None)], warmup=False, cap=None),
+          # TODO T04/T05: (lr, hidden) grid; gradient clipping at 1.0 for the RNNs only
+          "lstm": dict(name="M7-LSTM", lr=2e-3, grid=[(1e-3, 64), (1e-3, 128), (2e-3, 64), (2e-3, 128)], warmup=False,
+                       cap=None, clip=1.0),
+          "gru": dict(name="M7-GRU", lr=2e-3, grid=[(1e-3, 64), (1e-3, 128), (2e-3, 64), (2e-3, 128)], warmup=False,
+                      cap=None, clip=1.0)}
+RNNS = ("lstm", "gru")
 # LapData options per variant; channels are [speed, throttle, brake, gear, rpm] (§3.4)
 VARIANTS = {"all": {}, "speed": dict(channels=(0,)), "stb": dict(channels=(0, 1, 2)), "gear_rpm": dict(channels=(3, 4)),
-            "all_uncentred": dict(centring="none"), "team_centred": dict(centring="team"), "grid200": dict(grid=200)}
+            "all_uncentred": dict(centring="none"), "team_centred": dict(centring="team"), "grid200": dict(grid=200),
+            "all_uncapped": {}}                       # T06: M2 on every training lap (no 25-lap cap)
 DEFAULT = {"E03": ["all"], "E07": ["speed", "stb", "gear_rpm", "all", "all_uncentred", "team_centred"],
-           "E23": ["grid200"], "E10": ["all"], "E04": ["all"]}
+           "E23": ["grid200"], "E10": ["all"], "E04": ["all", "all_uncapped"]}
 # PLAN Appendix G3 (pilot subset): single-lap / same-lap pairs, for R, Q and R clean air; P5.3: stb near v1's 0.79
 G3 = {("E03", "all"): [(.924, .990), (.841, .909), (.918, .990)]}
 PILOT_STB = 0.79
@@ -65,6 +76,9 @@ ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--folds", default="0-4", help="e.g. 0-4 or 0,2")
 ap.add_argument("--lr", type=float, help="default: the model's chosen lr (MODELS)")
 ap.add_argument("--width", type=int, default=WIDTH)
+ap.add_argument("--hidden", type=int, default=64, help="RNN units per direction")
+ap.add_argument("--stem", type=int, default=4, help="RNN: stride of the convolution before it (1 = no stem)")
+ap.add_argument("--pool", choices=["meanmax", "last"], default="meanmax", help="RNN: how the lap's outputs are pooled")
 ap.add_argument("--tune", action="store_true", help="the §3.8 grid on fold 0's validation circuits; no test predictions")
 ap.add_argument("--resume", action="store_true", help="skip folds that already have a prediction file")
 args = ap.parse_args()
@@ -73,7 +87,12 @@ run_folds = [0] if args.quick or args.tune else (
     list(range(int(args.folds[0]), int(args.folds[-1]) + 1)) if "-" in args.folds else [int(k) for k in args.folds.split(",")])
 out = Path(tempfile.mkdtemp(prefix="f1q_")) if args.quick else results(args.subset)
 draws = 50 if args.quick else 1000
-M = MODELS[args.model]; model_name = M["name"]; args.lr = args.lr or M["lr"]
+M = MODELS[args.model]; model_name = M["name"]; lr_given = args.lr; args.lr = args.lr or M["lr"]
+if args.model in RNNS:
+    args.width = args.hidden                          # for the RNN, "width" in fit() and the fold table is the hidden size
+    # Gradients that shrink through 256 steps reach denormal floats, which the CPU handles ~10x slower (measured
+    # 9 Nov: --pool last took 3.0 s a batch, 0.24 s with this). RNNs only, so M1/M2/M1b stay bit-for-bit as run.
+    torch.set_flush_denormal(True)
 logf = None
 
 
@@ -122,7 +141,7 @@ def season_mask():
 def fit(k, variant, lr, width, tag, nway=False):
     """One model on fold k: returns (model, data, history, cost). nway: train and stop early on the season mask."""
     tr, va = train_val(k)
-    if M["cap"]:                                      # statistics then come from the capped training laps too
+    if M["cap"] and variant != "all_uncapped":        # statistics then come from the capped training laps too
         tr = cap_laps(laps, tr, M["cap"], seed=args.seed)
     data = LapData(laps, X, tr, drivers, seed=args.seed, **VARIANTS[variant])
     if nway:
@@ -131,16 +150,22 @@ def fit(k, variant, lr, width, tag, nway=False):
     x = data.batch(tr[:1])[0]; n = len(drivers)
     model = {"cnn": lambda: CNN(c_in=x.shape[1], n_drivers=n, width=width),
              "transformer": lambda: PatchTransformer(c_in=x.shape[1], n_drivers=n, T=x.shape[2]),
-             "inception": lambda: InceptionLite(c_in=x.shape[1], n_drivers=n)}[args.model]()
+             "inception": lambda: InceptionLite(c_in=x.shape[1], n_drivers=n),
+             "lstm": lambda: RNN("lstm", c_in=x.shape[1], n_drivers=n, hidden=width, stem=args.stem, pool=args.pool),
+             "gru": lambda: RNN("gru", c_in=x.shape[1], n_drivers=n, hidden=width, stem=args.stem, pool=args.pool)}[args.model]()
     t1 = time.time()
     model, hist = train_supervised(model, data, tr, va, lr, seed=args.seed, max_epochs=1 if args.quick else 15, warmup=M["warmup"],
+                                   clip=M.get("clip"),
                                    log=lambda h: log(f"{tag} epoch {h['epoch'] + 1} loss {h['loss']:.4f} "
                                                      f"val {h['val_acc']:.4f} {h['sec']:.0f} s"))
     best = int(hist.val_acc.idxmax())
-    cost = dict(fold=k, seed=args.seed, model=model_name, variant=variant, lr=lr, width=width if args.model == "cnn" else np.nan, n_train=len(tr),
+    cost = dict(fold=k, seed=args.seed, model=model_name, variant=variant, lr=lr,
+                width=width if args.model in ("cnn",) + RNNS else np.nan, n_train=len(tr),
                 n_val=len(va), best_epoch=best + 1, best_val_acc=round(hist.val_acc[best], 4), epochs=len(hist),
                 sec_per_epoch=round(hist.sec.mean(), 1), train_s=round(time.time() - t1),
                 params=sum(p.numel() for p in model.parameters()), ms_per_lap=round(ms_per_lap(model, data, tr), 3))
+    if args.model in RNNS:
+        cost.update(stem=args.stem, pool=args.pool)
     return model, data, hist, cost
 
 
@@ -167,15 +192,20 @@ def save_cost(exp, cost):
 
 
 if args.tune:
-    open_log("E03" if args.model == "cnn" else "E04", f"tune_{args.model}.txt"); res = []
-    for lr, width in M["grid"]:
-        tag = f"tune {model_name} lr {lr:g}" + (f" width {width}" if width else "")
+    # the model's grid; or, with --lr given, one extra point (T05's checks: --pool last, --stem 1) in its own file
+    grid = [(lr_given, args.width if args.model in ("cnn",) + RNNS else None)] if lr_given else M["grid"]
+    name = f"tune_{args.model}" + ("" if not lr_given else f"_lr{lr_given:g}_w{args.width}" + (
+        f"_{args.pool}_stem{args.stem}" if args.model in RNNS else ""))
+    open_log("E03" if args.model == "cnn" else "E04", f"{name}.txt"); res = []
+    for lr, width in grid:
+        tag = f"tune {model_name} lr {lr:g}" + (f" width {width}" if width else "") + (
+            f" pool {args.pool} stem {args.stem}" if args.model in RNNS else "")
         _, _, hist, cost = fit(0, "all", lr, width or WIDTH, tag)
         res.append(cost); log(f"{tag}: best val {cost['best_val_acc']} at epoch "
                               f"{cost['best_epoch']}, {cost['sec_per_epoch']} s/epoch, {cost['params']} params")
-    res = pd.DataFrame(res); res.to_csv(runs / f"tune_{args.model}.csv", index=False)
+    res = pd.DataFrame(res); res.to_csv(runs / f"{name}.csv", index=False)
     b = res.loc[res.best_val_acc.idxmax()]
-    log(f"chosen on fold-0 validation: lr {b.lr:g}" + (f", width {b.width:g}" if args.model == "cnn" else "") + f" ({b.best_val_acc}); record it in docs/decisions.md")
+    log(f"chosen on fold-0 validation: lr {b.lr:g}" + (f", width {b.width:g}" if args.model in ("cnn",) + RNNS else "") + f" ({b.best_val_acc}); record it in docs/decisions.md")
     sys.exit()
 
 
@@ -225,7 +255,9 @@ def pred_file(exp, variant, k):
 def run_exp(exp):
     open_log(exp)
     json.dump(dict(vars(args), drivers=drivers, git_commit=ev.git_commit()), open(runs / "config.json", "w"), indent=1)
-    variants = [v for v in DEFAULT[exp] if v in (args.variant or DEFAULT[exp])]
+    # E04's all_uncapped exists for M2 only (the other models were never capped), so it runs only when named
+    default = [v for v in DEFAULT[exp] if not (v == "all_uncapped" and (args.model != "transformer" or not args.variant))]
+    variants = [v for v in default if v in (args.variant or default)]
     for variant in variants:
         for k in run_folds:
             f = pred_file(exp, variant, k)
