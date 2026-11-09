@@ -29,6 +29,9 @@ rehearsals Sat 28 – Mon 30 Nov; final evaluation on or after Tue 1 Dec.
      edit a file the chain imports: `f1style/data_torch.py`, `models.py`, `train.py`, `evaluate.py`,
      `laps.py`, `paths.py` and `scripts/20_supervised.py`. A new file, docs, the report or the deck are
      always fine.
+   - **Items that edit one of those files,** so they wait until no chain is running: T02 (`evaluate.py`),
+     T03b steps 2–3 (`data_torch.py`, `models.py`, `20_supervised.py`), T07 if M2b is built (`models.py`),
+     T09 (`data_torch.py`) and T11 (`20_supervised.py`). Everything else may be coded during a chain.
    - At most one chain and one downloader per laptop at a time (AGENTS rule 13). A downloader and a chain
      may run together.
    - **Only if both laptops are working at once:** set the row to `doing (A)` or `doing (B)`, then commit
@@ -87,14 +90,15 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T01 | Fetch weather and race-control messages (2018–25), then the 2026 sessions | fetch | — | ~7 h in background | todo | |
 | T02 | Macro-F1 in the evaluator, for every summary row | light | — | 1–2 h | todo | |
 | T03 | The pace baseline explained: per-pair table, pace gap, two stronger pace baselines | light | T02 | 2 h | todo | |
-| T03b | Fill the blank cells of the controls figure and table (V4, tables.md Table 2): code, quick, pilot | light | T03 | 2–3 h | todo | its two CNN runs go in T06's chain |
-| T04 | RNN encoders, bidirectional LSTM and GRU (M7): code, quick, pilot | light | — | 2 h | doing (A) | code and quick done 9 Nov; pilots run first in `runs/chain_t05_t06.sh` |
-| T05 | RNN tuning on fold 0 | chain | T04 | ~3 h | doing (A) | in `runs/chain_t05_t06.sh`, started 9 Nov night |
-| T06 | LSTM and GRU on unseen circuits; the Transformer without its 25-lap cap; T03b's two CNN runs | chain | T05, T03b | ~11 h | doing (A) | LSTM, GRU and uncapped M2 in `runs/chain_t05_t06.sh`; T03b's CNN runs still to queue |
+| T03b | Fill the blank cells of the controls figure and table (V4, tables.md Table 2): code, quick, pilot | light | T03 | 2–3 h | todo | its two CNN runs go in the chain after `chain_t05_t06` |
+| T03c | Q7: E28's measure 3 (M1), now that E03 exists | light | — | 15 min | todo | promised on the mid-eval backup slide |
+| T04 | RNN encoders, bidirectional LSTM and GRU (M7): code, quick, pilot | light | — | 2 h | doing (A) | code and quick done 9 Nov; pilots done 9 Nov night (R single: LSTM 0.928, GRU 0.941), to commit |
+| T05 | RNN tuning on fold 0 | chain | T04 | ~5 h | doing (A) | in `runs/chain_t05_t06.sh`, started 9 Nov night; an epoch on fold 0 is 88 s at h 64, 193 s at h 128 (LSTM) |
+| T06 | LSTM and GRU on unseen circuits; the Transformer without its 25-lap cap; T03b's two CNN runs | chain | T05, T03b | ~11 h | doing (A) | LSTM, GRU and uncapped M2 in `runs/chain_t05_t06.sh`; T03b's CNN runs go in the next chain |
 | T07 | The "right type of Transformer" | light (chain if built) | T00 answer, T06 | 1 h (+ ~5 h) | todo | |
 | T08 | Lap weather table, wet-clean laps, the condition label | light | T01 | 2–3 h | todo | |
 | T09 | Weather-stratified classifiers, routed by the known condition (E30) | light + chain | T08 | ~4 h | todo | |
-| T10 | Track-temperature strata for dry laps (E31) | chain | T09 | ~2 h | todo | only if the TA wants it or time allows |
+| T10 | Track-temperature strata for dry laps (E31) | chain | T09 | ~2 h | todo | feedback 3 said "rain etc."; dropped only if the TA says rain alone was meant |
 | T11 | Q2: unseen circuit and future season (E16) | light + chain | — | ~1.5 h | todo | spec: PLAN P8.1 |
 | T12 | Q3: first-time pairings, pair transfer, stayers (E17–E19) | light + chain | — | ~6 h | todo | spec: PLAN P8.2 |
 | T13 | The 2026 lap table, the 2026 reset (E25), and VER–HAD | light + chain | T01, T12 | ~2.5 h | todo | spec: PLAN P1.5, P8.3 |
@@ -106,12 +110,12 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T19 | Q6: style drift (E27) | light | T12 | 3 h | todo | spec: PLAN P11.3 |
 | T20 | Q5: DTW nearest-neighbour probe (E15) | light | — | ~2 h | todo | spec: PLAN P4.5 |
 | T21 | Q5: the five-axis comparison (E24 cost table + summary) | light | T06, T15, T16 | 2 h | todo | |
-| — | **Cut line.** T22–T24 only if T00–T21 are done by Thu 19 Nov | | | | | |
+| — | **Cut line.** T22–T24 only if T00–T21 are done by Thu 19 Nov. (E14 and E26, the PLAN's optional extras, were dropped on 20 Oct: decisions.md.) | | | | | |
 | T22 | Triplet style embedding (E13) | chain | — | ~3 h | todo | spec: PLAN P7.3 |
 | T23 | Wet-race case studies | light | T09, T16, T18 | 4 h | todo | spec: PLAN P11.5 |
 | T24 | Team-ID CNN (E10 step 2) | chain | — | ~1.5 h | todo | spec: PLAN P5.5 step 2 |
 | — | **The final package** | | | | | |
-| T25 | Final seeds and the results tag | chain | T21 | ~8 h | todo | spec: PLAN P10.1 |
+| T25 | Final seeds and the results tag | chain | T21 | ~8 h | todo | spec: PLAN P10.1; E07 `stb` seeds 1–2 already queued in `runs/chain_t05_t06.sh` |
 | T26 | Final tables and figures | light | T25 | 4 h | todo | spec: PLAN P10.2 |
 | T27 | Final report | light | T26 | 2–3 days | todo | spec: PLAN P10.3 |
 | T28 | The final deck, built to explain itself | light | T26 | 2 days | todo | spec: PLAN P10.4 |
@@ -139,9 +143,10 @@ Send these together, in one message. Defaults until he answers are in brackets.
    from the timing data), and to send each lap to a dry or a wet classifier? Wet laps are few (about 9,700
    in 35 sessions), so is a dry model fine-tuned on wet laps an acceptable "wet classifier", next to one
    trained only on wet laps? Should dry laps also be split by track temperature?
-   *[Tyre-based label; both wet models; temperature split only if time allows.]*
-5. **Final evaluation.** Date, slot, length of the talk, and whether a written report is expected (page
-   limit?). *[15–16 slides, ~14 min plus questions; an 8–10 page report.]*
+   *[Tyre-based label; both wet models; dry laps also split by track temperature (T10).]*
+5. **Final evaluation.** Date, slot, length of the talk, whether a written report is expected (page
+   limit?), and whether a video is expected, as for the proposal. *[15–16 slides, ~14 min plus
+   questions; an 8–10 page report; no video unless asked.]*
 
 ---
 
@@ -157,6 +162,24 @@ Send these together, in one message. Defaults until he answers are in brackets.
 | — | (ours) The braking-zone features should have been on the slides | T17 (zone-feature figure F24), T28 |
 | — | (ours) We needed a whiteboard to explain things: the deck should explain itself | T28, T30 |
 | — | (ours) We couldn't define a same-lap pair on the spot | T28 (slide), T30 |
+| — | (ours) The mid-eval backup slide said E28's M1 measure "waits on E03" | T03c |
+
+### 3.1 The research questions, and where each is answered
+Q1–Q5 are from `research_questions.pdf` (8 Oct); Q6–Q9 were added on 14 Oct (PLAN P11). Each
+hypothesis's threshold, as written then, is scored in T21's scorecard.
+
+| Q | Question | Done before 9 Nov | Still to do |
+|---|---|---|---|
+| Q1 | Can a single lap tell two teammates apart? | E01–E03 (C0, C1 ×4, C2, M1 at 3 seeds), permutation tests | T02 (F1), T03 (the pace baseline), T04–T06 (RNN rows) |
+| Q1′ | … and is that signal really style? | E05, E06, E07, E10 (C2, M1), E23 (M1) | T03b (the blank control cells), T24 (team-ID CNN, below the cut), T25 (E07 `stb` seeds) |
+| Q2 | Tied to a circuit, or does it transfer? | T1 circuit folds for every model | T11 (E16: unseen circuit and future season) |
+| Q3 | Does style follow a driver into a new car? | `splits/t3.json`, the teammate graph | T12 (E17–E19), T13 (E25, the 2026 reset) |
+| Q4 | Where in a lap does style live? | E08 (zone features), E09 (eigen-zones, F-PCA) | T16 (E20), T17 (E21, E22, F3, F24), T20 (E15 DTW) |
+| Q5 | Classical or modern: which would we use? | E04 (M2 capped, M1b) | T05–T07 (RNNs, uncapped M2, Transformer type), T14 (E11), T15 (E12), T22 (E13, below the cut), T21 (E24, five axes, scorecard) |
+| Q6 | Does a driver's style drift? | — | T19 (E27) |
+| Q7 | Do long-term teammates converge? | E28 measures 1–2, F15 | T03c (measure 3, M1) |
+| Q8 | Is the faster teammate the more consistent one; how much risk per lap? | — | T18 (E29, validated with T01's race-control messages) |
+| Q9 | Is style more or less distinctive in the rain? | — | T01, T08, T09 (E30), T10 (E31), T23 (wet case studies, below the cut) |
 
 ---
 
@@ -374,6 +397,19 @@ table are rebuilt from `summary.csv`; M1's `--quick` is unchanged by the fusion 
 - `Add pace and corner-feature fusion options for the CNN (code, pilot)`;
 - after T06: `Add the CNN pace and corner-feature controls (E07, E08)`, with V4 and Table 2 rebuilt.
 
+### T03c. Q7: E28's measure 3, now that E03 exists (light, ~15 min)
+**Why.** P11.1 measures convergence three ways. Measure 3 (M1's single-lap accuracy per pair-season, read
+from E03's predictions with no retraining) was "pending E03" when E28 ran on 21 Oct, and the mid-eval
+backup slide said so. E03 has existed since 22 Oct.
+- `scripts/70_questions.py` already has the code (`m1` reads `E03__M1__*__s0`). Rerun
+  `python scripts/70_questions.py --exp E28` on the full data. It edits no chain-imported file, so it can
+  run during a chain (a few minutes of CPU).
+- Check: measures 1, 2 and 2b are unchanged to the printed digits; measure 3 has a slope for each of the
+  23 pairs that have measure 1, with its mean slope, CI and sign-test p; F15 is unchanged.
+- Note the result in decisions.md: does M1 agree with C1-LR that there is no clear convergence?
+
+**Commit + push:** `Add 11.1 the M1 measure to the teammate-convergence test`.
+
 ### T04. RNN encoders: bidirectional LSTM and GRU (M7) (light)
 **Why.** Feedback point 1. A lap is a sequence along the track. A recurrent network reads it in order and
 carries a state, so it can link one corner to another far down the lap.
@@ -456,13 +492,17 @@ accuracy as before the edit.
   CNN), to fit the compute;
 - this run tells us whether the cap, rather than the architecture, cost it its 3 points.
 
-**Chain** (`runs/chain_t06.sh`; each line `--folds 0-4 --seed 0 --resume`):
+**Chain** (each line `--folds 0-4 --seed 0 --resume`):
 1. E04 `M7-LSTM` at its T05 settings;
 2. E04 `M7-GRU` at its T05 settings;
 3. E04 `M2`, variant `all_uncapped` (no `cap_laps`, lr 2.5e-4 as tuned on 29 Oct). Time one epoch first;
    ~260 s is expected.
 4. E07 M1 `all_pace` and E08 M1 `all_zf` (T03b steps 2–3, E03's recipe).
-5. Then `copy_split` E05 (`R_clean_air`) and E06 (`Q`) for the three new E04 rows.
+5. Then `copy_split` E05 (`R_clean_air`) and E06 (`Q`) for **every** E04 row: M1b and the capped M2 as
+   well as the three new ones. Today E05.md and E06.md show only E03's M1, because `20_supervised.py`
+   copies from E03 alone; E04's own summary rows already carry the `R_clean_air` and `Q` splits.
+- Steps 1–3 run in `runs/chain_t05_t06.sh` (started 9 Nov night). Step 4 needs T03b's code, which edits
+  chain-imported files, so it goes in the next chain, together with step 5's code change.
 
 **Commits, one per experiment, pushing after each:**
 - `Add 5.7 LSTM and GRU on unseen circuits (E04 M7)`;
@@ -519,6 +559,11 @@ lap is driven, and neither uses the driver label.
    2018–25 sessions (label-free). Write the edges in decisions.md.
 5. Write `data/processed/lap_weather.csv.gz` and `data/processed/wet_laps.csv.gz` (`lap_uid, wet_clean,
    condition, tyre_class, push_k_wet`).
+6. Zone windows and the 10 zone features (B4b) for the wet-clean laps that aren't clean (P11.4). Today
+   `zone_features.csv.gz` covers the 151,100 clean laps only, while `X_lap.npy` and the lap features
+   already cover every relaxed lap. Use each session's existing zone set, and write
+   `data/processed/zone_features_wet.csv.gz`. T23's style part needs them (HUL at Silverstone 2025 has no
+   clean wet lap at all).
 
 **Checks** (in the commit body and decisions.md):
 - wet relaxed laps = 9,705 (measured today: R 6,709, Q 2,418, S 578);
@@ -605,7 +650,10 @@ run.
 **Explain:** what stratifying (one model per condition) buys and costs: data per model against fit to the
 condition. Fine-tuning as a prior towards the dry model. Why routing on a known covariate is legitimate.
 
-### T10. Track-temperature strata for dry laps (E31) (chain, ~2 h; only if the TA wants it or time allows)
+### T10. Track-temperature strata for dry laps (E31) (chain, ~2 h)
+- Feedback point 3 said "per condition (rain etc.)". Rain is T09; track temperature is the other
+  condition that changes how a car behaves and is known at test time. Drop T10 only if the TA says rain
+  alone was meant.
 - Dry laps only. The strata are the session-median track-temperature tertiles from T08.
 - Arms:
   - `dry` (from E30);
@@ -712,7 +760,12 @@ agreement between learned and hand-built corner importance`.
    - weather robustness (E30);
    - cost (E24).
    - One line per axis says which branch wins, and by how much.
-3. Every number comes from `summary.csv` or a results table (AGENTS rule 11).
+3. **The hypothesis scorecard,** `results/tables/hypotheses.md`: one row for each hypothesis in
+   `research_questions.pdf` (H1, H1′, H2, H3, H3′, H4, H5) and each PLAN §3.9 target, with the threshold
+   as written on 8 Oct, the measured number with its CI, the verdict (met, partly, not met, not run) and
+   the source row. Q6–Q9 rows give the sign-test p that §3.9 asks for. A cut experiment gets "not run",
+   never a blank. It feeds the report's results section and a deck slide.
+4. Every number comes from `summary.csv` or a results table (AGENTS rule 11).
 
 **Commit + push:** `Add 5.9 the five-axis comparison of the two branches`.
 
@@ -740,7 +793,8 @@ goes in decisions.md, and in the report's limitations.
 ### T25. Final seeds and the results tag (chain, ~8 h)
 - Spec: PLAN P10.1, with this list of seeds {1, 2}:
   - the main RNN (E04, from T05);
-  - E07 `stb` (E07 `all` is E03, which already has 3 seeds);
+  - E07 `stb` (E07 `all` is E03, which already has 3 seeds). Already queued in `runs/chain_t05_t06.sh`;
+    check its rows are there before rerunning;
   - E11 probe and fine-tune;
   - E17 M1, both variants;
   - E30 M1 `pooled`, `dry` and the chosen wet arm, if time allows.
@@ -751,11 +805,17 @@ goes in decisions.md, and in the report's limitations.
 ### T26. Final tables and figures (light)
 - Spec: PLAN P10.2. Every figure F1–F24 and every table is rebuilt from `results/` only, including the new
   F22 (pace), F23 (weather) and F24 (zone features).
+- The slide versions too, from `docs/VISUALS.md` §2: V7 (the trap), V8 (track maps), V9 (only if T22
+  ran), V10 (Q3 and 2026), V11 (drift and convergence), V12 (risk), V13 (the rain, only if T23 ran), V14
+  (learning curves). Rebuild the mid-eval V3, V4 and V6 with the new rows: the RNNs, the uncapped M2,
+  the F1 column and T03b's filled cells.
 
 **Commit + push:** `Add 10.2 final tables and figures`.
 
 ### T27. Final report (light, 2–3 days of writing)
-- Spec: PLAN P10.3 and §9.2, plus:
+- Spec: PLAN P10.3 and §9.2. Start from `report/midterm/report.md`, which was written in the final
+  report's section order for this purpose. Add:
+  - the hypothesis scorecard (T21) in the results section;
   - the RNN;
   - balanced accuracy and F1 side by side;
   - the pace-baseline breakdown (why 52%, and where lap time works);
@@ -797,7 +857,9 @@ and the TA both follow F1, so F1 examples (VER–TSU, LEC–SAI at Montréal) ca
    E30's result.
 8. **Folds by circuit** (the mid-eval diagram, reused).
 9. **Results:** T1 table with F1; controls; RNN against CNN against Transformer; Q2, Q3, Q4 (track maps),
-   Q5 (the five axes), Q6–Q9.
+   Q5 (the five axes), Q6–Q9. The figures are T26's V-versions, on the slides `docs/VISUALS.md` §2 assigns.
+10. **What we predicted on 8 Oct, and what we found:** T21's hypothesis scorecard, one line per
+    hypothesis.
 
 **Backup slides:**
 - one per method's theory (LR, LDA, SVM, RF, PCA, CNN, LSTM, GRU, attention, IG, the bootstrap, the
@@ -809,6 +871,8 @@ and the TA both follow F1, so F1 examples (VER–TSU, LEC–SAI at Montréal) ca
 - Render every slide to an image and check it: overflow, overlaps, legibility at projector size.
 - Export the PDF and open it.
 - Length as the TA says (question 5; default 15–16 slides, ~14 min).
+- A video only if the TA asks for one (question 5): 6–8 min narrated over this deck, linked from the README
+  (PLAN §9.4).
 
 **The no-whiteboard test** (part of T30): each of us presents the other's half once using only the slides.
 Every moment where one of us reached for a pen becomes a slide or a backup.
@@ -830,7 +894,7 @@ Every moment where one of us reached for a pen becomes a slide or a backup.
   - README with the results summary, the reproduction steps and the AI-usage paragraph;
   - `claude_code_chat_history.md` exported the A1 way;
   - delete `docs/NEEL_SETUP.md`;
-  - a fresh clone plus `--quick` for every script;
+  - a fresh clone plus `--quick` for every script, on the laptop that didn't run the chains;
   - the `git log` trailer check returns nothing.
 
 **Commit + push:** `Finalise README, reproduction steps and AI usage record`.
@@ -843,7 +907,7 @@ About **60 h of CPU** in all.
 
 | item | what runs | estimate |
 |---|---|---|
-| T05 | 8–10 RNN runs on fold 0 | ~3 h |
+| T05 | 8–10 RNN runs on fold 0 | ~5 h (measured: LSTM h 64 13 min, h 128 ~35 min) |
 | T06 | LSTM, GRU and uncapped M2, 5 folds each; CNN + pace and CNN + zones | ~11 h |
 | T07 | M2b, only if built | ~5 h |
 | T09 | M1 pooled and dry, plus the small arms | ~3–4 h |
