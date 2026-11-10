@@ -639,3 +639,58 @@ the date, what was decided, why, and who agreed.
 - **Runs:** the pilots, the fold-0 tuning grid (T05) and the 5-fold E04 runs (T06) are queued in one
   overnight chain on machine A, from this commit.
 - **Who:** Aakarsh.
+
+## 2026-11-10: the RNNs, piloted, tuned on fold 0 and run on 5 folds (T04–T06)
+- **Pilots** (seed 0, pilot subset; Appendix G has no reference). R single / R pairs / Q single:
+  LSTM 0.928 / 0.979 / 0.825; GRU 0.941 / 0.985 / 0.829; the CNN's pilot is 0.924 / 0.990 / 0.841.
+  Both clear the chain's 0.80 guard.
+- **Fold-0 tuning** (T05; fold 0's validation circuits only, 97,159 training and 12,403 validation
+  laps; stem 4 and mean + max pooling unless the row says otherwise):
+
+  | cell | lr | hidden | pool | stem | best val | best epoch | s/epoch | params |
+  |---|---|---|---|---|---|---|---|---|
+  | LSTM | 1e-3 | 64 | meanmax | 4 | 0.9270 | 7 | 87.6 | 72,352 |
+  | LSTM | 1e-3 | 128 | meanmax | 4 | 0.9326 | 8 | 193.1 | 204,448 |
+  | LSTM | **2e-3** | **64** | meanmax | 4 | **0.9378** | 7 | 93.1 | 72,352 |
+  | LSTM | 2e-3 | 128 | meanmax | 4 | 0.9394 | 10 | 198.5 | 204,448 |
+  | LSTM | 2e-3 | 64 | last | 4 | 0.9008 | 9 | 78.8 | 64,160 |
+  | LSTM | 2e-3 | 64 | meanmax | 1 | 0.9437 | 10 | 308.4 | 58,112 |
+  | GRU | 1e-3 | 64 | meanmax | 4 | 0.9315 | 8 | 119.8 | 59,808 |
+  | GRU | 1e-3 | 128 | meanmax | 4 | 0.9326 | 9 | 243.3 | 162,976 |
+  | GRU | **2e-3** | **64** | meanmax | 4 | **0.9359** | 6 | 104.6 | 59,808 |
+  | GRU | 2e-3 | 128 | meanmax | 4 | 0.9398 | 7 | 242.8 | 162,976 |
+  | GRU | 2e-3 | 64 | last | 4 | 0.9136 | 11 | 107.4 | 51,616 |
+
+  - The rule (best validation; within 0.005 the cheaper) picked lr 2e-3, hidden 64 for both: hidden 128
+    was 0.0016 (LSTM) and 0.0039 (GRU) better at 2.1–2.3× the time per epoch.
+  - The textbook classifier (`last`: the two final states only) loses 2–4 points. It stays in the report
+    as the first attempt.
+  - **Open, for us:** the LSTM with no stem (all 1024 steps) is 0.006 above the stem-4 LSTM, just past
+    the 0.005 noise band, at 3.3× the time per epoch. Strictly the rule says it should get the 5-fold run
+    (~4 h). The GRU had no stem-1 check (T05 ran it for the better cell on fold 0 only).
+  - **Open, for us: the main RNN** (seeds 1–2 in T25). T05's rule, fold-0 validation, gives the LSTM
+    (0.9378 against 0.9359), a gap well inside the noise. The mean best-validation accuracy over all 5
+    folds' validation circuits (still no test data) gives the GRU, 0.9483 against 0.9415 (per fold: GRU
+    0.936, 0.962, 0.941, 0.956, 0.946; LSTM 0.938, 0.952, 0.930, 0.949, 0.939). Proposal: use the 5-fold
+    validation mean, so the GRU.
+- **5 folds, seed 0, T1 test** (`summary.csv`, circuit-bootstrap 95% CIs):
+
+  | model | R single | R pairs | Q single | R clean air |
+  |---|---|---|---|---|
+  | M7-GRU | 0.943 [0.936, 0.950] | 0.986 | 0.872 [0.862, 0.881] | 0.943 |
+  | M7-LSTM | 0.935 [0.929, 0.942] | 0.982 | 0.863 [0.853, 0.872] | 0.935 |
+  | M1 CNN, seed 0 | 0.930 [0.921, 0.940] | 0.986 | 0.861 [0.849, 0.873] | 0.929 |
+  | M1b InceptionTime-lite | 0.915 | 0.985 | 0.848 | 0.913 |
+  | M2 Transformer (25-lap cap) | 0.899 | 0.968 | 0.829 | 0.895 |
+
+  - The GRU is about a point above the CNN on R and Q single laps (the CNN over 3 seeds is 0.932 ±
+    0.002). The marginal CIs overlap, so the claim needs the paired circuit-bootstrap difference, which
+    T21 computes. On same-lap pairs the two are level (0.986).
+  - Training time for 5 folds: LSTM 68 min (88 s/epoch), GRU 90 min (119 s/epoch), against 8–14 min
+    per fold for the CNN.
+- **E07 `stb` seed 1** (T25): R single 0.864 [0.856, 0.873], against 0.844 at seed 0. That is a 2-point
+  seed spread, ten times E03's ±0.002, so the car-agnostic CNN is seed-sensitive. Seed 2 has folds 0–3.
+- **The chain was stopped by hand at 09:30 on 10 Nov** (the laptop had to go in a bag). Left to run:
+  E07 `stb` seed 2 fold 4 (it has no prediction file, so `--resume` redoes it) and M2 `all_uncapped`.
+  Restart from the repo root with the command in the header of `runs/chain_t05_t06.sh`; every finished
+  step is skipped.

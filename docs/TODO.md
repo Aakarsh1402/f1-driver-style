@@ -92,9 +92,9 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T03 | The pace baseline explained: per-pair table, pace gap, two stronger pace baselines | light | T02 | 2 h | todo | |
 | T03b | Fill the blank cells of the controls figure and table (V4, tables.md Table 2): code, quick, pilot | light | T03 | 2–3 h | todo | its two CNN runs go in the chain after `chain_t05_t06` |
 | T03c | Q7: E28's measure 3 (M1), now that E03 exists | light | — | 15 min | todo | promised on the mid-eval backup slide |
-| T04 | RNN encoders, bidirectional LSTM and GRU (M7): code, quick, pilot | light | — | 2 h | doing (A) | code and quick done 9 Nov; pilots done 9 Nov night (R single: LSTM 0.928, GRU 0.941), to commit |
-| T05 | RNN tuning on fold 0 | chain | T04 | ~5 h | doing (A) | in `runs/chain_t05_t06.sh`, started 9 Nov night; an epoch on fold 0 is 88 s at h 64, 193 s at h 128 (LSTM) |
-| T06 | LSTM and GRU on unseen circuits; the Transformer without its 25-lap cap; T03b's two CNN runs | chain | T05, T03b | ~11 h | doing (A) | LSTM, GRU and uncapped M2 in `runs/chain_t05_t06.sh`; T03b's CNN runs go in the next chain |
+| T04 | RNN encoders, bidirectional LSTM and GRU (M7): code, quick, pilot | light | — | 2 h | done | pilot R single: LSTM 0.928, GRU 0.941 (CNN 0.924) |
+| T05 | RNN tuning on fold 0 | chain | T04 | ~5 h | done | lr 2e-3, h 64 for both; `last` −3 pts; open: LSTM stem 1 (+0.006) and the main RNN (decisions 10 Nov) |
+| T06 | LSTM and GRU on unseen circuits; the Transformer without its 25-lap cap; T03b's two CNN runs | chain | T05, T03b | ~11 h | doing (A) | R single GRU 0.943, LSTM 0.935 (CNN 0.930). Chain stopped 10 Nov 09:30: restart it for E07 stb s2 fold 4 and uncapped M2; T03b's CNN runs go in the next chain |
 | T07 | The "right type of Transformer" | light (chain if built) | T00 answer, T06 | 1 h (+ ~5 h) | todo | |
 | T08 | Lap weather table, wet-clean laps, the condition label | light | T01 | 2–3 h | todo | |
 | T09 | Weather-stratified classifiers, routed by the known condition (E30) | light + chain | T08 | ~4 h | todo | |
