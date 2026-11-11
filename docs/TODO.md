@@ -89,8 +89,8 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T00 | Send the TA the questions in §2 | human | — | 10 min | todo | |
 | T01 | Fetch weather and race-control messages (2018–25), then the 2026 sessions | fetch | — | ~7 h in background | blocked | F1's API needs an F1TV Access sign-in since Oct 2026 (decisions 11 Nov); Aakarsh signs in ~12 Nov; fetch code written, kept in `git stash` ("T01 fetch code") and `runs/T01_fetch_code.patch` until it has run |
 | T02 | Macro-F1 in the evaluator, for every summary row | light | — | 1–2 h | done | C0 0.501, C1-LR 0.872, M1 0.930; single and pairs unchanged (11 Nov) |
-| T03 | The pace baseline explained: per-pair table, pace gap, two stronger pace baselines | light | T02 | 2 h | todo | |
-| T03b | Fill the blank cells of the controls figure and table (V4, tables.md Table 2): code, quick, pilot | light | T03 | 2–3 h | todo | its two CNN runs go in the chain after `chain_t05_t06` |
+| T03 | The pace baseline explained: per-pair table, pace gap, two stronger pace baselines | light | T02 | 2 h | done | 11 Nov: `E01_pace.md`, F22; R single C0 pace3 0.540, pace_adj 0.538 (lap time 0.520); the facts reproduce, the gap IQR is 0.06–0.28 s (decisions 11 Nov) |
+| T03b | Fill the blank cells of the controls figure and table (V4, tables.md Table 2): code, quick, pilot | light | T03 | 2–3 h | doing (A) | steps 1 and 4 on full data 11 Nov: C1-LR grid1024 / grid200 0.872 / 0.854, C2 0.839 / 0.820, C2 lap time 0.527. Left: the two CNN runs (steps 2–3) in the next chain, then V4 and Table 2 |
 | T03c | Q7: E28's measure 3 (M1), now that E03 exists | light | — | 15 min | done | M1 agrees: no clear convergence (slope −0.001, 10 of 23 < 0, p = 0.68) |
 | T04 | RNN encoders, bidirectional LSTM and GRU (M7): code, quick, pilot | light | — | 2 h | done | pilot R single: LSTM 0.928, GRU 0.941 (CNN 0.924) |
 | T05 | RNN tuning on fold 0 | chain | T04 | ~5 h | done | lr 2e-3, h 64 for both; `last` −3 pts; open: LSTM stem 1 (+0.006) and the main RNN (decisions 10 Nov) |

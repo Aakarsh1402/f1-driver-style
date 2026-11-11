@@ -822,3 +822,45 @@ the date, what was decided, why, and who agreed.
 - **The pilot** has F1 only for the models whose pilot prediction files are on this laptop (the classical
   ones and the RNNs). The pilot CNN, M2 and M1b files are on machine B; their pilot rows keep single and
   pairs only.
+
+## 2026-11-11: the pace baselines, and the grid and lap-time controls (T03; T03b steps 1 and 4)
+- Run from f84e85f (`runs/chain_t03_t12.sh`, 19:17–19:24), full data, then the pilot. That's 81 new rows in
+  each `summary.csv` (E01, E05, E06, E23). No old row moved, and the old rows keep their old stamps.
+- **T03, R single [95% CI] / same-lap pairs / macro-F1:**
+
+  | baseline | R |
+  |---|---|
+  | C0 lap time (`style`) | 0.520 [0.517, 0.525] / 0.589 / 0.501 |
+  | C0 `pace3` (lap time, top and mean speed) | 0.540 [0.533, 0.549] / 0.597 / 0.534 |
+  | C0 `pace_adj` (lap time after the per-session fuel and tyre fit) | 0.538 [0.533, 0.543] / 0.586 / 0.520 |
+  | C2 `lap_time` (global masked LR, T03b step 4) | 0.527 [0.523, 0.532] / 0.587 / 0.509 |
+
+  - Better pace baselines move C0 by 2 points. Removing fuel, tyre age and compound doesn't rescue lap
+    time, because most teammates are too close in pace.
+  - `pace_adj` does help where the gap is big: TSU–VER 2025 goes from 0.660 to 0.830 single-lap.
+- **The facts in TODO T03 reproduce** in `E01_pace.md`, computed by the script: SD 0.89 s, ρ = 0.71,
+  3 of 86 pair-seasons at 0.60 or more, 24 below 0.5, and the four big-gap rows to three decimals.
+  - One difference: the TODO said "most teammate gaps are 0.1–0.4 s". The interquartile range of
+    |gap| over the 86 pair-seasons is 0.06–0.28 s, and that's what the table states. The gaps are
+    smaller than the TODO said, which only makes the point stronger.
+- **F22:** the LEC–SAI 2023 and NOR–PIA 2024 labels sit on dots in the crowded left part. I'll move them in
+  T26 if F22 goes into the report.
+- **T03b step 1, the 12 features on the grid (E23), R single:**
+
+  | | raw ~4 Hz samples | 1024-point grid | 200-point grid |
+  |---|---|---|---|
+  | C1-LR | 0.872 (E01) | 0.872 | 0.854 |
+  | C2 | 0.836 (E02) | 0.839 | 0.820 |
+  | M1 | – | 0.930 (E03) | 0.866 |
+
+  - Computing the features on the 1024-point grid instead of the raw samples changes nothing.
+  - Going to 200 points costs the classical models about 2 points, and the CNN 6.
+- **T03b step 4:** C2 on lap time alone gets 0.527, against C0's 0.520. The M1 cell is "n/a (shared
+  baseline)" by design.
+- **Pilot** (no Appendix G reference, so recorded here), R single:
+  - C0 pace3 0.534 and pace_adj 0.551;
+  - C2 lap time 0.531;
+  - C1-LR grid1024 / grid200 0.848 / 0.842;
+  - C2 grid1024 / grid200 0.830 / 0.824.
+- **No pilot `E01_pace.md`.** It needs M1's pilot prediction files, which are on machine B, so
+  `60_tables.py --subset pilot` stops at that table. The full-data table is unaffected.
