@@ -42,21 +42,24 @@ LADDER = [("lap time only (C0)", "E01", "C0", "style", "base"), ("logistic regre
           ("eigen-braking-zones (C3)", "E09", "C3", "pca8", "cl"), ("1D CNN (M1)", "E03", "M1", None, "mo"),
           ("patch Transformer (M2)", "E04", "M2", None, "mo"), ("InceptionTime-lite (M1b)", "E04", "M1b", None, "mo")]
 COLOR = {"cl": plots.CLASSICAL, "mo": plots.MODERN, "base": plots.BASE}
-# V4: groups of (label, C1-LR key, M1 key); a key is (exp, model, variant, split)
+# V4: groups of (label, C1-LR key, M1 key); a key is (exp, model, variant, split), or a string for a cell that is empty
+# by design (drawn as "n/a"). A key whose run is missing is an error, never a blank (T03b).
 CONTROLS = [
     ("Reference", [("All 12 lap features", ("E01", "C1-LR", "style", "R"), ("E03", "M1", None, "R"))]),
     ("Take information away", [
         ("Pedals only", ("E07", "C1-LR", "pedal", "R"), ("E07", "M1", "stb", "R")),
         ("Gears and RPM only", ("E07", "C1-LR", "gear_rpm", "R"), ("E07", "M1", "gear_rpm", "R")),
         ("No session centring", ("E07", "C1-LR", "style_uncentred", "R"), ("E07", "M1", "all_uncentred", "R")),
-        ("200 points instead of 1024", None, ("E23", "M1", "grid200", "R"))]),
+        ("200 points instead of 1024", ("E23", "C1-LR", "grid200", "R"), ("E23", "M1", "grid200", "R"))]),
     ("Change the test", [
         ("Clean-air laps only", ("E05", "C1-LR", "style", "R_clean_air"), ("E05", "M1", None, "R_clean_air")),
         ("Trained on races, tested on qualifying", ("E06", "C1-LR", "style", "Q"), ("E06", "M1", None, "Q"))]),
     ("Add information", [
-        ("+ pace (lap time, speeds)", ("E07", "C1-LR", "style_pace", "R"), None),
-        ("+ corner features", ("E08", "C1-LR", "style_zf", "R"), None)]),
-    ("Baseline", [("Lap time only", ("E01", "C0", "style", "R"), None)])]
+        ("+ pace (lap time, speeds)", ("E07", "C1-LR", "style_pace", "R"), ("E07", "M1", "all_pace", "R")),
+        ("+ corner features", ("E08", "C1-LR", "style_zf", "R"), ("E08", "M1", "all_zf", "R"))]),
+    ("Baseline", [("Lap time only", ("E01", "C0", "style", "R"), "n/a"),
+                  ("Lap time, top and mean speed", ("E01", "C0", "pace3", "R"), "n/a"),
+                  ("Lap time corrected for fuel and tyres", ("E01", "C0", "pace_adj", "R"), "n/a")])]
 HIGHLIGHT = ["FER_LEC_SAI", "MER_HAM_RUS", "HAA_HUL_MAG"]          # V3: the easy end, the middle, the hard end
 V2_RACE, V2_PAIRS = "2023_08_R", ["2023_FER_LEC_SAI", "2023_HAA_HUL_MAG"]   # V2: an easy and a hard pair
 # V5: hand-placed labels for the crowded middle of the 2024 plane, (dx, dy) in points, ha, va; others go
@@ -190,15 +193,16 @@ def v4_controls():
     labels, y, plotted = [], 0, []
     have_m1 = False
     for group, rows in CONTROLS:
-        shown = [(lab, kc, km) for lab, kc, km in rows
-                 if any(k and ev.report_row(S, *k) is not None for k in (kc, km))]
-        if not shown:
-            continue
         labels.append((y, group, True)); y += 1
-        for lab, kc, km in shown:
-            for k, color, dy in [(kc, plots.BASE if kc and kc[1] == "C0" else plots.CLASSICAL, 0),
-                                 (km, plots.MODERN, 0.28)]:
-                r = ev.report_row(S, *k) if k else None
+        for lab, kc, km in rows:
+            for k, color, dy in [(kc, plots.BASE if kc[1] == "C0" else plots.CLASSICAL, 0), (km, plots.MODERN, 0.28)]:
+                if isinstance(k, str):                # empty by design: say so where M1's number would be
+                    ax.text(1.15, y + dy, k, transform=ax.get_yaxis_transform(), va="center", ha="left",
+                            color=plots.INK3, fontsize=sz["note"])
+                    continue
+                r = ev.report_row(S, *k)
+                if r is None:
+                    raise SystemExit(f"V4: no summary.csv row for {k}; run that experiment first")
                 if r is not None:
                     plots.dot_ci(ax, y + dy, r.value, r.ci_lo, r.ci_hi, color, size=9 if slide else 5)
                     plotted.append((k, ax.lines[-1].get_xdata()[0]))
@@ -235,6 +239,11 @@ def v4_controls():
     for k, x in plotted:                             # every dot is the summary.csv number, row by row
         assert x == ev.report_row(S, *k).value, k
     print(f"V4: {len(plotted)} dots checked against summary.csv")
+    g = ev.report_row(S, "E23", "C1-LR", "grid1024", "R")       # the note that separates the two grid effects
+    if slide and g is not None:
+        fig.text(0.36, 0.035, f"C1-LR on features from the 1024-point grid: {g.value:.3f} (raw ~4 Hz samples: "
+                 f"{ev.report_row(S, 'E01', 'C1-LR', 'style', 'R').value:.3f}), so the 200-point row measures the "
+                 "coarser grid, not the grid itself.", fontsize=10, color=plots.INK3)
     save(fig, "V4_controls")
 
 

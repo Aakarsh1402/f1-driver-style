@@ -33,7 +33,9 @@ T1_ROWS = [("C0: lap time only", "E01", "C0", "style"), ("C1-LR", "E01", "C1-LR"
            ("C1-LR + zone features", "E08", "C1-LR", "style_zf"), ("C2 + zone features", "E08", "C2", "style_zf"),
            ("C3: eigen-braking-zones", "E09", "C3", "pca8"), ("M1: 1D CNN", "E03", "M1", None),
            ("M2: patch Transformer", "E04", "M2", None), ("M1b: InceptionTime-lite", "E04", "M1b", None)]
-# (condition, what it rules out, C1-LR, C2, M1), each (exp, model, variant, split) or None
+# (condition, what it rules out, C1-LR, C2, M1): each cell is (exp, model, variant, split), or a string for a cell that
+# is empty by design ("n/a ..."). A tuple whose run is missing is an error, never a blank (T03b).
+NA_BASE, NA_PAIR = "n/a (shared baseline)", "n/a (a per-pair pace baseline)"
 CONTROL_ROWS = [
     ("All 12 lap features (reference)", "–", ("E01", "C1-LR", "style", "R"), ("E02", "C2", "style", "R"),
      ("E03", "M1", None, "R")),
@@ -48,10 +50,17 @@ CONTROL_ROWS = [
     ("No session centring", "– (what centring is worth)", ("E07", "C1-LR", "style_uncentred", "R"),
      ("E07", "C2", "style_uncentred", "R"), ("E07", "M1", "all_uncentred", "R")),
     ("+ pace (lap time, top and mean speed)", "– (what pace adds)", ("E07", "C1-LR", "style_pace", "R"),
-     ("E07", "C2", "style_pace", "R"), None),
-    ("+ corner features", "–", ("E08", "C1-LR", "style_zf", "R"), ("E08", "C2", "style_zf", "R"), None),
-    ("200 points instead of 1024", "– (what the finer grid is worth)", None, None, ("E23", "M1", "grid200", "R")),
-    ("Lap time only (pace baseline)", "–", ("E01", "C0", "style", "R"), None, None)]
+     ("E07", "C2", "style_pace", "R"), ("E07", "M1", "all_pace", "R")),
+    ("+ corner features", "–", ("E08", "C1-LR", "style_zf", "R"), ("E08", "C2", "style_zf", "R"),
+     ("E08", "M1", "all_zf", "R")),
+    ("Lap features from the 1024-point grid", "– (grid against raw ~4 Hz samples)", ("E23", "C1-LR", "grid1024", "R"),
+     ("E23", "C2", "grid1024", "R"), "n/a (M1's own input: the reference row)"),
+    ("200 points instead of 1024", "– (what the finer grid is worth)", ("E23", "C1-LR", "grid200", "R"),
+     ("E23", "C2", "grid200", "R"), ("E23", "M1", "grid200", "R")),
+    ("Lap time only (pace baseline; C1-LR column = C0)", "–", ("E01", "C0", "style", "R"), ("E01", "C2", "lap_time", "R"),
+     NA_BASE),
+    ("Lap time, top and mean speed (C0 pace3)", "–", ("E01", "C0", "pace3", "R"), NA_PAIR, NA_BASE),
+    ("Lap time corrected for fuel and tyres (C0 pace_adj)", "–", ("E01", "C0", "pace_adj", "R"), NA_PAIR, NA_BASE)]
 # E05/E06 are other experiments' rows for one split, copied (evaluate.copy_split), so a re-summary must copy them again
 RESCORED = {"E05": ("R_clean_air", ["E01", "E02", "E03"]), "E06": ("Q", ["E01", "E02", "E03"])}
 # F5 / per-pair table columns: (short name, exp, model, variant)
@@ -136,6 +145,14 @@ def nway_table(summary, exp):
 
 
 lookup = ev.summary_row
+
+
+def control_row(S, key):
+    """A controls cell's summary row; a missing run is an error, so a blank never stands for a result (T03b)."""
+    r = ev.report_row(S, *key)
+    if r is None:
+        raise SystemExit(f"Table 2: no summary.csv row for {key}; run that experiment first (n/a cells are strings)")
+    return r
 
 
 def ci(r):
@@ -265,9 +282,8 @@ def mid_tables(root, S, laps, subset):
           "reference.", "",
           "| condition | what it rules out | C1-LR | C2 | M1 | source |", "|---|---|---|---|---|---|"]
     for label, rules, *keys in CONTROL_ROWS:
-        cells = [ci(ev.report_row(S, *k)) if k else "–" for k in keys]
-        src = (", ".join(sorted({k[0] for k, cell in zip(keys, cells) if k and cell != "–"}))
-               or ", ".join(sorted({k[0] for k in keys if k})) + " (pending)")
+        cells = [k if isinstance(k, str) else ci(control_row(S, k)) for k in keys]
+        src = ", ".join(sorted({k[0] for k in keys if not isinstance(k, str)}))
         L.append(f"| {label} | {rules} | " + " | ".join(cells) + f" | {src} |")
     L += ["", "## Table 3: is it the car? (E10, T4)", "",
           "One model over every driver of the season, not just the two teammates. If a driver were recognised by "

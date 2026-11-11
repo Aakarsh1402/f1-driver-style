@@ -5,13 +5,16 @@ E09 = eigen-braking-zones (C3): PCA on the zone windows, then per-pair LR on eac
 P5.5 (classical half): E10 = C2's unmasked analogue on T4, one multinomial LR over every driver, scored N-way.
 TODO T03: E01 also has two stronger pace baselines, model C0 with variants pace3 (lap time, top and mean speed) and
 pace_adj (lap time corrected for fuel and tyres); the original C0 keeps the variant name style.
+TODO T03b: E01 C2 on the lap time alone (variant lap_time); E23 = C1-LR and C2 on the 12 lap features recomputed from
+the lap's 1024-point grid and from its 200-point resample (variants grid1024, grid200), next to M1 at 200 points.
 
     python scripts/10_classical.py --exp E01 E02 E05 E06 E07 --subset pilot   (compare with PLAN Appendix G3)
     python scripts/10_classical.py --exp E01 E02 E05 E06 E07                  (full data)
     python scripts/10_classical.py --exp E08 E09                              (needs 02_build_dataset.py --zones)
     python scripts/10_classical.py --exp E10                                  (N-way; summarised by summarise_nway)
     python scripts/10_classical.py --exp E01 E02 --subset pilot --quick   (fold 0, 50 draws, nothing kept)
-    python scripts/10_classical.py --exp E01 --pace                       (T03: only the two new pace baselines)
+    python scripts/10_classical.py --exp E01 --pace                       (T03/T03b: only the new pace baselines)
+    python scripts/10_classical.py --exp E23                              (T03b: features from the grids)
 """
 import argparse
 import sys
@@ -32,8 +35,9 @@ import matplotlib.pyplot as plt                                               # 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from f1style import evaluate as ev, laps as lp, splits, zones as zn          # noqa: E402
+from f1style.data_torch import resample                                       # noqa: E402
 from f1style.classical import c2_scores, centre, fit_c2, fit_pair_models, teammate_mask   # noqa: E402
-from f1style.features import GEAR_RPM, PACE, PEDAL, STYLE                                            # noqa: E402
+from f1style.features import GEAR_RPM, PACE, PEDAL, STYLE, lap_features                              # noqa: E402
 from f1style.paths import proc, results                                       # noqa: E402
 
 LAMBDAS = (0.0, 1e-5, 1e-4, 1e-3)                    # PLAN §3.8
@@ -48,7 +52,8 @@ PCS = [f"pc{j}" for j in range(1, 9)]                # E09: each lap's mean scor
 PACE_VARIANTS = {"pace3": PACE, "pace_adj": ["lap_time_adj"]}                  # T03: C0's two stronger versions
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--exp", nargs="+", choices=["E01", "E02", "E05", "E06", "E07", "E08", "E09", "E10"], required=True)
+ap.add_argument("--exp", nargs="+", choices=["E01", "E02", "E05", "E06", "E07", "E08", "E09", "E10", "E23"],
+                required=True)
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="fold 0 only, 50 bootstrap/permutation draws, output discarded")
 ap.add_argument("--seed", type=int, default=0)
@@ -88,6 +93,36 @@ def pace_adjusted(c):
 
 
 c["lap_time_adj"] = pace_adjusted(c)
+GRIDS = {"grid1024": 1024, "grid200": 200}            # E23 (T03b)
+
+
+def grid_features(N):
+    """T03b: the 12 lap features from a lap's N-point grid instead of its raw ~4 Hz samples. Each grid point becomes a
+    pseudo sample at s_i = (i + 0.5)/N x length_m, with time from dt_i = ds / v_i, and the unchanged
+    features.lap_features reads it (DRS as zeros). Cached in data/processed, since it takes minutes."""
+    f = proc(args.subset) / f"grid{N}_features.csv.gz"
+    if f.exists():
+        return pd.read_csv(f, index_col="lap_uid")
+    X = lp.load_X(proc(args.subset)); rows = c.index.to_numpy(); out = []
+    for i in range(0, len(rows), 5000):
+        x = X[rows[i:i + 5000]].astype(np.float32)   # (n, 1024, 5): speed, throttle, brake, gear, rpm
+        x = resample(x, N) if N != x.shape[1] else x
+        for j, L in enumerate(c.length_m.to_numpy()[i:i + 5000]):
+            v, thr, brk, gear, rpm = x[j].T
+            t = np.cumsum(L / N / (np.maximum(v, 1.0) / 3.6))             # time at each point; v >= 1 km/h
+            out.append(lap_features(np.column_stack([t, v, rpm, gear, thr, brk, np.zeros(N)])))
+    F = pd.DataFrame(out, index=c.lap_uid.to_numpy())[STYLE].rename_axis("lap_uid")
+    F.to_csv(f)
+    return F
+
+
+if "E23" in args.exp:
+    for v, N in GRIDS.items():
+        g = grid_features(N).reindex(c.lap_uid).set_axis(c.index)
+        gcols = [f"{v}_{s}" for s in STYLE]
+        c[gcols] = g.to_numpy()
+        c[gcols] = centre(c, gcols).to_numpy()       # centred by the session's clean laps, as in E01
+    print(f"E23: lap features from the 1024- and 200-point grids ({time.time() - t0:.0f} s)")
 drivers = sorted(laps.driver.unique()); D = {d: i for i, d in enumerate(drivers)}
 mask = teammate_mask(c, drivers); c["row"] = np.arange(len(c))
 print(f"{len(c)} clean laps, {len(drivers)} drivers, scored set {len(sc)} laps ({time.time() - t0:.0f} s)")
@@ -210,7 +245,7 @@ def pc_table(pcs, path, n_boot=1000):
     path.parent.mkdir(parents=True, exist_ok=True); path.write_text("\n".join(lines) + "\n")
 
 
-c2_variants = (({"style": STYLE} if "E02" in args.exp else {}) | (FAMILIES if "E07" in args.exp else {})
+c2_variants = (({"style": STYLE} if {"E02", "E23"} & set(args.exp) else {}) | (FAMILIES if "E07" in args.exp else {})
                | ({"style_zf": STYLE + ZFC} if "E08" in args.exp else {}))
 lam = {v: pick_lambda(v, cols) for v, cols in c2_variants.items()}
 for k in run_folds:
@@ -223,6 +258,8 @@ for k in run_folds:
         for variant, pcols in PACE_VARIANTS.items():  # T03: the same per-pair LR as C0, on other pace columns
             P = fit_pair_models(tr, te, STYLE, seed=args.seed, models=["C0"], c0_cols=pcols)
             ev.write_preds(P.assign(split=P.lap_uid.map(split_of)), "E01", "C0", variant, k, args.seed, out=out)
+        # T03b: C2 on the lap time alone, one pace weight per driver; λ = 0, as for every family on fold 0
+        ev.write_preds(c2_preds(tr, te, ["lap_time_s"], 0.0), "E01", "C2", "lap_time", k, args.seed, out=out)
     if "E02" in args.exp:
         ev.write_preds(c2_preds(tr, te, STYLE, lam["style"]), "E02", "C2", "style", k, args.seed, out=out)
     if "E07" in args.exp:
@@ -236,6 +273,12 @@ for k in run_folds:
         ev.write_preds(c2_preds(tr, te, STYLE + ZFC, lam["style_zf"]), "E08", "C2", "style_zf", k, args.seed, out=out)
     if "E10" in args.exp:
         ev.write_preds(nway_preds(tr, te[te.ses == "R"]), "E10", "C2", "style", k, args.seed, out=out)
+    if "E23" in args.exp:                            # T03b: λ as E02's (chosen for STYLE on fold 0)
+        for v in GRIDS:
+            gcols = [f"{v}_{s}" for s in STYLE]
+            P = fit_pair_models(tr, te, gcols, seed=args.seed, models=["C1-LR"])
+            ev.write_preds(P.assign(split=P.lap_uid.map(split_of)), "E23", "C1-LR", v, k, args.seed, out=out)
+            ev.write_preds(c2_preds(tr, te, gcols, lam["style"]), "E23", "C2", v, k, args.seed, out=out)
     if "E09" in args.exp:
         pcs, pca, sd, base = eigen_zones(tr)
         P = fit_pair_models(tr.join(pcs, on="lap_uid").fillna({p: 0.0 for p in PCS}),
@@ -255,7 +298,7 @@ for k in run_folds:
 
 scored = sc[sc.fold.isin(run_folds)] if args.quick else sc
 rows = []
-for exp in [e for e in args.exp if e in ("E01", "E02", "E07", "E08", "E09")]:
+for exp in [e for e in args.exp if e in ("E01", "E02", "E07", "E08", "E09", "E23")]:
     have = {int(f.name.split("__f")[1].split("__")[0]) for f in (out / "preds").glob(f"{exp}__*.csv.gz")}
     if not set(scored.fold) <= have:
         print(f"{exp}: folds {sorted(set(scored.fold) - have)} have no predictions yet; summary skipped"); continue

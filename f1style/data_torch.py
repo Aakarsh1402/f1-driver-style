@@ -33,8 +33,11 @@ def cap_laps(laps, idx, k, seed=0):
 class LapData:
     """Normalised (C, T) inputs built on the fly (§3.4). Statistics come from train_idx only.
     centring: "session" (m_s), "team" (the team-session's mean, both teammates; label-free) or "none".
-    grid: 1024, or 200 for E23 (lap and group mean resampled before normalising)."""
-    def __init__(self, laps, X, train_idx, drivers, channels=(0, 1, 2, 3, 4), centring="session", seed=0, grid=1024):
+    grid: 1024, or 200 for E23 (lap and group mean resampled before normalising).
+    extra (T03b): lap-level feature columns (e.g. the pace features) appended as constant channels for
+    models.Fused: centred by the session's clean laps, standardised with the training laps' statistics, NaN -> 0."""
+    def __init__(self, laps, X, train_idx, drivers, channels=(0, 1, 2, 3, 4), centring="session", seed=0, grid=1024,
+                 extra=None):
         self.X, self.ch, self.centring, self.grid = X, list(channels), centring, grid
         self.y = laps.driver.map({d: i for i, d in enumerate(drivers)}).to_numpy()
         self.mask = teammate_mask(laps, drivers)
@@ -48,6 +51,14 @@ class LapData:
         self.mu, self.sd = x.mean((0, 1)), x.std((0, 1)) + 1e-6
         if centring != "none":
             self.sdr = (x - self.M[self.g[sub]][:, :, self.ch]).std((0, 1)) + 1e-6
+        self.E = None
+        if extra:
+            cols = list(extra)
+            e = laps[cols] - laps[laps.clean].groupby("session_id")[cols].mean().reindex(laps.session_id).to_numpy()
+            e = e.to_numpy(np.float32); tr = np.asarray(train_idx)
+            mu, sd = np.nanmean(e[tr], 0), np.nanstd(e[tr], 0) + 1e-6     # training laps only, as μ and σ above
+            self.n_nan = int(np.isnan(e).any(1).sum())     # laps with a missing feature, which becomes the training mean
+            self.E = np.nan_to_num((e - mu) / sd)
     def laps(self, idx):
         x = self.X[idx].astype(np.float32)[:, :, self.ch]
         return resample(x, self.grid) if self.grid != x.shape[1] else x
@@ -56,5 +67,8 @@ class LapData:
         parts = [(x - self.mu) / self.sd]
         if self.centring != "none":
             parts.append((x - self.M[self.g[idx]][:, :, self.ch]) / self.sdr)
-        z = np.ascontiguousarray(np.concatenate(parts, 2).transpose(0, 2, 1))
+        z = np.concatenate(parts, 2).transpose(0, 2, 1)
+        if self.E is not None:                        # one constant channel per extra feature, after the lap's own
+            z = np.concatenate([z, np.repeat(self.E[idx][:, :, None], z.shape[2], 2)], 1)
+        z = np.ascontiguousarray(z)
         return torch.from_numpy(z), torch.from_numpy(self.y[idx]), torch.from_numpy(self.mask[idx]), idx

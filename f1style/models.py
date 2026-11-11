@@ -32,6 +32,19 @@ class CNN(nn.Module):                                # ~140k params with 50 driv
         return self.head(self.embed(x))
 
 
+class Fused(nn.Module):                               # T03b: late fusion of lap-level features (E07 all_pace, E08 all_zf)
+    """The last n_extra input channels are LapData's constant extra-feature channels. Their mean over the length is
+    concatenated with the base encoder's 64-d embedding, and a new driver head reads the 64 + n_extra numbers."""
+    def __init__(self, base, n_extra, n_drivers):
+        super().__init__(); self.base, self.n = base, n_extra
+        self.base.head = nn.Identity()                # the base's own head is replaced, not trained unused
+        self.head = DriverHead(64 + n_extra, n_drivers)
+    def embed(self, x):
+        return torch.cat([self.base.embed(x[:, :-self.n]), x[:, -self.n:].mean(-1)], 1)
+    def forward(self, x):
+        return self.head(self.embed(x))
+
+
 class PatchTransformer(nn.Module):                   # ~635k params
     def __init__(self, c_in=10, n_drivers=50, p=16, d=128, layers=3, heads=4, T=1024):
         super().__init__(); self.p, self.T = p, T

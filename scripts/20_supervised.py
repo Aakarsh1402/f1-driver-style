@@ -5,6 +5,8 @@ on the clean-air and Q splits (no retraining). P5.5: E10 = M1 with the softmax o
 instead of its team-session (T4), scored N-way by evaluate.summarise_nway. P5.4: E04 = the patch Transformer (M2,
 --model transformer) and InceptionTime-lite (M1b, --model inception) with the same head, trainer and folds. TODO T04-T06:
 the bidirectional LSTM and GRU (M7-LSTM, M7-GRU, --model lstm|gru) in E04, and M2 without its lap cap (all_uncapped).
+TODO T03b: the CNN with lap-level features fused into its head (models.Fused): E07 all_pace (the 3 pace features) and
+E08 all_zf (the 10 lap-mean zone features).
 
     python scripts/20_supervised.py --model cnn --exp E03 --subset pilot --quick    (fold 0, 3 sessions, 1 epoch)
     python scripts/20_supervised.py --model cnn --exp E03 --subset pilot            (compare with PLAN Appendix G3)
@@ -38,9 +40,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt                                               # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from f1style import evaluate as ev, laps as lp, plots, splits                 # noqa: E402
+from f1style import evaluate as ev, laps as lp, plots, splits, zones as zn   # noqa: E402
 from f1style.data_torch import LapData, cap_laps                              # noqa: E402
-from f1style.models import CNN, RNN, InceptionLite, PatchTransformer          # noqa: E402
+from f1style.features import PACE                                             # noqa: E402
+from f1style.models import CNN, RNN, Fused, InceptionLite, PatchTransformer   # noqa: E402
 from f1style.paths import RUNS, proc, results                                 # noqa: E402
 from f1style.train import pair_scores, predict, train_supervised              # noqa: E402
 
@@ -59,16 +62,17 @@ RNNS = ("lstm", "gru")
 # LapData options per variant; channels are [speed, throttle, brake, gear, rpm] (§3.4)
 VARIANTS = {"all": {}, "speed": dict(channels=(0,)), "stb": dict(channels=(0, 1, 2)), "gear_rpm": dict(channels=(3, 4)),
             "all_uncentred": dict(centring="none"), "team_centred": dict(centring="team"), "grid200": dict(grid=200),
-            "all_uncapped": {}}                       # T06: M2 on every training lap (no 25-lap cap)
-DEFAULT = {"E03": ["all"], "E07": ["speed", "stb", "gear_rpm", "all", "all_uncentred", "team_centred"],
-           "E23": ["grid200"], "E10": ["all"], "E04": ["all", "all_uncapped"]}
+            "all_uncapped": {},                       # T06: M2 on every training lap (no 25-lap cap)
+            "all_pace": dict(extra=PACE), "all_zf": dict(extra=["zf_" + f for f in zn.ZF])}     # T03b (models.Fused)
+DEFAULT = {"E03": ["all"], "E07": ["speed", "stb", "gear_rpm", "all", "all_uncentred", "team_centred", "all_pace"],
+           "E23": ["grid200"], "E10": ["all"], "E04": ["all", "all_uncapped"], "E08": ["all_zf"]}
 # PLAN Appendix G3 (pilot subset): single-lap / same-lap pairs, for R, Q and R clean air; P5.3: stb near v1's 0.79
 G3 = {("E03", "all"): [(.924, .990), (.841, .909), (.918, .990)]}
 PILOT_STB = 0.79
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", choices=list(MODELS), required=True)
-ap.add_argument("--exp", nargs="+", choices=["E03", "E04", "E05", "E06", "E07", "E10", "E23"], required=True)
+ap.add_argument("--exp", nargs="+", choices=["E03", "E04", "E05", "E06", "E07", "E08", "E10", "E23"], required=True)
 ap.add_argument("--variant", nargs="+", choices=list(VARIANTS), help="default: every variant of the experiment")
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="fold 0, 3 training sessions, 1 epoch, 50 draws, output discarded")
@@ -148,11 +152,18 @@ def fit(k, variant, lr, width, tag, nway=False):
         data.mask = season_mask()                     # the loss and the validation accuracy both use data.mask
     torch.manual_seed(args.seed)                      # the same initial weights for every fold and config
     x = data.batch(tr[:1])[0]; n = len(drivers)
+    n_extra = len(VARIANTS[variant].get("extra") or [])
+    if n_extra:                                       # T03b: the CNN on the lap's channels, the extras into its head
+        assert args.model == "cnn", "lap-level fusion is defined for the CNN only (T03b)"
+        log(f"{tag}: {n_extra} fused features; {data.n_nan} laps have a missing one, set to the training mean")
+        x = x[:, :-n_extra]
     model = {"cnn": lambda: CNN(c_in=x.shape[1], n_drivers=n, width=width),
              "transformer": lambda: PatchTransformer(c_in=x.shape[1], n_drivers=n, T=x.shape[2]),
              "inception": lambda: InceptionLite(c_in=x.shape[1], n_drivers=n),
              "lstm": lambda: RNN("lstm", c_in=x.shape[1], n_drivers=n, hidden=width, stem=args.stem, pool=args.pool),
              "gru": lambda: RNN("gru", c_in=x.shape[1], n_drivers=n, hidden=width, stem=args.stem, pool=args.pool)}[args.model]()
+    if n_extra:
+        model = Fused(model, n_extra, n)
     t1 = time.time()
     model, hist = train_supervised(model, data, tr, va, lr, seed=args.seed, max_epochs=1 if args.quick else 15, warmup=M["warmup"],
                                    clip=M.get("clip"),
