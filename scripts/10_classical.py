@@ -19,6 +19,8 @@ so the drop from seeing the season is read off one table.
     python scripts/10_classical.py --exp E01 --pace                       (T03/T03b: only the new pace baselines)
     python scripts/10_classical.py --exp E23                              (T03b: features from the grids)
     python scripts/10_classical.py --exp E16                              (T11: T2a, after E02)
+    python scripts/10_classical.py --exp E15 --subset pilot --e15 speed200 stb200   (T20: G check, minutes)
+    python scripts/10_classical.py --exp E15                              (T20: 1-NN and DTW windows on T2b, ~3.5 h)
 """
 import argparse
 import sys
@@ -38,11 +40,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt                                               # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from f1style import evaluate as ev, laps as lp, splits, zones as zn          # noqa: E402
+from f1style import dtw, evaluate as ev, laps as lp, plots, splits, zones as zn   # noqa: E402
 from f1style.data_torch import resample                                       # noqa: E402
 from f1style.classical import c2_scores, centre, fit_c2, fit_pair_models, teammate_mask   # noqa: E402
 from f1style.features import GEAR_RPM, PACE, PEDAL, STYLE, lap_features                              # noqa: E402
-from f1style.paths import proc, results                                       # noqa: E402
+from f1style.paths import SPLITS, proc, results                               # noqa: E402
 
 LAMBDAS = (0.0, 1e-5, 1e-4, 1e-3)                    # PLAN §3.8
 # PLAN Appendix G3 (pilot subset): single-lap / same-lap pairs, for R, Q and R clean air
@@ -56,12 +58,14 @@ PCS = [f"pc{j}" for j in range(1, 9)]                # E09: each lap's mean scor
 PACE_VARIANTS = {"pace3": PACE, "pace_adj": ["lap_time_adj"]}                  # T03: C0's two stronger versions
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--exp", nargs="+", choices=["E01", "E02", "E05", "E06", "E07", "E08", "E09", "E10", "E16", "E23"],
+ap.add_argument("--exp", nargs="+", choices=["E01", "E02", "E05", "E06", "E07", "E08", "E09", "E10", "E15", "E16", "E23"],
                 required=True)
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="fold 0 only, 50 bootstrap/permutation draws, output discarded")
 ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--folds", default="0-4", help="e.g. 0-4 or 0,2")
+ap.add_argument("--e15", nargs="+", choices=["speed200", "speed1024", "stb200"],
+                default=["speed200", "speed1024", "stb200"], help="E15: which distance sets (the pilot check needs speed200)")
 ap.add_argument("--pace", action="store_true", help="E01: only T03's two pace baselines; E01's other files stay as they are")
 args = ap.parse_args()
 torch.set_num_threads(8)
@@ -347,3 +351,100 @@ if rows:
         print(line)
     if worst is not None:
         print(f"\nlargest difference from Appendix G3: {worst:.4f} (must be <= 0.01)")
+
+
+# ---------------------------------------------------------------- E15: 1-NN and the DTW window sweep on T2b (P4.5, T20)
+E15_SETS = {"speed200": (200, [0, 1, 2, 5, 10], (0,)), "speed1024": (1024, [0, 5, 10, 25, 50], (0,)),
+            "stb200": (200, [0, 10], (0, 1, 2))}     # variant -> (grid points, windows, channels: speed, throttle, brake)
+E15_PILOT = "PLAN pilot (speed, 200 points, 2023→2024, 157 pair-circuits): 0.572 at w = 0, falling to 0.549 at ±250 m"
+
+
+def e15_side(r, ps, circuit, A, B):
+    """Up to 60 clean R laps per driver of one pair-season at one circuit (seed), as row positions in laps."""
+    g = r[(r.pair_season == ps) & (r.circuit == circuit)]; rng = np.random.default_rng(args.seed); out_ = []
+    for d in (A, B):
+        i = g.index[g.driver == d].to_numpy()
+        if len(i) == 0:
+            return None
+        out_.append(i if len(i) <= 60 else np.sort(rng.choice(i, 60, replace=False)))
+    return np.concatenate(out_)
+
+
+def e15_traces(X, idx, n, ch):
+    """(laps, n, channels): the grid resampled to n points, each session centred on the mean of its drawn laps of
+    both drivers (label-free)."""
+    x = X[idx].astype(np.float32)[:, :, list(ch)]
+    x = resample(x, n) if n != x.shape[1] else x
+    ses = laps.session_id.to_numpy()[idx]
+    for s in np.unique(ses):
+        x[ses == s] -= x[ses == s].mean(0)
+    return x
+
+
+def e15():
+    X = lp.load_X(proc(args.subset)); T = pd.read_csv(SPLITS / "t2b_pairs.csv")
+    r = laps[laps.clean & (laps.ses == "R")]; rows = []
+    T = T.head(3) if args.quick else T
+    for t in T.itertuples():
+        p0, p1 = f"{t.year}_{t.lineage}_{t.A}_{t.B}", f"{t.year + 1}_{t.lineage}_{t.A}_{t.B}"
+        tr, te = e15_side(r, p0, t.circuit, t.A, t.B), e15_side(r, p1, t.circuit, t.A, t.B)
+        if tr is None or te is None:
+            continue                                  # e.g. the pilot lacks one of the two seasons
+        length = laps.length_m.to_numpy()[np.concatenate([tr, te])].mean(); ytr = laps.driver.to_numpy()[tr]
+        for variant, (n, windows, ch) in ((v, E15_SETS[v]) for v in args.e15):
+            B_, A_ = e15_traces(X, tr, n, ch), e15_traces(X, te, n, ch)
+            if len(ch) > 1:                           # standardise each channel on the training side
+                sd = B_.reshape(-1, len(ch)).std(0) + 1e-6; A_, B_ = A_ / sd, B_ / sd
+            for w in windows:
+                Dm = dtw.dtw_all(A_[..., 0], B_[..., 0], w) if len(ch) == 1 else dtw.dtw_all_multi(A_, B_, w)
+                pred = ytr[Dm.argmin(1)]
+                P = pd.DataFrame({"lap_uid": laps.lap_uid.to_numpy()[te], "s": np.where(pred == t.A, 1.0, -1.0)})
+                pt = ev.pair_table(ev.join_laps(P, laps)).set_index("pair_season")
+                if p1 in pt.index and pt.eligible[p1]:
+                    rows.append(dict(circuit=t.circuit, year=t.year, pair_season=p1, variant=variant, grid=n, w=w,
+                                     window_m=w * length / n, acc=pt.single[p1], pairs=pt.pairs[p1]))
+        print(f"E15 {t.circuit} {p0} -> {t.year + 1}: done ({time.time() - t0:.0f} s)", flush=True)
+    R = pd.DataFrame(rows); (out / "tables").mkdir(parents=True, exist_ok=True)
+    R.to_csv(out / "tables" / "E15_rows.csv", index=False)
+    circs = R.circuit.unique(); boot_rng = np.random.default_rng(args.seed); S = []
+    draws_c = [boot_rng.choice(circs, len(circs)) for _ in range(draws)]      # the same circuit draws for every cell
+    for (variant, w), g in R.groupby(["variant", "w"], sort=False):
+        by = g.groupby("circuit").acc.agg(["sum", "size"])
+        b = [by.reindex(d)["sum"].sum() / by.reindex(d)["size"].sum() for d in draws_c]
+        S.append(dict(variant=variant, grid=g.grid.iloc[0], w=w, window_m=g.window_m.mean(), rows=len(g),
+                      circuits=g.circuit.nunique(), acc=g.acc.mean(), lo=np.nanpercentile(b, 2.5),
+                      hi=np.nanpercentile(b, 97.5), pairs=g.pairs.mean()))
+    S = pd.DataFrame(S)
+    lines = ["# E15: 1-NN with Euclidean distance and DTW windows (T2b: same circuit, next season)", "",
+             f"{'Pilot subset' if args.subset else 'Full data'}{' (quick)' if args.quick else ''}, seed {args.seed}. Per "
+             "T2b row (pair, circuit, y → y + 1): up to 60 clean R laps per driver per side, each session centred on "
+             "its own mean lap (label-free), 1-NN from the y laps; w = 0 is squared Euclidean. Balanced accuracy per "
+             "row (`evaluate.pair_table`, >= 20 test laps per driver), the mean over rows with a 95% bootstrap CI over "
+             f"circuits. `stb` = speed, throttle and brake, standardised, one warping path (dependent DTW).", "",
+             f"- {E15_PILOT}.", "",
+             "| variant | grid | w (points) | window (m) | rows | circuits | single [95% CI] | same-lap pairs |",
+             "|---|---|---|---|---|---|---|---|"]
+    for s in S.itertuples():
+        lines.append(f"| {s.variant} | {s.grid} | {s.w} | ±{s.window_m:.0f} | {s.rows} | {s.circuits} | "
+                     f"{s.acc:.3f} [{s.lo:.3f}, {s.hi:.3f}] | {s.pairs:.3f} |")
+    (out / "tables" / "E15.md").write_text("\n".join(lines) + "\n"); print("\n".join(lines[6:]))
+    st = plots.use_style("slide"); fig, ax = plt.subplots()
+    for variant, col, lab in [("speed200", plots.CLASSICAL, "speed, 200 points"),
+                              ("speed1024", plots.INK3, "speed, 1024 points"),
+                              ("stb200", plots.MODERN, "speed + throttle + brake, 200 points")]:
+        g = S[S.variant == variant]
+        if len(g):
+            ax.plot(g.window_m, g.acc, "-o", color=col, label=lab)
+            for x, lo, hi in zip(g.window_m, g.lo, g.hi):
+                ax.plot([x, x], [lo, hi], color=col, lw=1.2)
+    ax.axhline(0.5, color=plots.BASE, lw=0.8); ax.set_xlabel("DTW window (± metres along the lap; 0 = Euclidean)")
+    ax.set_ylabel("balanced accuracy, next season"); ax.legend(fontsize=st["tick"]); ax.grid(axis="y")
+    ax.set_title("Warping the laps to line them up doesn't help: the signal is where things happen", loc="left")
+    path = plots.save(fig, "F13", args.subset) if not args.quick else out / "F13.png"
+    if args.quick:
+        fig.savefig(path, dpi=72)
+    plt.close(fig); print(f"F13: {path}")
+
+
+if "E15" in args.exp:
+    e15()
