@@ -782,3 +782,23 @@ the date, what was decided, why, and who agreed.
     T1 in the same season.
 - **Order.** The full run comes after T02, so that E17's per-pairing tables get macro-F1 without a
   rerun. On full data E17's M1 is 4 seasons × 2 variants × 4 epochs, about 1 h; TODO §5 had ~6 h.
+
+## 2026-11-11: M2 without the 25-lap cap (T06)
+- 5 folds at seed 0, lr 2.5e-4 (M2's tuned lr), on every training lap (~98k per fold, against ~58k with
+  the cap). It took 3 h 52 min, at 238–348 s per epoch. Fold 4's epochs were slower because the laptop was
+  in use. The first attempt was stopped by hand at 14:57 and restarted from fold 0.
+- **Result:**
+
+  | | R single | R pairs | Q single | R clean air |
+  |---|---|---|---|---|
+  | M2, every lap | 0.912 [0.903, 0.921] | 0.974 | 0.840 [0.827, 0.851] | 0.910 |
+  | M2, capped at 25 laps (E04) | 0.899 | 0.968 | 0.829 | 0.895 |
+
+  - The cap cost M2 1.3 points on R single laps and 1.1 on Q.
+  - Even uncapped, M2 stays below the CNN (0.930), the GRU (0.943) and the LSTM (0.935). So its last
+    place among the deep models wasn't only the capped data.
+  - That leaves the open question for T07: whether this encoder-only patch Transformer is "the right
+    type".
+- `runs/m2_uncapped.sh` ran this step on its own, without the chain, so that the chain's earlier steps
+  weren't re-scored for nothing. The restart briefly started a second copy, which was killed within a
+  minute before it wrote anything (chain log, 14:58–14:59).
