@@ -17,7 +17,7 @@ checkpoints). k = all is E02, E08, E03 and E11 themselves (same laps, settings a
 
     python scripts/30_ssl.py --exp E12 --quick --threads 2      (fold 0, k = 10 and all, 1 epoch; output discarded)
     python scripts/30_ssl.py --exp E12 --subset pilot
-    python scripts/30_ssl.py --exp E12 --resume                 (after E11; table, F7 and the crossing points)
+    python scripts/30_ssl.py --exp E12 --resume                 (after E11; E12_curves.md, F7, the crossing points)
 """
 import argparse
 import json
@@ -281,7 +281,8 @@ def e12():
 
 
 def e12_report(S, KS, med_all):
-    """results/tables/E12.md (single-lap accuracy per model and k, and where the curves cross) and figure F7."""
+    """results/tables/E12_curves.md (single-lap accuracy per model and k, and where the curves cross) and F7. Not
+    E12.md: 60_tables.py writes that one, the generic table of every summary row."""
     R = S[(S.split == "R") & (S.metric == "single") & (S.seed == args.seed)].set_index(["model", "variant"])
     vs = ["kall" if kk is None else f"k{kk}" for kk in KS]
     xs = [kk or 400 for kk in KS]                     # "all" drawn at 400, right of k = 200
@@ -312,7 +313,7 @@ def e12_report(S, KS, med_all):
                    (f" It stays above from k = {d[first][0][1:]} on." if first is not None else ""))
         lines.append(f"- {txt}")
     (out / "tables").mkdir(parents=True, exist_ok=True)
-    (out / "tables" / "E12.md").write_text("\n".join(lines) + "\n")
+    (out / "tables" / "E12_curves.md").write_text("\n".join(lines) + "\n")
     log("\n".join(lines[4:]))
     st = plots.use_style("slide"); fig, ax = plt.subplots()
     style = {"C2": (plots.CLASSICAL, "-"), "C2zf_": (plots.CLASSICAL, "--"), "M1": (plots.MODERN, "-"),
