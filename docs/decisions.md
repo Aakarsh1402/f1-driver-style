@@ -724,3 +724,35 @@ the date, what was decided, why, and who agreed.
     Early stopping on a noisy validation curve is the likely source of the spread.
   - T21 should use the three-seed mean for this row.
 - Next in the chain: M2 `all_uncapped` (~4 h).
+
+## 2026-11-11: F1's data API needs a sign-in now; FastF1 3.8.3 → 3.9.2 (T01)
+- **What happened.** T01's measuring run (`01_download.py --what extra --quick`) failed on all three
+  sessions with "no weather and no messages". FastF1's debug log showed `SessionNotAvailableError`, even
+  for the session info, and `livetiming.formula1.com/static/...` answers **401 Unauthorized** for every
+  path, 2018 and 2025 alike. Our P1.2 download on 9 Oct still worked.
+- **Why.** FastF1 3.9.0 (24 Oct) says Formula 1 added an authentication requirement to its data APIs
+  in October 2026. It needs an **F1TV Access account or higher**. 3.9.0 adds the sign-in; its token is
+  stored in the user data dir (`~/.local/share/fastf1/f1auth_token.json`) and lasts about four days.
+- **What I changed.**
+  - FastF1 is upgraded to 3.9.2 with `pip install --no-deps`, and `requirements.txt` pins it.
+    - Its dependency list is the same as 3.8.3's, apart from requests-cache ≥ 1.3.0, and we have
+      1.3.3. So numpy, pandas, scipy and torch are unchanged.
+    - `req._SessionWithRateLimiting.send`, which our call counter wraps, still exists.
+    - Only `f1style/download.py` and `f1style/manifest.py` import FastF1, so no model or evaluation
+      code is affected.
+    - The other laptop needs the same upgrade before it fetches anything.
+  - The token lives outside our per-session temp caches, so every child process of the downloader
+    reuses one sign-in.
+- **What it blocks.** All of T01: weather (T08's `rain` column, T10's track temperature), the
+  race-control messages (T18's track-limits check), and the 2026 sessions (T13: E25 and VER–HAD).
+  - Our raw laps have no `Deleted` flags (they come from the messages, which P1.2 didn't load). I
+    checked 2023_01_R, 2024_10_R and 2025_05_Q: all None.
+  - T08's routing label for T09 comes from the tyre compound, which we already have, so T09 doesn't
+    wait on this.
+- **Next.** Aakarsh has F1TV Access and will sign in in about a day:
+  `python -m fastf1 auth f1tv --authenticate`, then `--status`. Then the measuring run is redone, and the
+  fetch is committed and started.
+  - The three failed measuring rows in `data/wx_manifest.csv` are retried automatically, because only
+    a `_wx.pkl` counts as done.
+  - The failed attempts cost 10 calls each (schedule and fallbacks), so the full fetch may take more
+    than the 5.3 h estimate if a signed-in session also costs ~10.

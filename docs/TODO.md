@@ -87,7 +87,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | # | Item | Kind | Needs | Est. | Status | Note |
 |---|---|---|---|---|---|---|
 | T00 | Send the TA the questions in §2 | human | — | 10 min | todo | |
-| T01 | Fetch weather and race-control messages (2018–25), then the 2026 sessions | fetch | — | ~7 h in background | todo | |
+| T01 | Fetch weather and race-control messages (2018–25), then the 2026 sessions | fetch | — | ~7 h in background | blocked | F1's API needs an F1TV Access sign-in since Oct 2026 (decisions 11 Nov); Aakarsh signs in ~12 Nov; fetch code written, not yet committed |
 | T02 | Macro-F1 in the evaluator, for every summary row | light | — | 1–2 h | todo | |
 | T03 | The pace baseline explained: per-pair table, pace gap, two stronger pace baselines | light | T02 | 2 h | todo | |
 | T03b | Fill the blank cells of the controls figure and table (V4, tables.md Table 2): code, quick, pilot | light | T03 | 2–3 h | todo | its two CNN runs go in the chain after `chain_t05_t06` |
@@ -196,6 +196,11 @@ hypothesis's threshold, as written then, is scored in T21's scorecard.
 temperature. P1.2 loaded sessions with `weather=False, messages=False`, so we have none. The race-control
 messages are what P11.2 needs to validate the risk index (laps deleted for track limits), so both come in
 one pass. The 2026 sessions (P1.5) feed E25 and give the professor's example pair, VER–HAD.
+
+**Blocked on 11 Nov.** F1's data API now answers 401 without an F1TV Access sign-in (decisions 11 Nov).
+FastF1 is upgraded to 3.9.2, which can sign in. Steps 1–2 are written. Once a sign-in is possible:
+`python -m fastf1 auth f1tv --authenticate` (the account holder types the password; the token lasts
+~4 days), check it with `python -m fastf1 auth f1tv --status`, then go on from step 3.
 
 **Steps.**
 1. `f1style/download.py`: add `fetch_extra(year, rnd, ses, raw_dir)`.
