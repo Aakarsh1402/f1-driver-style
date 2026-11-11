@@ -48,14 +48,25 @@ def _counts(p):
     return st.join(pr.rename(columns={"size": "nP", "sum": "cP"})).fillna(0)
 
 
+def _f1(nA, cA, nB, cB):
+    """Two-class macro-F1 of each pair-season, A positive (T02). A missed A lap is a lap given to B and vice
+    versa, so F1_A = 2cA / (2cA + (nA - cA) + (nB - cB)); unlike balanced accuracy it drops when a model sends
+    most laps to one driver."""
+    with np.errstate(invalid="ignore", divide="ignore"):
+        wrong = (nA - cA) + (nB - cB)
+        return 0.5 * (2 * cA / (2 * cA + wrong) + 2 * cB / (2 * cB + wrong))
+
+
 def _macro(M):                                        # M: (..., n_pair_seasons, 6) summed counts
     with np.errstate(invalid="ignore", divide="ignore"):
         single = 0.5 * (M[..., 1] / M[..., 0] + M[..., 3] / M[..., 2]); pairs = M[..., 5] / M[..., 4]
-    return np.nanmean(single, -1), np.nanmean(pairs, -1)
+    f1 = _f1(M[..., 0], M[..., 1], M[..., 2], M[..., 3])
+    return np.nanmean(single, -1), np.nanmean(pairs, -1), np.nanmean(f1, -1)
 
 
 def summarise(p, n_boot=1000, n_perm=1000, seed=0, min_laps=20):
-    """Macro single-lap and same-lap-pair accuracy over eligible pair-seasons, circuit bootstrap CIs, permutation p."""
+    """Macro single-lap and same-lap-pair accuracy, and macro-F1 (T02), over eligible pair-seasons, with circuit
+    bootstrap CIs and permutation p. F1 reuses the same draws and permutations, so adding it moves no other number."""
     rng = np.random.default_rng(seed)
     st = _counts(p); tot = st.groupby("pair_season").sum()
     keep = tot.index[(tot.nA >= min_laps) & (tot.nB >= min_laps)]
@@ -64,14 +75,14 @@ def summarise(p, n_boot=1000, n_perm=1000, seed=0, min_laps=20):
     T = np.zeros((len(grp), len(keep), 6))
     T[grp.get_indexer(st.index.get_level_values("fold_group")), keep.get_indexer(st.index.get_level_values("pair_season"))] = \
         st[["nA", "cA", "nB", "cB", "nP", "cP"]].to_numpy()
-    single, pairs = _macro(T.sum(0))
+    single, pairs, f1 = _macro(T.sum(0))
     W = rng.multinomial(len(grp), np.ones(len(grp)) / len(grp), size=n_boot)   # how often each circuit is drawn
-    bs, bp = _macro(np.einsum("bc,cpk->bpk", W, T))
+    bs, bp, bf = _macro(np.einsum("bc,cpk->bpk", W, T))
     q = p[p.pair_season.isin(keep)].reset_index(drop=True)                      # permutation test
     ts = pd.factorize(q.team_session)[0]; code, names = pd.factorize(q.pair_season)
     isA = q.driver.to_numpy() == names.str.split("_").str[2].to_numpy()[code]
     sv = q.s.to_numpy(); pos, neg = hit(sv), hit(-sv)
-    order = np.argsort(ts, kind="stable"); null = np.empty(n_perm)
+    order = np.argsort(ts, kind="stable"); null = np.empty(n_perm); null_f1 = np.empty(n_perm)
     for k in range(n_perm):
         perm = np.lexsort((rng.random(len(q)), ts))  # positions grouped by team-session, shuffled within
         lab = np.empty(len(q), bool); lab[perm] = isA[order]                    # same label counts per team-session
@@ -80,10 +91,13 @@ def summarise(p, n_boot=1000, n_perm=1000, seed=0, min_laps=20):
         nB = np.bincount(code, ~lab, len(names)); cB = np.bincount(code, ~lab * ok, len(names))
         with np.errstate(invalid="ignore", divide="ignore"):
             null[k] = np.nanmean(0.5 * (cA / nA + cB / nB))
+        null_f1[k] = np.nanmean(_f1(nA, cA, nB, cB))
     return dict(single=single, single_lo=np.percentile(bs, 2.5), single_hi=np.percentile(bs, 97.5),
                 pairs=pairs, pairs_lo=np.nanpercentile(bp, 2.5), pairs_hi=np.nanpercentile(bp, 97.5),
                 perm_p=(1 + np.sum(null >= single)) / (n_perm + 1), n_pair_seasons=len(keep),
-                n_laps=int(T[..., [0, 2]].sum()), n_pairs=int(T[..., 4].sum()))
+                n_laps=int(T[..., [0, 2]].sum()), n_pairs=int(T[..., 4].sum()),
+                f1=f1, f1_lo=np.nanpercentile(bf, 2.5), f1_hi=np.nanpercentile(bf, 97.5),
+                f1_perm_p=(1 + np.sum(null_f1 >= f1)) / (n_perm + 1))
 
 
 def join_laps(pred, laps):
@@ -99,8 +113,9 @@ def pair_table(p, min_laps=20):
     t = _counts(p).groupby("pair_season").sum()
     with np.errstate(invalid="ignore", divide="ignore"):
         t["single"] = 0.5 * (t.cA / t.nA + t.cB / t.nB); t["pairs"] = t.cP / t.nP
+    t["f1"] = _f1(t.nA, t.cA, t.nB, t.cB)
     t["eligible"] = (t.nA >= min_laps) & (t.nB >= min_laps)
-    return t.reset_index()[["pair_season", "single", "pairs", "nA", "nB", "nP", "eligible"]]
+    return t.reset_index()[["pair_season", "single", "pairs", "f1", "nA", "nB", "nP", "eligible"]]
 
 
 def git_commit():
@@ -167,8 +182,8 @@ def summarise_exp(exp_id, laps, scored, subset=None, out=None, n_boot=1000, n_pe
         e = join_laps(g[["lap_uid", "s"]], laps)
         for split, q in [("R", e[e.ses == "R"]), ("Q", e[e.ses == "Q"]), ("R_clean_air", e[(e.ses == "R") & e.clean_air])]:
             if not _any_eligible(q):                  # e.g. Q laps of a single fold; summarise needs >= 1
-                r = dict.fromkeys(["single", "single_lo", "single_hi", "pairs", "pairs_lo", "pairs_hi", "perm_p"],
-                                  np.nan) | dict(n_pair_seasons=0, n_laps=0, n_pairs=0)
+                r = dict.fromkeys(["single", "single_lo", "single_hi", "pairs", "pairs_lo", "pairs_hi", "perm_p",
+                                   "f1", "f1_lo", "f1_hi", "f1_perm_p"], np.nan) | dict(n_pair_seasons=0, n_laps=0, n_pairs=0)
             else:
                 r = summarise(q, n_boot=n_boot, n_perm=n_perm)
             base = dict(exp_id=exp_id, model=model, variant=variant, seed=seed, split=split, perm_p=r["perm_p"],
@@ -176,6 +191,7 @@ def summarise_exp(exp_id, laps, scored, subset=None, out=None, n_boot=1000, n_pe
                         git_commit=commit, date=date)
             rows.append(dict(base, metric="single", value=r["single"], ci_lo=r["single_lo"], ci_hi=r["single_hi"]))
             rows.append(dict(base, metric="pairs", value=r["pairs"], ci_lo=r["pairs_lo"], ci_hi=r["pairs_hi"]))
+            rows.append(dict(base, metric="f1", value=r["f1"], ci_lo=r["f1_lo"], ci_hi=r["f1_hi"], perm_p=r["f1_perm_p"]))
     new = pd.DataFrame(rows)[["exp_id", "model", "variant", "seed", "split", "metric", "value", "ci_lo", "ci_hi",
                               "perm_p", "n_pair_seasons", "n_laps", "n_pairs", "git_commit", "date"]]
     _save_rows(root / "summary.csv", new)

@@ -57,6 +57,21 @@ q = ev.join_laps(sc[sc.split == "Q"][["lap_uid"]].assign(s=0.0), laps)
 r = ev.summarise(q.assign(s=np.where(is_a(q), 1.0, -1.0)), n_boot=10, n_perm=10)
 assert r["n_laps"] == 1520 and r["n_pair_seasons"] == 10, r                     # Appendix G3
 
+# 5b (T02): macro-F1, A positive, per pair-season then the macro mean over the eligible ones
+from sklearn.metrics import f1_score                                          # noqa: E402
+assert res["perfect"]["f1"] == 1 and res["flipped"]["f1"] == 0
+q = base.assign(s=cases[2][1]); keep = set(eligible_ref(q).index)         # "random": no ties, so sklearn applies
+ref = np.mean([f1_score(is_a(g), g.s > 0, average="macro") for ps, g in q.groupby("pair_season") if ps in keep])
+assert abs(res["random"]["f1"] - ref) < 1e-9, (res["random"]["f1"], ref)
+q = base.assign(s=1.0); t = ev.pair_table(q)                                     # every lap sent to A
+t = t[t.eligible]; assert np.allclose(t.f1, 0.5 * 2 * t.nA / (2 * t.nA + t.nB)), "all-A: F1_A = 2nA/(2nA+nB), F1_B = 0"
+assert abs(ev.summarise(q, n_boot=10, n_perm=10)["f1"] - t.f1.mean()) < 1e-12
+assert abs(ev._f1(10, 8, 10, 6) - 0.5 * (16 / 22 + 12 / 18)) < 1e-12            # by hand: 2 A and 4 B laps wrong
+assert abs(ev._f1(2, 1, 2, 2) - 0.5 * (2 / 3 + 4 / 5)) < 1e-12                  # ties: A's 2 laps tied = 1 hit
+assert 0 < res["ties30"]["f1"] < 1 and abs(res["ties30"]["f1"] - res["ties30"]["single"]) < 0.01
+print(f"macro-F1: perfect 1, flipped 0, random {res['random']['f1']:.4f} = sklearn, all-A per pair-season "
+      f"= nA/(2nA+nB), hand cases and ties exact")
+
 # 6: a lap whose teammate has no lap with the same key is left out of the pairs, not paired with anything
 q = base.assign(s=np.where(A, 1.0, -1.0))
 q = q[A | (np.random.default_rng(2).random(len(q)) > 0.3)]                     # drop ~30% of B's laps
@@ -76,7 +91,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert out.loc[("good", "R", "single"), "value"] == 1 and out.loc[("bad", "R", "single"), "value"] == 0
     assert out.loc[("good", "R_clean_air", "single"), "n_laps"] < out.loc[("good", "R", "single"), "n_laps"]
     ev.summarise_exp("TEST", laps, sc, out=tmp, n_boot=20, n_perm=20)           # a rerun replaces its rows
-    assert len(pd.read_csv(tmp / "summary.csv")) == 2 * 3 * 2
+    assert len(pd.read_csv(tmp / "summary.csv")) == 2 * 3 * 3                 # models x splits x (single, pairs, f1)
     # 7b: summary_inputs.json records what was summarised; copying files (a clone) keeps the hash, rewriting changes it
     import json, shutil, os
     h = ev.preds_hash(tmp, "TEST"); assert json.loads((tmp / "summary_inputs.json").read_text())["TEST"] == h

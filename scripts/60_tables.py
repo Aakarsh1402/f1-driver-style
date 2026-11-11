@@ -3,8 +3,9 @@
     python scripts/60_tables.py --subset pilot    -> results/pilot/tables/E01.md, ...
     python scripts/60_tables.py                   -> results/tables/E01.md, ...
     python scripts/60_tables.py --mid             -> also report/midterm/tables.md and results/figures/F5.png (P6.1)
+    python scripts/60_tables.py --force           -> re-summarise every experiment (T02: adds the f1 rows)
 
-A cell is "single-lap [95% CI] / same-lap pairs". Numbers come only from summary.csv (PLAN §4.4). Where summary.csv
+A cell is "single-lap [95% CI] / same-lap pairs"; macro-F1 (T02) gets its own column. Numbers come only from summary.csv (PLAN §4.4). Where summary.csv
 has several seeds of a model, the tables report their mean ± sd (PLAN §3.10, evaluate.report_row).
 """
 import argparse
@@ -50,6 +51,8 @@ CONTROL_ROWS = [
     ("+ corner features", "–", ("E08", "C1-LR", "style_zf", "R"), ("E08", "C2", "style_zf", "R"), None),
     ("200 points instead of 1024", "– (what the finer grid is worth)", None, None, ("E23", "M1", "grid200", "R")),
     ("Lap time only (pace baseline)", "–", ("E01", "C0", "style", "R"), None, None)]
+# E05/E06 are other experiments' rows for one split, copied (evaluate.copy_split), so a re-summary must copy them again
+RESCORED = {"E05": ("R_clean_air", ["E01", "E02", "E03"]), "E06": ("Q", ["E01", "E02", "E03"])}
 # F5 / per-pair table columns: (short name, exp, model, variant)
 PAIR_COLS = [("C0", "E01", "C0", "style"), ("LR", "E01", "C1-LR", "style"), ("LDA", "E01", "C1-LDA", "style"),
              ("SVM", "E01", "C1-SVM", "style"), ("RF", "E01", "C1-RF", "style"), ("C2", "E02", "C2", "style"),
@@ -83,23 +86,26 @@ def table(summary, exp):
     cols = [(sp, n) for sp, n in SPLITS if sp in set(t.split)]        # E05/E06 hold one split each
     main, name = cols[0]
     lines = [f"# {exp}", "", "Single-lap accuracy [95% circuit-bootstrap CI] / same-lap pair accuracy, pooled over the "
-             f"test folds. p is the permutation p of the single-lap number on {name}. A model run with several seeds "
+             f"test folds. p is the permutation p of the single-lap number on {name}. Macro-F1 is the two-class F1 "
+             "averaged over both drivers, per pair-season, then over pair-seasons (T02). A model run with several seeds "
              "gets a last row with the mean ± sd over them.", "",
-             "| model | variant | seed | " + " | ".join(n for _, n in cols) + f" | p ({name}) | laps ({name}) |",
-             "|---|---|---|" + "---|" * len(cols) + "---|---|"]
+             "| model | variant | seed | " + " | ".join(n for _, n in cols) + f" | macro-F1 ({name}) | p ({name}) | "
+             f"laps ({name}) |", "|---|---|---|" + "---|" * len(cols) + "---|---|---|"]
     order = lambda m: (m != "C0", m)                  # the pace-only row always comes first
     for (model, variant), mv in sorted(t.groupby(["model", "variant"]), key=lambda x: order(x[0][0])):
         for seed, g in mv.groupby("seed"):
             by = {(r.split, r.metric): r for r in g.itertuples()}
             cells = [cell({m: by.get((sp, m)) for m in ("single", "pairs")}, ci=(sp == main)) for sp, _ in cols]
-            r = by.get((main, "single"))
-            lines.append(f"| {model} | {variant} | {seed} | " + " | ".join(cells) + f" | {pval(r)} | "
+            r = by.get((main, "single")); f = by.get((main, "f1"))
+            f = "–" if f is None or pd.isna(f.value) else f"{f.value:.3f}"
+            lines.append(f"| {model} | {variant} | {seed} | " + " | ".join(cells) + f" | {f} | {pval(r)} | "
                          f"{'–' if r is None else f'{int(r.n_laps):,}'} |")
         if mv.seed.nunique() > 1:
             cells = [" / ".join(sd_cell(ev.report_row(summary, exp, model, variant, sp, m)) for m in ("single", "pairs"))
                      for sp, _ in cols]
             lines.append(f"| {model} | {variant} | mean ± sd ({mv.seed.nunique()} seeds) | " + " | ".join(cells)
-                         + f" | {pval(ev.report_row(summary, exp, model, variant, main))} | |")
+                         + f" | {sd_cell(ev.report_row(summary, exp, model, variant, main, 'f1'))} | "
+                         f"{pval(ev.report_row(summary, exp, model, variant, main))} | |")
     return "\n".join(lines) + "\n"
 
 
@@ -139,9 +145,9 @@ def ci(r):
 
 
 def per_pair(root, S, laps):
-    """R single-lap accuracy per eligible pair-season and model (evaluate.pair_table on the prediction files).
-    Each column's mean is checked against the model's macro number in summary.csv."""
-    cols = {}
+    """R single-lap accuracy and macro-F1 per eligible pair-season and model (evaluate.pair_table on the prediction
+    files). Each column's mean is checked against the model's macro number in summary.csv."""
+    cols, f1 = {}, {}
     for name, exp, model, variant in PAIR_COLS:
         files = sorted((root / "preds").glob(f"{exp}__{model}__{variant or '*'}__f*__s0.csv.gz"))
         if not files:
@@ -149,13 +155,14 @@ def per_pair(root, S, laps):
         P = pd.concat([pd.read_csv(f) for f in files])
         e = ev.join_laps(P[["lap_uid", "s"]], laps)
         t = ev.pair_table(e[e.ses == "R"]).set_index("pair_season")
-        cols[name] = t.single[t.eligible]
+        cols[name] = t.single[t.eligible]; f1[name] = t.f1[t.eligible]
         n = t.nA + t.nB                               # the same scored laps for every model
-        r = lookup(S, exp, model, variant, "R")
-        assert r is not None and abs(cols[name].mean() - r.value) < 1e-9, f"{name}: per-pair mean != summary.csv"
+        for col, metric in [(cols, "single"), (f1, "f1")]:
+            r = lookup(S, exp, model, variant, "R", metric)
+            assert r is not None and abs(col[name].mean() - r.value) < 1e-9, f"{name}: per-pair {metric} mean != summary.csv"
     T = pd.DataFrame(cols).sort_values("LR", ascending=False)
     T["laps"] = n.reindex(T.index).astype(int)
-    return T
+    return T, pd.DataFrame(f1).reindex(T.index)
 
 
 def f5(T, subset):
@@ -186,10 +193,11 @@ def mid_tables(root, S, laps, subset):
          "## Table 1: one lap, unseen circuits (Q1/Q2)", "",
          f"Races: {int(ref.n_laps):,} laps, {int(ref.n_pair_seasons)} pair-seasons; qualifying: "
          f"{int(refq.n_laps):,} laps, {int(refq.n_pair_seasons)} pair-seasons.", "",
-         "| model | R single | R same-lap pairs | Q single | Q same-lap pairs | p (R single) | source |",
-         "|---|---|---|---|---|---|---|"]
+         "| model | R single | R same-lap pairs | R macro-F1 | Q single | Q same-lap pairs | p (R single) | source |",
+         "|---|---|---|---|---|---|---|---|"]
     for label, exp, model, variant in T1_ROWS:
-        cells = [ci(ev.report_row(S, exp, model, variant, sp, m)) for sp in ("R", "Q") for m in ("single", "pairs")]
+        cells = [ci(ev.report_row(S, exp, model, variant, sp, m)) for sp, m in
+                 [("R", "single"), ("R", "pairs"), ("R", "f1"), ("Q", "single"), ("Q", "pairs")]]
         r = ev.report_row(S, exp, model, variant, "R")
         L.append(f"| {label} | " + " | ".join(cells) + f" | {pval(r)} | {exp if r is not None else exp + ' (pending)'} |")
     L += ["", "## Table 2: is it really style? (controls)", "",
@@ -211,7 +219,7 @@ def mid_tables(root, S, laps, subset):
         cells = [ci(ev.report_row(S, "E10", model, variant, "R", m)) for m, _ in NWAY_COLS]
         L.append(f"| {label} | " + " | ".join(cells) + f" | {'E10' if cells[0] != '–' else 'E10 (pending)'} |")
     L.append("")
-    T = per_pair(root, S, laps)
+    T, F = per_pair(root, S, laps)
     path = f5(T, subset)
     L += ["## Per pair-season (the rows behind F5)", "",
           f"R single-lap accuracy per eligible pair-season (>= 20 test laps per driver), from `evaluate.pair_table` "
@@ -221,6 +229,11 @@ def mid_tables(root, S, laps, subset):
     for ps_, r in T.iterrows():
         L.append(f"| {ps_} | " + " | ".join("–" if pd.isna(v) else f"{v:.3f}" for v in r.iloc[:-1])
                  + f" | {int(r.laps):,} |")
+    L += ["", "## Per pair-season macro-F1 (T02)", "", "The same pair-seasons and order; the column means equal the "
+          "macro-F1 rows of summary.csv (checked).", "", "| pair-season | " + " | ".join(F.columns) + " |",
+          "|---|" + "---|" * len(F.columns)]
+    for ps_, r in F.iterrows():
+        L.append(f"| {ps_} | " + " | ".join("–" if pd.isna(v) else f"{v:.3f}" for v in r) + " |")
     out = (ROOT / "report" / "midterm" / "tables.md") if not subset else root / "tables" / "midterm.md"
     out.write_text("\n".join(L) + "\n")
     print(f"wrote {out} and {path}")
@@ -229,6 +242,7 @@ def mid_tables(root, S, laps, subset):
 ap = argparse.ArgumentParser()
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--mid", action="store_true", help="also write the mid-eval tables and F5 (P6.1)")
+ap.add_argument("--force", action="store_true", help="re-summarise every experiment, changed or not (T02)")
 args = ap.parse_args()
 
 root = results(args.subset)
@@ -237,13 +251,17 @@ summary = pd.read_csv(f) if f.exists() else pd.DataFrame()
 # E28 trains on a subsample and skips pair-seasons, and E17 scores first-time pairings in later seasons (T3), so
 # neither scores T1's set: 70_questions.py and 40_q3.py write their own tables from evaluate.pair_table
 exps = sorted({p.name.split("__")[0] for p in (root / "preds").glob("*.csv.gz")} - {"E28", "E17"})
-todo = [e for e in exps if stale(root, e)]
+todo = [e for e in exps if args.force or stale(root, e)]
 if todo:
     laps = lp.load_laps(proc(args.subset))
     sc = ev.scored_laps(laps, splits.load_split("t1_folds.json"))   # T1's scored set (E01-E10)
     for e in todo:
         print(f"summarising {e} ...")
         (ev.summarise_nway if e in ev.NWAY else ev.summarise_exp)(e, laps, sc, out=root)
+    for e, (split, sources) in RESCORED.items():
+        if set(sources) & set(todo):
+            ev.copy_split(e, sources, split, out=root)
+            print(f"{e}: {split} rows of {', '.join(sources)} copied again")
     summary = pd.read_csv(f)
 (root / "tables").mkdir(parents=True, exist_ok=True)
 for e in sorted(summary.exp_id.unique()):
