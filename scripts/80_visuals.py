@@ -189,15 +189,16 @@ def v4_controls():
     sz = plots.use_style(args.target)
     fig = plt.figure(figsize=sz["fig"] if slide else (6.5, 4.4))
     title(fig, "Take away pace, traffic, gears or the race: teammates stay far above chance")
-    ax = fig.add_axes([0.36, 0.10, 0.50, 0.74] if slide else [0.47, 0.16, 0.40, 0.78])
+    ax = fig.add_axes([0.36, 0.15, 0.50, 0.69] if slide else [0.47, 0.16, 0.36, 0.78])   # room below for the note
     labels, y, plotted = [], 0, []
     have_m1 = False
+    dx = 0.12 if slide else 0.22                      # M1's number column, right of C1-LR's (the report axes are narrower)
     for group, rows in CONTROLS:
         labels.append((y, group, True)); y += 1
         for lab, kc, km in rows:
             for k, color, dy in [(kc, plots.BASE if kc[1] == "C0" else plots.CLASSICAL, 0), (km, plots.MODERN, 0.28)]:
                 if isinstance(k, str):                # empty by design: say so where M1's number would be
-                    ax.text(1.15, y + dy, k, transform=ax.get_yaxis_transform(), va="center", ha="left",
+                    ax.text(1.03 + dx, y + dy, k, transform=ax.get_yaxis_transform(), va="center", ha="left",
                             color=plots.INK3, fontsize=sz["note"])
                     continue
                 r = ev.report_row(S, *k)
@@ -207,7 +208,7 @@ def v4_controls():
                     plots.dot_ci(ax, y + dy, r.value, r.ci_lo, r.ci_hi, color, size=9 if slide else 5)
                     plotted.append((k, ax.lines[-1].get_xdata()[0]))
                     have_m1 |= color == plots.MODERN
-                    ax.text(1.03 + (0.12 if color == plots.MODERN else 0), y + dy, f"{r.value:.3f}",
+                    ax.text(1.03 + (dx if color == plots.MODERN else 0), y + dy, f"{r.value:.3f}",
                             transform=ax.get_yaxis_transform(), va="center", ha="left", color=plots.INK,
                             fontsize=sz["note"], fontfamily="DejaVu Sans Mono")
             labels.append((y, lab, False)); y += 1
@@ -220,7 +221,7 @@ def v4_controls():
     ax.text(1.03, -0.9, "C1-LR", transform=ax.get_yaxis_transform(), color=plots.INK2, fontsize=sz["tick"],
             va="bottom")
     if have_m1:
-        ax.text(1.15, -0.9, "M1", transform=ax.get_yaxis_transform(), color=plots.INK2, fontsize=sz["tick"],
+        ax.text(1.03 + dx, -0.9, "M1", transform=ax.get_yaxis_transform(), color=plots.INK2, fontsize=sz["tick"],
                 va="bottom")
     ax.set_yticks([t[0] for t in labels], [t[1] for t in labels])
     for tick, (_, _, is_group) in zip(ax.get_yticklabels(), labels):
@@ -241,9 +242,9 @@ def v4_controls():
     print(f"V4: {len(plotted)} dots checked against summary.csv")
     g = ev.report_row(S, "E23", "C1-LR", "grid1024", "R")       # the note that separates the two grid effects
     if slide and g is not None:
-        fig.text(0.36, 0.035, f"C1-LR on features from the 1024-point grid: {g.value:.3f} (raw ~4 Hz samples: "
-                 f"{ev.report_row(S, 'E01', 'C1-LR', 'style', 'R').value:.3f}), so the 200-point row measures the "
-                 "coarser grid, not the grid itself.", fontsize=10, color=plots.INK3)
+        fig.text(0.36, 0.015, f"C1-LR on features from the 1024-point grid: {g.value:.3f} (raw ~4 Hz samples: "
+                 f"{ev.report_row(S, 'E01', 'C1-LR', 'style', 'R').value:.3f}),\nso the 200-point row measures the "
+                 "coarser grid, not the grid itself.", fontsize=10, color=plots.INK3, va="bottom")
     save(fig, "V4_controls")
 
 
