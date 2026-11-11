@@ -66,9 +66,10 @@ RNNS = ("lstm", "gru")
 VARIANTS = {"all": {}, "speed": dict(channels=(0,)), "stb": dict(channels=(0, 1, 2)), "gear_rpm": dict(channels=(3, 4)),
             "all_uncentred": dict(centring="none"), "team_centred": dict(centring="team"), "grid200": dict(grid=200),
             "all_uncapped": {},                       # T06: M2 on every training lap (no 25-lap cap)
+            "all_stem1": {},                          # T06 extra (decisions 12 Nov): an RNN with no stem, all 1024 steps
             "all_pace": dict(extra=PACE), "all_zf": dict(extra=["zf_" + f for f in zn.ZF])}     # T03b (models.Fused)
 DEFAULT = {"E03": ["all"], "E07": ["speed", "stb", "gear_rpm", "all", "all_uncentred", "team_centred", "all_pace"],
-           "E23": ["grid200"], "E10": ["all"], "E04": ["all", "all_uncapped"], "E08": ["all_zf"], "E16": ["all"]}
+           "E23": ["grid200"], "E10": ["all"], "E04": ["all", "all_uncapped", "all_stem1"], "E08": ["all_zf"], "E16": ["all"]}
 # PLAN Appendix G3 (pilot subset): single-lap / same-lap pairs, for R, Q and R clean air; P5.3: stb near v1's 0.79
 G3 = {("E03", "all"): [(.924, .990), (.841, .909), (.918, .990)]}
 PILOT_STB = 0.79
@@ -88,8 +89,9 @@ ap.add_argument("--stem", type=int, default=4, help="RNN: stride of the convolut
 ap.add_argument("--pool", choices=["meanmax", "last"], default="meanmax", help="RNN: how the lap's outputs are pooled")
 ap.add_argument("--tune", action="store_true", help="the §3.8 grid on fold 0's validation circuits; no test predictions")
 ap.add_argument("--resume", action="store_true", help="skip folds that already have a prediction file")
+ap.add_argument("--threads", type=int, default=8, help="torch threads (2 for a check while another run uses the CPU)")
 args = ap.parse_args()
-torch.set_num_threads(8)
+torch.set_num_threads(args.threads)
 run_folds = [0] if args.quick or args.tune else (
     list(range(int(args.folds[0]), int(args.folds[-1]) + 1)) if "-" in args.folds else [int(k) for k in args.folds.split(",")])
 out = Path(tempfile.mkdtemp(prefix="f1q_")) if args.quick else results(args.subset)
@@ -160,6 +162,7 @@ def fit(k, variant, lr, width, tag, nway=False, future=False):
     torch.manual_seed(args.seed)                      # the same initial weights for every fold and config
     x = data.batch(tr[:1])[0]; n = len(drivers)
     n_extra = len(VARIANTS[variant].get("extra") or [])
+    stem = 1 if variant == "all_stem1" else args.stem
     if n_extra:                                       # T03b: the CNN on the lap's channels, the extras into its head
         assert args.model == "cnn", "lap-level fusion is defined for the CNN only (T03b)"
         log(f"{tag}: {n_extra} fused features; {data.n_nan} laps have a missing one, set to the training mean")
@@ -167,8 +170,8 @@ def fit(k, variant, lr, width, tag, nway=False, future=False):
     model = {"cnn": lambda: CNN(c_in=x.shape[1], n_drivers=n, width=width),
              "transformer": lambda: PatchTransformer(c_in=x.shape[1], n_drivers=n, T=x.shape[2]),
              "inception": lambda: InceptionLite(c_in=x.shape[1], n_drivers=n),
-             "lstm": lambda: RNN("lstm", c_in=x.shape[1], n_drivers=n, hidden=width, stem=args.stem, pool=args.pool),
-             "gru": lambda: RNN("gru", c_in=x.shape[1], n_drivers=n, hidden=width, stem=args.stem, pool=args.pool)}[args.model]()
+             "lstm": lambda: RNN("lstm", c_in=x.shape[1], n_drivers=n, hidden=width, stem=stem, pool=args.pool),
+             "gru": lambda: RNN("gru", c_in=x.shape[1], n_drivers=n, hidden=width, stem=stem, pool=args.pool)}[args.model]()
     if n_extra:
         model = Fused(model, n_extra, n)
     t1 = time.time()
@@ -183,7 +186,7 @@ def fit(k, variant, lr, width, tag, nway=False, future=False):
                 sec_per_epoch=round(hist.sec.mean(), 1), train_s=round(time.time() - t1),
                 params=sum(p.numel() for p in model.parameters()), ms_per_lap=round(ms_per_lap(model, data, tr), 3))
     if args.model in RNNS:
-        cost.update(stem=args.stem, pool=args.pool)
+        cost.update(stem=stem, pool=args.pool)
     return model, data, hist, cost
 
 
@@ -274,7 +277,8 @@ def run_exp(exp):
     open_log(exp)
     json.dump(dict(vars(args), drivers=drivers, git_commit=ev.git_commit()), open(runs / "config.json", "w"), indent=1)
     # E04's all_uncapped exists for M2 only (the other models were never capped), so it runs only when named
-    default = [v for v in DEFAULT[exp] if not (v == "all_uncapped" and (args.model != "transformer" or not args.variant))]
+    default = [v for v in DEFAULT[exp] if not (v == "all_uncapped" and (args.model != "transformer" or not args.variant))
+               and not (v == "all_stem1" and (args.model not in RNNS or not args.variant))]   # all_stem1: RNNs, when named
     variants = [v for v in default if v in (args.variant or default)]
     for variant in variants:
         for k in run_folds:
@@ -308,7 +312,8 @@ def run_exp(exp):
     scored = scored[scored.fold.isin(run_folds)] if args.quick else scored
     if exp == "E16":                                  # T11: E03's T1 scores of the same laps, the other side of the drop
         for k in sorted(set(scored.fold)):
-            src = results(args.subset) / "preds" / f"E03__{model_name}__all__f{k}__s{args.seed}.csv.gz"
+            t1_exp = "E03" if args.model == "cnn" else "E04"       # where this model's T1 files are (the RNNs: E04)
+            src = results(args.subset) / "preds" / f"{t1_exp}__{model_name}__all__f{k}__s{args.seed}.csv.gz"
             if not src.exists():
                 log(f"E16: no {src.name} on this laptop, so no all_t1 row for fold {k}"); continue
             t1 = pd.read_csv(src)
