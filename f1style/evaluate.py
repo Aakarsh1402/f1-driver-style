@@ -7,15 +7,30 @@ import time
 import numpy as np
 import pandas as pd
 
+from .lineups import graph_distance
 from .paths import ROOT, results
 
 
-def scored_laps(laps, folds, min_train=100):
-    """T1 scored set: clean R/Q test laps whose pair-season has >= 100 clean R+S training laps in that fold."""
+def scored_laps(laps, folds, min_train=100, t2a=None, min_driver=200):
+    """T1 scored set: clean R/Q test laps whose pair-season has >= 100 clean R+S training laps in that fold.
+
+    t2a (P8.1, E16; splits/t2a.json): the T1 scored laps of its test seasons whose two drivers each have >= 200
+    clean R+S laps in the fold's training circuits of its train seasons, and are linked in those seasons'
+    teammate graph. The models never see the pairing's own season; the T1 models have, so on these same laps the
+    two can be compared."""
     c = laps[laps.clean]; out = []
+    if t2a:
+        train_years = c.year.isin(t2a["train_seasons"])
+        edges = [tuple(p.split("_")[2:4]) for p in c.loc[train_years, "pair_season"].dropna().unique()]
     for k, f in folds.items():
         n = c[c.ses.isin(["R", "S"]) & c.fold_group.isin(f["train"])].pair_season.value_counts()
         te = c[c.fold_group.isin(f["test"]) & c.ses.isin(["R", "Q"]) & c.pair_season.isin(n.index[n >= min_train])]
+        if t2a:
+            nd = c[c.ses.isin(["R", "S"]) & c.fold_group.isin(f["train"]) & train_years].driver.value_counts()
+            ok = {p for p in te.pair_season.unique() if int(p[:4]) in t2a["test_seasons"]
+                  and min(nd.get(d, 0) for d in p.split("_")[2:4]) >= min_driver
+                  and graph_distance(edges, *p.split("_")[2:4]) is not None}
+            te = te[te.pair_season.isin(ok)]
         out.append(pd.DataFrame({"lap_uid": te.lap_uid.to_numpy(), "fold": int(k), "split": te.ses.to_numpy()}))
     return pd.concat(out, ignore_index=True)
 

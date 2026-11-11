@@ -7,6 +7,9 @@ TODO T03: E01 also has two stronger pace baselines, model C0 with variants pace3
 pace_adj (lap time corrected for fuel and tyres); the original C0 keeps the variant name style.
 TODO T03b: E01 C2 on the lap time alone (variant lap_time); E23 = C1-LR and C2 on the 12 lap features recomputed from
 the lap's 1024-point grid and from its 200-point resample (variants grid1024, grid200), next to M1 at 200 points.
+TODO T11 (P8.1): E16 = C2 on T2a, unseen circuit and future season: trained on 2018-23 at T1's training circuits,
+tested on 2024-25 at its test circuits (evaluate.scored_laps(t2a=...)). Variant style_t1 is E02 on the same laps,
+so the drop from seeing the season is read off one table.
 
     python scripts/10_classical.py --exp E01 E02 E05 E06 E07 --subset pilot   (compare with PLAN Appendix G3)
     python scripts/10_classical.py --exp E01 E02 E05 E06 E07                  (full data)
@@ -15,6 +18,7 @@ the lap's 1024-point grid and from its 200-point resample (variants grid1024, gr
     python scripts/10_classical.py --exp E01 E02 --subset pilot --quick   (fold 0, 50 draws, nothing kept)
     python scripts/10_classical.py --exp E01 --pace                       (T03/T03b: only the new pace baselines)
     python scripts/10_classical.py --exp E23                              (T03b: features from the grids)
+    python scripts/10_classical.py --exp E16                              (T11: T2a, after E02)
 """
 import argparse
 import sys
@@ -52,7 +56,7 @@ PCS = [f"pc{j}" for j in range(1, 9)]                # E09: each lap's mean scor
 PACE_VARIANTS = {"pace3": PACE, "pace_adj": ["lap_time_adj"]}                  # T03: C0's two stronger versions
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--exp", nargs="+", choices=["E01", "E02", "E05", "E06", "E07", "E08", "E09", "E10", "E23"],
+ap.add_argument("--exp", nargs="+", choices=["E01", "E02", "E05", "E06", "E07", "E08", "E09", "E10", "E16", "E23"],
                 required=True)
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="fold 0 only, 50 bootstrap/permutation draws, output discarded")
@@ -71,6 +75,8 @@ laps = lp.load_laps(proc(args.subset))
 folds = splits.load_split("t1_folds.json")
 sc = ev.scored_laps(laps, folds)
 split_of = sc.set_index("lap_uid").split
+t2a = splits.load_split("t2a.json")
+sc16 = ev.scored_laps(laps, folds, t2a=t2a) if "E16" in args.exp else None   # T11: a subset of sc
 c = laps[laps.clean].copy()
 u = c[STYLE].fillna(c.groupby("session_id")[STYLE].transform("mean"))      # E07's uncentred copy; NaN as in centre()
 cols = STYLE + PACE + (ZFC if ZFC[0] in c else [])
@@ -128,23 +134,26 @@ mask = teammate_mask(c, drivers); c["row"] = np.arange(len(c))
 print(f"{len(c)} clean laps, {len(drivers)} drivers, scored set {len(sc)} laps ({time.time() - t0:.0f} s)")
 
 
-def train_val_test(k):
+def train_val_test(k, future=False):
+    """Fold k of T1; future (E16, T2a): training and validation laps of the train seasons only, test laps of sc16."""
     f = folds[str(k)]
-    tr = c[c.ses.isin(["R", "S"]) & c.fold_group.isin(f["train"])]
-    va = c[c.ses.isin(["R", "S"]) & c.fold_group.isin(f["val"])]
-    te = c[c.lap_uid.isin(sc[sc.fold == k].lap_uid)]
+    yr = c.year.isin(t2a["train_seasons"]) if future else True
+    tr = c[c.ses.isin(["R", "S"]) & c.fold_group.isin(f["train"]) & yr]
+    va = c[c.ses.isin(["R", "S"]) & c.fold_group.isin(f["val"]) & yr]
+    s = sc16 if future else sc
+    te = c[c.lap_uid.isin(s[s.fold == k].lap_uid)]
     return tr, va, te
 
 
-def pick_lambda(name, cols):
+def pick_lambda(name, cols, future=False):
     """λ for C2 from fold 0's validation circuits only (masked accuracy), then fixed for every fold."""
-    tr, va, _ = train_val_test(0)
+    tr, va, _ = train_val_test(0, future)
     ss = StandardScaler().fit(tr[cols]); acc = {}
     for lam in LAMBDAS:
         W = fit_c2(ss.transform(tr[cols]), tr.driver.map(D).to_numpy(), mask[tr.row], lam)
         L = ss.transform(va[cols]) @ W; L[~mask[va.row]] = -np.inf
         acc[lam] = float((L.argmax(1) == va.driver.map(D).to_numpy()).mean())
-    print(f"C2 lambda ({name}) on fold-0 validation:", {k: round(v, 4) for k, v in acc.items()}, "->",
+    print(f"C2 lambda ({name}{', T2a' if future else ''}) on fold-0 validation:", {k: round(v, 4) for k, v in acc.items()}, "->",
           max(acc, key=acc.get))
     return max(acc, key=acc.get)
 
@@ -248,6 +257,7 @@ def pc_table(pcs, path, n_boot=1000):
 c2_variants = (({"style": STYLE} if {"E02", "E23"} & set(args.exp) else {}) | (FAMILIES if "E07" in args.exp else {})
                | ({"style_zf": STYLE + ZFC} if "E08" in args.exp else {}))
 lam = {v: pick_lambda(v, cols) for v, cols in c2_variants.items()}
+lam16 = pick_lambda("style", STYLE, future=True) if "E16" in args.exp else None   # 2018-23 laps of fold 0's val circuits
 for k in run_folds:
     tk = time.time(); tr, va, te = train_val_test(k)
     if "E01" in args.exp:
@@ -273,6 +283,13 @@ for k in run_folds:
         ev.write_preds(c2_preds(tr, te, STYLE + ZFC, lam["style_zf"]), "E08", "C2", "style_zf", k, args.seed, out=out)
     if "E10" in args.exp:
         ev.write_preds(nway_preds(tr, te[te.ses == "R"]), "E10", "C2", "style", k, args.seed, out=out)
+    if "E16" in args.exp:                            # T11: T2a, and E02's T1 scores of the same laps (style_t1)
+        tr16, _, te16 = train_val_test(k, future=True)
+        ev.write_preds(c2_preds(tr16, te16, STYLE, lam16), "E16", "C2", "style", k, args.seed, out=out)
+        src = results(args.subset) / "preds" / f"E02__C2__style__f{k}__s{args.seed}.csv.gz"
+        t1 = pd.read_csv(src)                         # E02 has to have run: its files are the T1 side of the drop
+        ev.write_preds(t1[t1.lap_uid.isin(te16.lap_uid)], "E16", "C2", "style_t1", k, args.seed, out=out)
+        print(f"E16 fold {k}: {len(tr16)} training laps (2018-23), {len(te16)} test laps (2024-25)")
     if "E23" in args.exp:                            # T03b: λ as E02's (chosen for STYLE on fold 0)
         for v in GRIDS:
             gcols = [f"{v}_{s}" for s in STYLE]
@@ -296,14 +313,16 @@ for k in run_folds:
                      explained_variance=pca.explained_variance_, ratio=pca.explained_variance_ratio_, sd=sd, base=base)
     print(f"fold {k}: {len(tr)} training laps, {len(te)} test laps, {time.time() - tk:.0f} s")
 
-scored = sc[sc.fold.isin(run_folds)] if args.quick else sc
 rows = []
-for exp in [e for e in args.exp if e in ("E01", "E02", "E07", "E08", "E09", "E23")]:
+for exp in [e for e in args.exp if e in ("E01", "E02", "E07", "E08", "E09", "E16", "E23")]:
+    scored = sc16 if exp == "E16" else sc
+    scored = scored[scored.fold.isin(run_folds)] if args.quick else scored
     have = {int(f.name.split("__f")[1].split("__")[0]) for f in (out / "preds").glob(f"{exp}__*.csv.gz")}
     if not set(scored.fold) <= have:
         print(f"{exp}: folds {sorted(set(scored.fold) - have)} have no predictions yet; summary skipped"); continue
     rows.append(ev.summarise_exp(exp, laps, scored, out=out, n_boot=draws, n_perm=draws))
 if "E10" in args.exp:
+    scored = sc[sc.fold.isin(run_folds)] if args.quick else sc
     have = {int(f.name.split("__f")[1].split("__")[0]) for f in (out / "preds").glob("E10__*.csv.gz")}
     if set(scored.fold) <= have:
         n = ev.summarise_nway("E10", laps, scored, out=out, n_boot=draws).set_index("metric")
@@ -321,7 +340,7 @@ if rows:
         line = (f"{exp} {model:7s} {variant:15s} {split:12s} single {r[('value', 'single')]:.3f} [{r[('ci_lo', 'single')]:.3f}, "
                 f"{r[('ci_hi', 'single')]:.3f}] pairs {r[('value', 'pairs')]:.3f} p {r[('perm_p', 'single')]:.3f} "
                 f"n {int(r[('n_laps', 'single')])}")
-        if args.subset == "pilot" and not args.quick and variant == "style":
+        if args.subset == "pilot" and not args.quick and variant == "style" and exp != "E16":
             g = G3[model][["R", "Q", "R_clean_air"].index(split)]
             d = max(abs(r[("value", "single")] - g[0]), abs(r[("value", "pairs")] - g[1])); worst = max(worst or 0, d)
             line += f" | G3 {g[0]:.3f}/{g[1]:.3f} diff {d:.3f}"

@@ -21,6 +21,14 @@ t0 = time.time(); sc = ev.scored_laps(laps, folds)
 print(f"scored set: {len(sc)} laps ({time.time() - t0:.1f} s), by split {sc.split.value_counts().to_dict()}")
 assert len(sc) == 44967 and sc.lap_uid.is_unique                                # Appendix G3
 
+# 0b (P8.1, E16): the T2a scored set is T1's, cut to 2024-25 pair-seasons whose drivers both have >= 200 training
+# laps in 2018-23 and are linked in that teammate graph; ANT is a 2025 rookie, so MER ANT-RUS can't be scored
+t2a = splits.load_split("t2a.json"); s2 = ev.scored_laps(laps, folds, t2a=t2a)
+j = s2.merge(laps[["lap_uid", "year", "pair_season"]], on="lap_uid")
+assert set(s2.lap_uid) <= set(sc.lap_uid) and j.year.isin(t2a["test_seasons"]).all()
+assert "2025_MER_ANT_RUS" not in set(j.pair_season) and len(s2) == 18501
+print(f"T2a scored set: {len(s2)} laps, {j.pair_season.nunique()} pair-seasons, all inside T1's")
+
 
 def is_a(q):
     return q.driver.to_numpy() == q.pair_season.str.split("_").str[2].to_numpy()
