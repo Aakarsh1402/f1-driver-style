@@ -952,3 +952,31 @@ the date, what was decided, why, and who agreed.
   - M2 capped 0.895 / 0.829.
 - The order of the models is the same on clean-air laps and on Q laps as on all R laps. The GRU leads
   on all three.
+
+## 2026-11-11: the CNN with pace and corner features on full data (T03b steps 2–3, T06 step 4)
+- Run from e0bd4bb (`runs/chain_t03b_full.sh`, 20:53–22:50): E07 `all_pace` took 66 min, E08 `all_zf` 51 min,
+  5 folds each at seed 0, E03's recipe. Both summaries carry e0bd4bb, clean: they were scored before the
+  T11/T14/T16 code went onto main.
+- **R single [95% CI] / Q single / R clean air:**
+
+  | CNN | R | Q | R clean air |
+  |---|---|---|---|
+  | plain (E03, seed 0; mean of 3 seeds) | 0.930; 0.932 ± 0.002 | 0.861 | 0.929 |
+  | + pace (`all_pace`) | 0.937 [0.930, 0.944] | 0.864 | 0.936 |
+  | + corner features (`all_zf`) | 0.939 [0.932, 0.946] | 0.862 | 0.939 |
+
+  - The order matches the classical models' and the pilot's: pace adds a little, corner features a
+    little more.
+  - Against the 3-seed mean, the gains are +0.5 and +0.7 points. That's more than the seeds' SD (0.002),
+    but these are one seed each, so the report says "small".
+  - The CNN already sees speed along the whole lap, so stating lap time adds little, as T03b expected.
+  - Q gains nothing.
+- `60_tables.py --mid` rebuilt `report/midterm/tables.md` from `summary.csv`.
+  - Table 1 now lists the GRU, the LSTM and both M2 runs, plus a macro-F1 column.
+  - Every cell of Table 2 holds a number or an explicit "n/a".
+  - The file also gains the per-pair macro-F1 section from T02.
+  - Checked against the committed version, row by row. Every old number is unchanged except one: the
+    pedals-only CNN cell is now the mean of 3 seeds, 0.851 ± 0.011, where it was seed 0's 0.844. E07
+    `stb` seeds 1–2 ran on 11 Nov.
+  - Two rows were renamed: M2 now says which of its two runs it is, and the lap-time row says its C1-LR
+    column is C0.
