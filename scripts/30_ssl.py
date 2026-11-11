@@ -9,6 +9,15 @@ circuits are never seen, not even unlabelled. AdamW lr 1e-3, batch 256, 20 epoch
     python scripts/30_ssl.py --exp E11 --subset pilot
     python scripts/30_ssl.py --exp E11 --folds 0 --resume       (T14: fold 0 first; check that the loss falls)
     python scripts/30_ssl.py --exp E11 --folds 0-4 --resume     (--resume reuses a fold's checkpoint and files)
+
+P7.2 (TODO T15): E12 = learning curves. At most k clean training laps per (driver, season), k in {10, 25, 50, 100,
+200, all}, drawn once with default_rng(0) so every model sees the same subset; validation stays complete. Models: C2 on
+STYLE (variant k<k>), C2 on STYLE + zone features (zf_k<k>), M1 from scratch, the M4 probe and M4 fine-tuned (E11's
+checkpoints). k = all is E02, E08, E03 and E11 themselves (same laps, settings and seed), so those are copied.
+
+    python scripts/30_ssl.py --exp E12 --quick --threads 2      (fold 0, k = 10 and all, 1 epoch; output discarded)
+    python scripts/30_ssl.py --exp E12 --subset pilot
+    python scripts/30_ssl.py --exp E12 --resume                 (after E11; table, F7 and the crossing points)
 """
 import argparse
 import json
@@ -23,18 +32,24 @@ import torch
 from sklearn.preprocessing import StandardScaler
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from f1style import evaluate as ev, laps as lp, splits, ssl                   # noqa: E402
-from f1style.classical import c2_scores, fit_c2                               # noqa: E402
+import matplotlib                                                             # noqa: E402
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt                                               # noqa: E402
+from f1style import evaluate as ev, laps as lp, plots, splits, ssl, zones as zn   # noqa: E402
+from f1style.classical import c2_scores, centre, fit_c2, teammate_mask        # noqa: E402
+from f1style.features import STYLE                                            # noqa: E402
 from f1style.data_torch import LapData                                        # noqa: E402
 from f1style.models import CNN, Decoder                                       # noqa: E402
 from f1style.paths import RUNS, proc, results                                 # noqa: E402
 from f1style.train import pair_scores, train_supervised                       # noqa: E402
 
 LR_PRE, EPOCHS, LR_FT, WIDTH = 1e-3, 20, 5e-4, 32     # P7.1; the trunk is M1's at width 32 (B13 recipe)
+LR_M1 = 2e-3                                         # E03's recipe, for E12's M1 from scratch
 LAMBDAS = (0.0, 1e-5, 1e-4, 1e-3)                    # C2's grid (§3.8)
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--exp", nargs="+", choices=["E11"], required=True)
+ap.add_argument("--exp", nargs="+", choices=["E11", "E12"], required=True)
+ap.add_argument("--k", default="10,25,50,100,200,all", help="E12: laps per (driver, season)")
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="fold 0, 3 sessions, 1 epoch each, 50 draws, output discarded")
 ap.add_argument("--seed", type=int, default=0)
@@ -46,7 +61,10 @@ torch.set_num_threads(args.threads)
 run_folds = [0] if args.quick else (list(range(int(args.folds[0]), int(args.folds[-1]) + 1)) if "-" in args.folds
                                     else [int(k) for k in args.folds.split(",")])
 out = Path(tempfile.mkdtemp(prefix="f1q_")) if args.quick else results(args.subset)
-runs = out / "runs" / "E11" if args.quick else RUNS / ("E11" + ("_pilot" if args.subset else ""))
+name = "E11" if "E11" in args.exp else "E12"
+runs = out / "runs" / name if args.quick else RUNS / (name + ("_pilot" if args.subset else ""))
+ck_dir = out / "runs" / "E11" if args.quick else RUNS / ("E11" + ("_pilot" if args.subset else ""))   # E11's checkpoints
+ck_dir.mkdir(parents=True, exist_ok=True)
 runs.mkdir(parents=True, exist_ok=True)
 draws = 50 if args.quick else 1000
 sfx = "" if args.seed == 0 else f"_s{args.seed}"     # runs/E11/f<k>.pt for seed 0 (P7.1), f<k>_s<seed>.pt otherwise
@@ -78,16 +96,17 @@ def laps_of(k):
     return first3(pre), first3(tr), first3(va)
 
 
-def pred_file(model, k):
-    return out / "preds" / f"E11__{model}__all__f{k}__s{args.seed}.csv.gz"
+def pred_file(model, k, exp="E11", variant="all"):
+    return out / "preds" / f"{exp}__{model}__{variant}__f{k}__s{args.seed}.csv.gz"
 
 
-def save_cost(cost):
-    t = out / "tables" / "E11_folds.csv"; t.parent.mkdir(parents=True, exist_ok=True)
+def save_cost(cost, exp="E11"):
+    t = out / "tables" / f"{exp}_folds.csv"; t.parent.mkdir(parents=True, exist_ok=True)
     new = pd.DataFrame([cost])
     if t.exists():                                    # a rerun replaces its own row, nothing else
         old = pd.read_csv(t)
-        old = old[~((old.fold == cost["fold"]) & (old.seed == cost["seed"]) & (old.model == cost["model"]))]
+        old = old[~((old.fold == cost["fold"]) & (old.seed == cost["seed"]) & (old.model == cost["model"])
+                    & (old.get("variant", "all") == cost.get("variant", "all")))]
         new = pd.concat([old, new], ignore_index=True)
     new.sort_values(["model", "seed", "fold"]).to_csv(t, index=False)
 
@@ -114,7 +133,7 @@ def fold(k):
     data_pre = LapData(laps, X, pre, drivers, seed=args.seed)       # μ, σ from the pretraining laps
     torch.manual_seed(args.seed)
     cnn, dec = CNN(c_in=10, n_drivers=len(drivers), width=WIDTH), Decoder(c_out=10, width=WIDTH)
-    ck, hf = runs / f"f{k}{sfx}.pt", runs / f"pretrain_f{k}{sfx}.csv"
+    ck, hf = ck_dir / f"f{k}{sfx}.pt", ck_dir / f"pretrain_f{k}{sfx}.csv"
     tk = time.time()
     if args.resume and ck.exists() and hf.exists():
         state = torch.load(ck); cnn.f.load_state_dict(state["trunk"]); dec.load_state_dict(state["decoder"])
@@ -156,19 +175,181 @@ def fold(k):
     log(f"fold {k} done after {(time.time() - tk) / 60:.1f} min")
 
 
+# ---------------------------------------------------------------- E12: learning curves (P7.2, TODO T15)
+ZFC = ["zf_" + f for f in zn.ZF]
+FEATS = {"": STYLE, "zf_": STYLE + ZFC}               # C2's variant prefix -> its features (E02, E08)
+KALL = {("C2", ""): ("E02", "style"), ("C2", "zf_"): ("E08", "style_zf"), ("M1", ""): ("E03", "all"),
+        ("M4-probe", ""): ("E11", "all"), ("M4-ft", ""): ("E11", "all")}    # k = all is these runs exactly
+SERIES = [("C2, 12 lap features", "C2", ""), ("C2 + zone features", "C2", "zf_"), ("M1, CNN from scratch", "M1", ""),
+          ("M4 probe (pretrained, frozen)", "M4-probe", ""), ("M4 fine-tuned", "M4-ft", "")]
+
+
+def keep_k(tr, k):
+    """At most k clean training laps per (driver, season), drawn with default_rng(0): the same subset for every model."""
+    if k is None:
+        return tr
+    rng = np.random.default_rng(0)
+    g = laps.iloc[tr].groupby(["driver", "year"]).indices
+    return np.sort(np.concatenate([tr[r] if len(r) <= k else rng.choice(tr[r], k, replace=False)
+                                   for _, r in sorted(g.items())]))
+
+
+def pair_ab(te):
+    D = {d: i for i, d in enumerate(drivers)}; ps = laps.pair_season.to_numpy()[te]
+    return np.array([D[p.split("_")[2]] for p in ps]), np.array([D[p.split("_")[3]] for p in ps])
+
+
+def e12():
+    KS = [None if x == "all" else int(x) for x in args.k.split(",")]
+    KS = [10, None] if args.quick else KS
+    c = laps[laps.clean].copy(); cols = STYLE + ZFC
+    c[cols] = centre(c, cols).to_numpy()              # as E01, E02 and E08: centred by the session's clean laps
+    F = np.zeros((len(laps), len(cols)), np.float32); F[c.index.to_numpy()] = c[cols].to_numpy()
+    y = laps.driver.map({d: i for i, d in enumerate(drivers)}).to_numpy(); mask = teammate_mask(laps, drivers)
+    lam = {}
+
+    def c2(tr, te, feats, l):
+        j = [cols.index(f) for f in feats]; ss = StandardScaler().fit(F[tr][:, j])
+        W = fit_c2(ss.transform(F[tr][:, j]), y[tr], mask[tr], l)
+        return W, ss, j
+
+    def pick_lam(pre, kk):
+        """C2's λ for this feature set and k, on fold 0's validation laps (as E02), then fixed for every fold."""
+        if (pre, kk) not in lam:
+            _, tr0, va0 = laps_of(0); tr0 = keep_k(tr0, kk); acc = {}
+            for l in LAMBDAS:
+                W, ss, j = c2(tr0, va0, FEATS[pre], l)
+                L = ss.transform(F[va0][:, j]) @ W; L[~mask[va0]] = -np.inf
+                acc[l] = float((L.argmax(1) == y[va0]).mean())
+            lam[(pre, kk)] = max(acc, key=acc.get)
+            log(f"E12 C2 {pre or 'style'} k {kk or 'all'}: λ on fold-0 validation {lam[(pre, kk)]}")
+        return lam[(pre, kk)]
+
+    for k in run_folds:
+        pre_idx, tr, va = laps_of(k); te = np.sort(row[sc[sc.fold == k].lap_uid].to_numpy()); a, b = pair_ab(te)
+        ck = ck_dir / f"f{k}{sfx}.pt"
+        torch.manual_seed(args.seed); trunk = CNN(c_in=10, n_drivers=len(drivers), width=WIDTH).f
+        if ck.exists():
+            trunk.load_state_dict(torch.load(ck)["trunk"])
+        elif not args.quick:
+            raise SystemExit(f"{ck} is missing: E12's M4 curves need E11's checkpoint for fold {k}")
+        data_pre = LapData(laps, X, pre_idx, drivers, seed=args.seed)
+        for kk in KS:
+            v = "kall" if kk is None else f"k{kk}"; trk = keep_k(tr, kk)
+            for model, pre in [("C2", ""), ("C2", "zf_"), ("M1", ""), ("M4-probe", ""), ("M4-ft", "")]:
+                f = pred_file(model, k, "E12", pre + v)
+                if args.resume and f.exists():
+                    continue
+                src = KALL.get((model, pre))
+                src = pred_file(model, k, src[0], src[1]) if src else None
+                src = results(args.subset) / "preds" / src.name if src else None
+                tk = time.time()
+                if kk is None and not args.quick and src is not None and src.exists():
+                    P = pd.read_csv(src)[["lap_uid", "s", "split"]]     # k = all: that run itself
+                    ev.write_preds(P, "E12", model, pre + v, k, args.seed, out=out)
+                    log(f"E12 fold {k} {model} {pre + v}: copied from {src.name}"); continue
+                cost = dict(fold=k, seed=args.seed, model=model, variant=pre + v, k=kk or "all", n_train=len(trk))
+                if model == "C2":
+                    W, ss, j = c2(trk, te, FEATS[pre], pick_lam(pre, kk))
+                    P = pd.DataFrame({"lap_uid": laps.lap_uid.to_numpy()[te],
+                                      "s": c2_scores(ss.transform(F[te][:, j]), W, a, b)})
+                elif model == "M4-probe":
+                    P, l, acc = probe(trunk, data_pre, trk, va, te, k)
+                    cost.update(lam=l, best_val_acc=round(acc, 4))
+                else:                                 # M1 from scratch, or M4 fine-tuned from the checkpoint
+                    data = LapData(laps, X, trk, drivers, seed=args.seed)
+                    torch.manual_seed(args.seed); m = CNN(c_in=10, n_drivers=len(drivers), width=WIDTH)
+                    if model == "M4-ft":
+                        m.f.load_state_dict(trunk.state_dict())
+                    m, h = train_supervised(m, data, trk, va, LR_FT if model == "M4-ft" else LR_M1, seed=args.seed,
+                                            max_epochs=1 if args.quick else 15, log=lambda r: None)
+                    P = pair_scores(m, data, te, laps, drivers); best = int(h.val_acc.idxmax())
+                    cost.update(best_epoch=best + 1, best_val_acc=round(h.val_acc[best], 4), epochs=len(h))
+                ev.write_preds(P.assign(split=P.lap_uid.map(split_of)), "E12", model, pre + v, k, args.seed, out=out)
+                cost["train_s"] = round(time.time() - tk)
+                if not args.quick:
+                    save_cost(cost, "E12")
+                log(f"E12 fold {k} {model} {pre + v}: {len(trk)} training laps, {time.time() - tk:.0f} s"
+                    + (f", best val {cost['best_val_acc']}" if "best_val_acc" in cost else ""))
+    missing = [(m, p + v, k) for m, p in [("C2", ""), ("C2", "zf_"), ("M1", ""), ("M4-probe", ""), ("M4-ft", "")]
+               for v in ["kall" if kk is None else f"k{kk}" for kk in KS] for k in sorted(set(scored.fold))
+               if not pred_file(m, k, "E12", p + v).exists()]
+    if missing:
+        log(f"E12: {len(missing)} prediction files missing, e.g. {missing[:3]}; summary skipped"); return
+    S = ev.summarise_exp("E12", laps, scored, out=out, n_boot=draws, n_perm=draws)
+    e12_report(S, KS, np.median(laps.iloc[laps_of(0)[1]].groupby(["driver", "year"]).size()))
+
+
+def e12_report(S, KS, med_all):
+    """results/tables/E12.md (single-lap accuracy per model and k, and where the curves cross) and figure F7."""
+    R = S[(S.split == "R") & (S.metric == "single") & (S.seed == args.seed)].set_index(["model", "variant"])
+    vs = ["kall" if kk is None else f"k{kk}" for kk in KS]
+    xs = [kk or 400 for kk in KS]                     # "all" drawn at 400, right of k = 200
+    get = lambda model, pre, v: R.loc[(model, pre + v)] if (model, pre + v) in R.index else None
+    lines = ["# E12: learning curves (Q5, data efficiency)", "",
+             f"{'Pilot subset' if args.subset else 'Full data'}{' (quick)' if args.quick else ''}, seed {args.seed}, T1 "
+             f"(5 folds). At most k clean training laps per (driver, season), the same subset for every model "
+             f"(default_rng(0)); validation complete. 'all' = every training lap (median {med_all:.0f} per "
+             "driver-season in fold 0). R single-lap accuracy [95% circuit-bootstrap CI].", "",
+             "| model | " + " | ".join(v[1:] for v in vs) + " |", "|---|" + "---|" * len(vs)]
+    for lab, model, pre in SERIES:
+        cells = [(f"{r.value:.3f} [{r.ci_lo:.3f}, {r.ci_hi:.3f}]" if (r := get(model, pre, v)) is not None else "–")
+                 for v in vs]
+        lines.append(f"| {lab} | " + " | ".join(cells) + " |")
+    lines += ["", "## Where the curves cross", ""]
+    for (la, ma, pa), (lb, mb, pb) in [(SERIES[2], SERIES[0]), (SERIES[4], SERIES[2]), (SERIES[3], SERIES[0]),
+                                       (SERIES[4], SERIES[0])]:
+        d = [(v, get(ma, pa, v).value - get(mb, pb, v).value) for v in vs
+             if get(ma, pa, v) is not None and get(mb, pb, v) is not None]
+        above = [v for v, x in d if x > 0]
+        if len(above) == len(d):
+            txt = f"{la} is above {lb} at every k ({', '.join(f'{x:+.3f}' for _, x in d)})."
+        elif not above:
+            txt = f"{la} is below {lb} at every k ({', '.join(f'{x:+.3f}' for _, x in d)})."
+        else:
+            first = next(i for i in range(len(d)) if all(x > 0 for _, x in d[i:])) if d[-1][1] > 0 else None
+            txt = (f"{la} against {lb}: " + ", ".join(f"{v[1:]} {x:+.3f}" for v, x in d) + "." +
+                   (f" It stays above from k = {d[first][0][1:]} on." if first is not None else ""))
+        lines.append(f"- {txt}")
+    (out / "tables").mkdir(parents=True, exist_ok=True)
+    (out / "tables" / "E12.md").write_text("\n".join(lines) + "\n")
+    log("\n".join(lines[4:]))
+    st = plots.use_style("slide"); fig, ax = plt.subplots()
+    style = {"C2": (plots.CLASSICAL, "-"), "C2zf_": (plots.CLASSICAL, "--"), "M1": (plots.MODERN, "-"),
+             "M4-ft": (plots.MODERN, "--"), "M4-probe": (plots.INK3, ":")}
+    for lab, model, pre in SERIES:
+        col, ls = style[model + pre if model == "C2" and pre else model]
+        pts = [(x, r) for x, v in zip(xs, vs) if (r := get(model, pre, v)) is not None]
+        ax.plot([x for x, _ in pts], [r.value for _, r in pts], ls, color=col, marker="o", label=lab)
+        for x, r in pts:
+            ax.plot([x, x], [r.ci_lo, r.ci_hi], color=col, lw=1.2)
+    ax.set_xscale("log"); ax.set_xticks(xs, [str(kk) if kk else "all" for kk in KS]); ax.minorticks_off()
+    ax.axhline(0.5, color=plots.BASE, lw=0.8); ax.set_ylim(0.45, 1.0); ax.grid(axis="y")
+    ax.set_xlabel("labelled training laps per driver and season (log scale)"); ax.set_ylabel("single-lap accuracy, R")
+    ax.legend(loc="lower right", fontsize=st["tick"])
+    ax.set_title("How many labelled laps does each model need?", loc="left")
+    path = plots.save(fig, "F7", args.subset) if not args.quick else out / "F7.png"
+    if args.quick:
+        fig.savefig(path, dpi=72)
+    plt.close(fig); log(f"F7: {path}")
+
+
 log(f"\n{time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(sys.argv[1:])}")
 json.dump(dict(vars(args), drivers=drivers, git_commit=ev.git_commit()), open(runs / "config.json", "w"), indent=1)
 print(f"{len(laps)} laps, {rs.sum()} clean R+S, {len(drivers)} drivers, scored set {len(sc)} ({time.time() - t0:.0f} s)")
-for k in run_folds:
-    fold(k)
 scored = sc[sc.fold.isin(run_folds)] if args.quick else sc
-missing = [(m, k) for m in ("M4-probe", "M4-ft") for k in sorted(set(scored.fold)) if not pred_file(m, k).exists()]
-if missing:
-    log(f"E11: no predictions yet for {missing}; summary skipped")
-else:
-    S = ev.summarise_exp("E11", laps, scored, out=out, n_boot=draws, n_perm=draws)
-    for (model, split), r in S[S.seed == args.seed].groupby(["model", "split"]):
-        r = r.set_index("metric")
-        log(f"E11 {model:8s} {split:12s} single {r.value.single:.3f} [{r.ci_lo.single:.3f}, {r.ci_hi.single:.3f}] "
-            f"pairs {r.value.pairs:.3f} F1 {r.value.f1:.3f} n {int(r.n_laps.single)}")
+if "E11" in args.exp:
+    for k in run_folds:
+        fold(k)
+    missing = [(m, k) for m in ("M4-probe", "M4-ft") for k in sorted(set(scored.fold)) if not pred_file(m, k).exists()]
+    if missing:
+        log(f"E11: no predictions yet for {missing}; summary skipped")
+    else:
+        S = ev.summarise_exp("E11", laps, scored, out=out, n_boot=draws, n_perm=draws)
+        for (model, split), r in S[S.seed == args.seed].groupby(["model", "split"]):
+            r = r.set_index("metric")
+            log(f"E11 {model:8s} {split:12s} single {r.value.single:.3f} [{r.ci_lo.single:.3f}, {r.ci_hi.single:.3f}] "
+                f"pairs {r.value.pairs:.3f} F1 {r.value.f1:.3f} n {int(r.n_laps.single)}")
+if "E12" in args.exp:
+    e12()
 log(f"done after {(time.time() - t0) / 60:.1f} min{' (quick: output discarded)' if args.quick else ''}")
