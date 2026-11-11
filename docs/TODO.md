@@ -107,7 +107,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T16 | Q4: integrated gradients and track maps (E20) | chain | — | ~2–3 h | todo | spec: PLAN P9.1 |
 | T17 | Q4: single-zone accuracy, readable differences, agreement (E21, E22, F3); the zone-feature figure | light | T16 | 3–4 h | todo | spec: PLAN P9.2, P9.3 |
 | T18 | Q8: consistency and the per-lap risk index (E29) | light | T01 | 4 h | todo | spec: PLAN P11.2 |
-| T19 | Q6: style drift (E27) | light | T12 | 3 h | todo | spec: PLAN P11.3 |
+| T19 | Q6: style drift (E27) | light | T12 | 3 h | done | 12 Nov: within a season drift +0.026 [+0.017, +0.035] (63 of 81, p < 0.001); across years retention 0.93 / 0.91 / 0.93 for k = 1–3; self − teammate profile correlation +0.12 (20 of 29, p = 0.061); (c)'s M5 view waits for T22 |
 | T20 | Q5: DTW nearest-neighbour probe (E15) | light | — | ~2 h | todo | spec: PLAN P4.5 |
 | T21 | Q5: the five-axis comparison (E24 cost table + summary) | light | T06, T15, T16 | 2 h | todo | |
 | — | **Cut line.** T22–T24 only if T00–T21 are done by Thu 19 Nov. (E14 and E26, the PLAN's optional extras, were dropped on 20 Oct: decisions.md.) | | | | | |

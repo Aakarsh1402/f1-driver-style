@@ -1033,3 +1033,43 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
   C2 0.745 against 0.797, M1 0.848.
 - `results/tables/E16.md` is written by the `60_tables.py` step at the end of the night's chain. Running it
   now would stop on E11, whose folds aren't all done.
+
+## 2026-11-12: Q6, does a driver's style drift? (T19, E27)
+- Code 41429c3 (`70_questions.py --exp E27`). Run on the pilot and on full data at 02:58, at 2 threads beside
+  E11. It takes about a minute, all per-pair C1-LR scored with `evaluate.pair_table`.
+- **(a) Within a season.** 81 pair-seasons qualify (≥ 8 races in which both drivers have ≥ 10 clean R laps);
+  all 81 are scored.
+  - Training on odd races and testing on even ones (and back) beats training on one half of the season
+    and testing on the other.
+  - Drift = interleaved − time-gapped = **+0.026 [+0.017, +0.035]**. It's positive in 63 of 81 pair-seasons
+    (sign test p < 0.001). Mean accuracy: forward 0.833, backward 0.842, interleaved 0.863.
+  - Forward and backward lose about the same, so it's change over the season, not a learning effect in
+    one direction.
+  - Caveat for the report: the car develops over a season too (upgrades), so this says the lap-feature
+    signature that separates two teammates shifts over a season. It doesn't say the drivers alone
+    changed.
+- **(b) Across years, pairs that stay together.** 50 of the 52 (pair, k) cases are scored.
+  - The two that aren't are HUL/STR 2020→2022 and LAW/TSU 2023→2024. HUL and LAW drove only a few races
+    in the training year, under E28's 250 laps per driver per fold.
+  - Retention (accuracy ÷ E28's same-season accuracy):
+
+    | k | pairs | retention [95% CI] | across 2021→2022 |
+    |---|---|---|---|
+    | 1 | 35 | 0.925 [0.906, 0.943] | 6, retention 0.924 |
+    | 2 | 12 | 0.905 [0.867, 0.937] | 2, retention 0.917 |
+    | 3 | 3 | 0.926 [0.921, 0.931] | 2, retention 0.924 |
+
+  - A model from an earlier season keeps about 92% of the separation, and it doesn't fall further with k.
+  - The 2022 regulation change costs nothing extra.
+  - So the within-season shift in (a) doesn't build up across years. E19, with every lap and C1-LR, lost
+    5 points at k = 1, which agrees.
+- **(c) Same driver, or same car?** Profiles are driver-seasons with ≥ 200 clean R laps; 29 drivers have
+  ≥ 2 seasons.
+  - Self-similarity minus teammate similarity is **+0.117 [+0.033, +0.194]**. Self beats car for 20 of 29
+    drivers (sign test p = 0.061), and for 11 of the 17 who changed teams.
+  - The bootstrap CI excludes 0, but the sign test misses 0.05. The report calls it suggestive: a
+    driver's profile is a little more like their own other seasons than like their teammate's.
+  - The pilot (3 seasons) gives 20 of 21, but with mostly the same cars.
+  - F19 shows VER, LEC, HAM, NOR, ALO and RUS. NOR (self 0.38, teammate 0.67) and RUS (0.39 against
+    0.42) go the other way.
+  - The M5 view of (c) waits for T22, which sits below the cut line.
