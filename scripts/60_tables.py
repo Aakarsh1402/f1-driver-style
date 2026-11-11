@@ -32,7 +32,10 @@ T1_ROWS = [("C0: lap time only", "E01", "C0", "style"), ("C1-LR", "E01", "C1-LR"
            ("C1-RF", "E01", "C1-RF", "style"), ("C2: global masked LR", "E02", "C2", "style"),
            ("C1-LR + zone features", "E08", "C1-LR", "style_zf"), ("C2 + zone features", "E08", "C2", "style_zf"),
            ("C3: eigen-braking-zones", "E09", "C3", "pca8"), ("M1: 1D CNN", "E03", "M1", None),
-           ("M2: patch Transformer", "E04", "M2", None), ("M1b: InceptionTime-lite", "E04", "M1b", None)]
+           ("M7-GRU: bidirectional GRU", "E04", "M7-GRU", "all"), ("M7-LSTM: bidirectional LSTM", "E04", "M7-LSTM", "all"),
+           ("M2: patch Transformer, every lap", "E04", "M2", "all_uncapped"),
+           ("M2: patch Transformer, <= 25 laps per driver-session", "E04", "M2", "all"),
+           ("M1b: InceptionTime-lite", "E04", "M1b", None)]           # T06 added the RNNs and the uncapped M2
 # (condition, what it rules out, C1-LR, C2, M1): each cell is (exp, model, variant, split), or a string for a cell that
 # is empty by design ("n/a ..."). A tuple whose run is missing is an error, never a blank (T03b).
 NA_BASE, NA_PAIR = "n/a (shared baseline)", "n/a (a per-pair pace baseline)"
