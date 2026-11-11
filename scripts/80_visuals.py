@@ -6,6 +6,7 @@
     python scripts/80_visuals.py --fig V1 --anim                (also results/figures/anim/V1_duel.gif)
     python scripts/80_visuals.py --fig V1 --session 2023_09_R --lap 42 --drivers LEC SAI
     python scripts/80_visuals.py --fig F22                      (T03: accuracy against the teammates' pace gap)
+    python scripts/80_visuals.py --fig F24                      (T17: the 10 zone features on one braking window)
 
 V5 reads fold 0's PCA from E09 (results/tables/E09_pca_f0.npz, data/processed/e09_lap_pcs_f0.csv.gz), which
 aren't committed: run `python scripts/10_classical.py --exp E09 --folds 0` first on a fresh clone.
@@ -70,7 +71,7 @@ V5_LABELS = {"HAM": (8, 0, "left", "center"), "ALO": (4, 6, "left", "bottom"), "
 V2_MIN_GAP = 5                 # % points; smaller throttle gaps sit on the straights (pedal calibration, not style)
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--fig", nargs="+", choices=["V1", "V2", "V3", "V4", "V5", "V6", "F22"], required=True)
+ap.add_argument("--fig", nargs="+", choices=["V1", "V2", "V3", "V4", "V5", "V6", "F22", "F24"], required=True)
 ap.add_argument("--target", choices=["slide", "report"], default="slide")
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="72 dpi, no animation, output discarded")
@@ -691,6 +692,70 @@ def v5_anim(Z, n=60):
     plt.close(fig); print(f"wrote {out} ({2 * n} frames, {out.stat().st_size / 2 ** 20:.1f} MB)")
 
 
+F24_CASE = ("2021_01_R", 3, "VER", "brake_onset_m", "2021_RBR_PER_VER")   # session, zone, driver drawn, E21 row shown
+
+
+def f24_zone():
+    """F24 (T17): one real braking window (speed, throttle, gear and RPM, -300 m to +195 m around the zone) with each
+    of the 10 F-zone features (Appendix C2) drawn where zones.zone_features measures it, and E21's readable
+    difference for that corner underneath."""
+    sid, zi, drv, feat, ps = F24_CASE
+    sz = plots.use_style(args.target); out_ = proc(args.subset)
+    laps = lp.load_laps(out_); idx = pd.read_csv(out_ / "zone_index.csv.gz"); Xz = zn.load_X_zone(out_)
+    L = laps[(laps.session_id == sid) & (laps.driver == drv) & laps.clean & (laps.ses == "R")]
+    rows = idx.index[(idx.zone_idx == zi) & idx.lap_uid.isin(L.lap_uid)].to_numpy()
+    F = pd.DataFrame([zn.zone_features(Xz[r].astype(float)) or {} for r in rows], index=rows).dropna()
+    r = (F.brake_onset_m - F.brake_onset_m.median()).abs().idxmin()          # VER's most typical lap here
+    w = Xz[r].astype(float); f = F.loc[r]; v, thr, brk, gear, rpm = w.T
+    ia = zn.APEX.start + int(np.argmin(v[zn.APEX])); x = zn.OFF - zn.OFF[ia]              # metres from the apex
+    on = brk > 0.5; b0 = ia - int(f.brake_onset_m / 5)
+    fig, (a1, a2, a3) = plt.subplots(3, 1, sharex=True, figsize=sz["fig"] if slide else (6.5, 6.0),
+                                     gridspec_kw=dict(height_ratios=[2.2, 1.2, 1.2]))
+    title(fig, f"Ten numbers per corner: the zone features on one of {drv}'s laps into {laps.circuit[L.index[0]]} "
+          f"T8 ({sid[:4]})")
+    for a in (a1, a2, a3):
+        a.fill_between(x, 0, 1, where=on, transform=a.get_xaxis_transform(), color="#f6d8d0", step="mid", zorder=0)
+        a.axvline(0, color=plots.INK3, lw=0.8, ls=":")
+    a1.plot(x, v, color=plots.INK, lw=2)
+    a1.plot([0], [f.v_apex], "o", color=plots.DRIVER_B, ms=8)
+    a1.annotate(f"v_apex {f.v_apex:.0f} km/h", (0, f.v_apex), (14, 4), textcoords="offset points", fontsize=sz["note"],
+                color=plots.DRIVER_B)
+    y = v.max() + 8
+    a1.annotate("", (x[b0], y), (0, y), arrowprops=dict(arrowstyle="<->", color=plots.DRIVER_A))
+    a1.text(x[b0] / 2, y + 4, f"brake_onset_m {f.brake_onset_m:.0f} m before the apex", ha="center", fontsize=sz["note"],
+            color=plots.DRIVER_A)
+    a1.text(x[0] + 5, v[:b0].min() - 30, f"braking (shaded): brake_len_s {f.brake_len_s:.2f} s\n"
+            f"decel_mean {f.decel_mean:.0f} m/s², decel_peak {f.decel_peak:.0f} m/s²", fontsize=sz["note"], va="center")
+    a1.set_ylabel("speed (km/h)"); a1.set_ylim(v.min() - 15, y + 18)
+    a2.plot(x, thr, color=plots.MODERN, lw=2); a2.set_ylabel("throttle (%)"); a2.set_ylim(-5, 115)
+    coast = (thr <= 10) & ~on & (np.arange(len(v)) < ia)
+    if coast.any():
+        a2.fill_between(x, 0, 100, where=coast, color="#e1e0d9", step="mid")
+        a2.text(x[coast].mean(), 50, f"coast_m {f.coast_m:.0f} m", ha="center", fontsize=sz["note"])
+    for name, val, yy in [("thr_on_m", f.thr_on_m, 30), ("thr_full_m", f.thr_full_m, 85)]:
+        if np.isfinite(val):
+            a2.axvline(val, color=plots.MODERN, lw=1, ls="--")
+            a2.text(val + 3, yy, f"{name} {val:.0f} m after the apex", fontsize=sz["note"], color=plots.MODERN)
+    a3.step(x, np.round(gear), where="mid", color=plots.INK2, lw=2); a3.set_ylabel("gear")
+    a3.text(6, np.round(gear).min() + 0.25, f"gear_min {f.gear_min:.0f}", ha="left", fontsize=sz["note"])
+    r3 = a3.twinx(); r3.plot(x, rpm, color=plots.INK3, lw=1); r3.set_ylabel("rpm", color=plots.INK3)
+    dn = np.flatnonzero(np.diff(np.round(gear)) < 0) + 1
+    r3.plot(x[dn], rpm[dn], "v", color=plots.DRIVER_B, ms=7)
+    r3.text(x[dn].min() - 8 if len(dn) else 0, rpm[dn].mean() if len(dn) else rpm.max(),
+            f"downshift_rpm {f.downshift_rpm:.0f}\n(mean rpm at ▼)", ha="right", va="center", fontsize=sz["note"],
+            color=plots.DRIVER_B)
+    a3.set_xlabel("metres from the apex (the speed minimum)")
+    D = pd.read_csv(results(args.subset) / "tables" / "E21_differences.csv")
+    d = D[(D.pair_season == ps) & (D.session_id == sid) & (D.zone_idx == zi) & (D.feature == feat)]
+    if len(d):
+        d = d.iloc[0]
+        txt = (f"E21 at this corner: {d.A} starts braking {abs(d['diff']):.1f} ± {d.se:.1f} m "
+               f"{'earlier' if d['diff'] > 0 else 'later'} than {d.B} (n = {d.n} laps, t = {d.t:.1f})")
+        fig.text(0.035 if slide else 0.01, 0.02, txt, fontsize=sz["label"], color=plots.INK)
+    fig.subplots_adjust(top=0.86 if slide else 0.97, bottom=0.12, left=0.08, right=0.92, hspace=0.12)
+    save(fig, "F24_zone_features")
+
+
 for f in args.fig:
     {"V1": v1_duel, "V2": v2_fingerprints, "V3": v3_pairs, "V4": v4_controls, "V5": v5_eigen, "V6": v6_answer,
-     "F22": f22_pace}[f]()
+     "F22": f22_pace, "F24": f24_zone}[f]()
