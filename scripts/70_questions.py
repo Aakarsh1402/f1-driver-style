@@ -1,8 +1,11 @@
-"""P11: the added questions. E28 = do long-term teammates converge? (Q7, PLAN P11.1)
+"""P11: the added questions. E28 = do long-term teammates converge? (Q7, PLAN P11.1). E27 = does a driver's style
+drift, within a season, across years, and is a driver more like their own other seasons than their teammate?
+(Q6, PLAN P11.3, TODO T19; its functions are under E28's.)
 
     python scripts/70_questions.py --exp E28 --subset pilot
     python scripts/70_questions.py --exp E28                 (full data)
     python scripts/70_questions.py --exp E28 --quick         (fold 0, 50 draws, output discarded)
+    python scripts/70_questions.py --exp E27 [--subset pilot | --quick]   (Q6, P11.3: style drift; after E28)
 
 E28 takes every pair that shares >= 2 seasons and measures each of its pair-seasons three ways:
   1. fixed-budget accuracy: C1-LR on centred STYLE with the T1 folds, but 250 training laps per driver per fold;
@@ -38,7 +41,7 @@ NEW_MATE = [("HAM", "BOT", 2021, "RUS", 2022), ("NOR", "RIC", 2022, "PIA", 2023)
             ("SAI", "LEC", 2024, "ALB", 2025), ("VER", "PER", 2024, "TSU", 2025)]
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--exp", nargs="+", choices=["E28"], required=True)
+ap.add_argument("--exp", nargs="+", choices=["E27", "E28"], required=True)
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="fold 0 only, 50 bootstrap draws, output discarded")
 ap.add_argument("--seed", type=int, default=0)
@@ -194,6 +197,215 @@ def fmt_series(g, col, digits=3):
     return " · ".join(f"{y} {v:.{digits}f}" if pd.notna(v) else f"{y} –" for y, v in zip(g.year, g[col]))
 
 
+# ---------------------------------------------------------------- E27: does a driver's style drift? (P11.3, T19)
+F19_DRIVERS = ["VER", "LEC", "HAM", "NOR", "ALO", "RUS"]   # ALO and RUS both changed teams
+
+
+def pair_accuracy(P, ps):
+    """R single-lap accuracy of one pair-season from prediction rows (evaluate.pair_table); NaN if not eligible."""
+    if len(P) == 0:
+        return np.nan
+    t = ev.pair_table(ev.join_laps(P[["lap_uid", "s"]], laps)).set_index("pair_season")
+    return t.single[ps] if ps in t.index and t.eligible[ps] else np.nan
+
+
+def boot_mean(x, n_boot):
+    x = np.asarray(x, float); x = x[np.isfinite(x)]
+    b = rng.choice(x, (n_boot, len(x))).mean(1)
+    return x.mean(), np.percentile(b, 2.5), np.percentile(b, 97.5)
+
+
+def within_season(n_boot):
+    """(a) Per pair-season with >= 8 races in which both drivers have >= 10 clean R laps: C1-LR trained on the early
+    half and tested on the late half (forward), the reverse (backward), and odd races against even ones both ways
+    (interleaved: no time gap). All four training sets get the same laps per driver (default_rng(0)), and a test race
+    at a circuit already among the training races is dropped, so every test circuit is unseen."""
+    r = c[(c.ses == "R") & c.pair_season.notna()]; rows = []
+    groups = list(r.groupby("pair_season"))
+    for ps, g in groups[:12] if args.quick else groups:
+        A, B = ps.split("_")[2:4]
+        n = g.groupby(["rnd", "driver"]).size().unstack(fill_value=0).reindex(columns=[A, B], fill_value=0)
+        races = sorted(n.index[(n[A] >= 10) & (n[B] >= 10)])
+        if len(races) < 8:
+            continue
+        g = g[g.rnd.isin(races)]; h = len(races) // 2; circ = g.groupby("rnd").circuit.first()
+        splits_ = {"forward": (races[:h], races[h:]), "backward": (races[h:], races[:h]),
+                   "odd_even": (races[0::2], races[1::2]), "even_odd": (races[1::2], races[0::2])}
+        budget = min(g[g.rnd.isin(tr)].groupby("driver").size().reindex([A, B], fill_value=0).min()
+                     for tr, _ in splits_.values())
+        acc = {}
+        for name, (tr, te) in splits_.items():
+            te = [x for x in te if circ[x] not in set(circ[tr])]
+            P = fit_pair_models(g[g.rnd.isin(tr)], g[g.rnd.isin(te)], STYLE, seed=args.seed, models=["C1-LR"],
+                                max_per_driver=budget)
+            acc[name] = pair_accuracy(P, ps)
+        rows.append(dict(pair_season=ps, races=len(races), train_laps_per_driver=budget, **acc))
+    W = pd.DataFrame(rows)
+    W["interleaved"] = W[["odd_even", "even_odd"]].mean(1); W["gapped"] = W[["forward", "backward"]].mean(1)
+    W["drift"] = W.interleaved - W.gapped
+    return W.dropna(subset=["drift"])
+
+
+def e28_accuracy():
+    """E28's measure 1 (C1-LR, 250 laps per driver per fold, R laps of unseen circuits), from its prediction files."""
+    files = sorted((results(args.subset) / "preds").glob(f"E28__C1-LR__budget{BUDGET}__f*__s{args.seed}.csv.gz"))
+    if not files:
+        return None
+    e = ev.join_laps(pd.concat([pd.read_csv(f) for f in files])[["lap_uid", "s"]], laps)
+    t = ev.pair_table(e[e.ses == "R"])
+    return t[t.eligible].set_index("pair_season").single
+
+
+def across_years():
+    """(b) Every pair (lineage, A, B) together in y and y + k, k = 1-3: C1-LR on the pair's y laps at each fold's training
+    circuits (250 per driver, as E28), tested on their y + k R laps at the fold's test circuits. Retention = that
+    accuracy / E28's accuracy in y + k (the same unseen-circuit test, trained on the same season)."""
+    e28 = e28_accuracy()
+    key = {(int(p[:4]), *p.split("_")[1:]): p for p in c.pair_season.dropna().unique()}
+    rows = []
+    for (y, lin, A, B), p0 in sorted(key.items()):
+        for k in (1, 2, 3):
+            p1 = key.get((y + k, lin, A, B))
+            if p1 is None:
+                continue
+            preds = []
+            for f in run_folds:
+                fd = folds[str(f)]
+                tr = c[c.ses.isin(["R", "S"]) & c.fold_group.isin(fd["train"]) & (c.pair_season == p0)]
+                te = c[c.lap_uid.isin(sc[(sc.fold == f) & (sc.split == "R")].lap_uid) & (c.pair_season == p1)]
+                preds.append(fit_pair_models(tr, te.assign(pair_season=p0), STYLE, seed=args.seed, models=["C1-LR"],
+                                             max_per_driver=BUDGET))
+            acc = pair_accuracy(pd.concat(preds, ignore_index=True), p1)
+            base = e28.get(p1, np.nan) if e28 is not None else np.nan
+            rows.append(dict(pair=f"{A}/{B} {lin}", train=p0, test=p1, k=k, acc=acc, e28_same_season=base,
+                             retention=acc / base, crosses_2022=y <= 2021 < y + k))
+    return pd.DataFrame(rows).dropna(subset=["retention"])
+
+
+def profiles():
+    """(c) Each driver-season's profile (member laps, >= 200 clean R laps): the mean of the centred STYLE features,
+    standardised by their SD over every clean R lap. Self-similarity = the correlation between a driver's own
+    profiles in two seasons; car similarity = the correlation with the teammate's profile in the same season."""
+    r = c[(c.ses == "R") & c.pair_season.notna()]
+    z = r[STYLE] / r[STYLE].std()
+    n = r.groupby(["driver", "year"]).size()
+    prof = z.groupby([r.driver, r.year]).mean()[n >= 200]
+    mates = (r.drop_duplicates(["pair_season", "driver"]).groupby(["pair_season"]).driver.apply(list))
+    corr = lambda u, v: float(np.corrcoef(u, v)[0, 1])
+    rows, mats = [], {}
+    for d, g in prof.groupby(level=0):
+        years = sorted(g.index.get_level_values(1))
+        if len(years) < 2:
+            continue
+        self_c = [corr(prof.loc[(d, a)], prof.loc[(d, b)]) for i, a in enumerate(years) for b in years[i + 1:]]
+        car_c = []
+        for y in years:
+            for ps, ds in mates.items():
+                if int(ps[:4]) == y and d in ds:
+                    car_c += [corr(prof.loc[(d, y)], prof.loc[(m, y)]) for m in ds if m != d and (m, y) in prof.index]
+        teams = r[r.driver == d].groupby("year").lineage.agg(lambda t: t.mode()[0])
+        rows.append(dict(driver=d, seasons=len(years), teams=teams.nunique(), self=np.mean(self_c),
+                         car=np.mean(car_c) if car_c else np.nan))
+        mats[d] = pd.DataFrame([[corr(prof.loc[(d, a)], prof.loc[(d, b)]) for b in years] for a in years],
+                               index=years, columns=years)
+    T = pd.DataFrame(rows); T["self_minus_car"] = T.self - T.car
+    return T, mats
+
+
+def plot_e27(W, Y, T, mats):
+    """F20: drift per pair-season; F18: retention against k; F19: season-by-season self-similarity heatmaps."""
+    out_f = out / "figures"; out_f.mkdir(parents=True, exist_ok=True)
+    fig, ax = plt.subplots(figsize=(11, 4.2)); w = W.sort_values("drift")
+    ax.bar(range(len(w)), w.drift, color=np.where(w.drift > 0, "#c98500", "#6250d6"))
+    m, lo, hi = boot_mean(w.drift, draws); ax.axhline(0, color="#898781", lw=0.8)
+    ax.axhspan(lo, hi, color="#0b0b0b", alpha=0.08); ax.axhline(m, color="#0b0b0b", lw=1)
+    ax.set_xticks([]); ax.set_ylabel("interleaved − time-gapped accuracy")
+    ax.set_title(f"Drift within a season: {len(w)} pair-seasons, mean {m:+.3f} [{lo:+.3f}, {hi:+.3f}] "
+                 "(positive = the late half looks different from the early half)", loc="left", fontsize=11)
+    fig.tight_layout(); fig.savefig(out_f / "F20.png", dpi=150); plt.close(fig)
+    fig, ax = plt.subplots(figsize=(7, 4.5))
+    for cross, col, lab in [(False, "#2a78d6", "same regulations"), (True, "#eb6834", "across 2021→2022")]:
+        g = Y[Y.crosses_2022 == cross]
+        ax.scatter(g.k + (0.08 if cross else -0.08), g.retention, s=14, color=col, alpha=0.6, label=lab)
+    for k, g in Y.groupby("k"):
+        m, lo, hi = boot_mean(g.retention, draws)
+        ax.plot([k - 0.25, k + 0.25], [m, m], color="#0b0b0b", lw=2); ax.plot([k, k], [lo, hi], color="#0b0b0b", lw=1.2)
+    ax.axhline(1, color="#898781", lw=0.8); ax.set_xticks([1, 2, 3], ["y+1", "y+2", "y+3"])
+    ax.set_ylabel("accuracy ÷ same-season accuracy (E28)"); ax.legend(fontsize=9, loc="lower left")
+    ax.set_title("Train on one season, test on a later one: how much separation is kept", loc="left", fontsize=11)
+    fig.tight_layout(); fig.savefig(out_f / "F18.png", dpi=150); plt.close(fig)
+    show = [d for d in F19_DRIVERS if d in mats]
+    if show:
+        fig, axes = plt.subplots(2, 3, figsize=(12, 7.5))
+        for ax, d in zip(axes.flat, show):
+            M = mats[d]; im = ax.imshow(M.to_numpy(), vmin=-1, vmax=1, cmap="RdBu_r")
+            ax.set_xticks(range(len(M)), [str(y)[2:] for y in M.columns], fontsize=8)
+            ax.set_yticks(range(len(M)), [str(y)[2:] for y in M.index], fontsize=8)
+            t = T.set_index("driver").loc[d]
+            ax.set_title(f"{d}: self {t.self:.2f}, teammate {t.car:.2f}", fontsize=10, loc="left")
+        for ax in axes.flat[len(show):]:
+            ax.set_visible(False)
+        fig.colorbar(im, ax=axes, shrink=0.6, label="correlation between two seasons' profiles")
+        fig.suptitle("Is a driver's style profile more like their own other seasons than their teammate's?",
+                     x=0.01, ha="left", fontsize=12)
+        fig.savefig(out_f / "F19.png", dpi=150); plt.close(fig)       # no tight_layout: the colour bar spans axes
+
+
+def e27():
+    W = within_season(draws); print(f"E27 (a): {len(W)} pair-seasons ({time.time() - t0:.0f} s)")
+    Y = across_years(); print(f"E27 (b): {len(Y)} pair × k rows ({time.time() - t0:.0f} s)")
+    T, mats = profiles(); print(f"E27 (c): {len(T)} drivers with >= 2 seasons ({time.time() - t0:.0f} s)")
+    m, lo, hi = boot_mean(W.drift, draws)
+    p_a = binomtest(int((W.drift > 0).sum()), int((W.drift != 0).sum()), 0.5).pvalue
+    lines = ["# E27: does a driver's style drift? (Q6)", "",
+             f"{'Pilot subset' if args.subset else 'Full data'}{' (quick)' if args.quick else ''}, seed {args.seed}. "
+             "C1-LR (C = 0.3) on centred STYLE, scored with `evaluate.pair_table` (R single-lap accuracy, >= 20 test "
+             "laps per driver). Bootstrap CIs over pair-seasons, pairs or drivers; two-sided sign tests.", "",
+             "## (a) Within a season", "",
+             "Early half → late half (forward) and the reverse (backward) against odd races ↔ even races "
+             "(interleaved, no time gap); equal training laps per driver in all four; test races at a circuit already "
+             "in training are dropped. Drift = interleaved − mean(forward, backward).", "",
+             f"- **{len(W)} pair-seasons:** mean drift {m:+.3f} [{lo:+.3f}, {hi:+.3f}]; positive in "
+             f"{int((W.drift > 0).sum())} of {len(W)} (sign test p = {p_a:.3f}).",
+             f"- Mean accuracy: forward {W.forward.mean():.3f}, backward {W.backward.mean():.3f}, interleaved "
+             f"{W.interleaved.mean():.3f}.", "", "## (b) Across years, pairs that stay together", "",
+             f"Train on y (250 laps per driver per fold, T1 circuits), test on y + k; retention = accuracy ÷ E28's "
+             "accuracy in y + k.", "", "| k | pairs | mean accuracy | mean retention [95% CI] | across 2021→2022 |",
+             "|---|---|---|---|---|"]
+    for k, g in Y.groupby("k"):
+        mk, lk, hk = boot_mean(g.retention, draws)
+        lines.append(f"| {k} | {len(g)} | {g.acc.mean():.3f} | {mk:.3f} [{lk:.3f}, {hk:.3f}] | "
+                     f"{int(g.crosses_2022.sum())} (retention {g[g.crosses_2022].retention.mean():.3f}) |")
+    d = T.self_minus_car.dropna()
+    p_c = binomtest(int((d > 0).sum()), int((d != 0).sum()), 0.5).pvalue
+    mc, lc, hc = boot_mean(d, draws); moved = T[T.teams > 1].self_minus_car.dropna()
+    lines += ["", "## (c) Same driver, or same car?", "",
+              "Profile = a driver-season's mean centred, standardised STYLE (member laps, >= 200 clean R laps). Self = "
+              "mean correlation between a driver's own seasons; car = mean correlation with the teammate in the same "
+              "season.", "",
+              f"- **{len(d)} drivers with >= 2 seasons:** self − car {mc:+.3f} [{lc:+.3f}, {hc:+.3f}]; self beats car "
+              f"for {int((d > 0).sum())} of {len(d)} (sign test p = {p_c:.3f}).",
+              f"- Drivers who changed teams ({len(moved)}): self beats car for {int((moved > 0).sum())} of {len(moved)}.",
+              "", "| driver | seasons | teams | self | car (teammate) | self − car |", "|---|---|---|---|---|---|"]
+    for r in T.sort_values("self_minus_car", ascending=False).itertuples():
+        lines.append(f"| {r.driver} | {r.seasons} | {r.teams} | {r.self:.2f} | {r.car:.2f} | {r.self_minus_car:+.2f} |")
+    lines += ["", "## (a) per pair-season", "", "| pair-season | races | train laps/driver | forward | backward | "
+              "odd→even | even→odd | drift |", "|---|---|---|---|---|---|---|---|"]
+    for r in W.sort_values("drift").itertuples():
+        lines.append(f"| {r.pair_season} | {r.races} | {r.train_laps_per_driver} | {r.forward:.3f} | {r.backward:.3f} | "
+                     f"{r.odd_even:.3f} | {r.even_odd:.3f} | {r.drift:+.3f} |")
+    lines += ["", "## (b) per pair", "", "| pair | train | test | k | accuracy | E28 same season | retention |",
+              "|---|---|---|---|---|---|---|"]
+    for r in Y.itertuples():
+        lines.append(f"| {r.pair} | {r.train[:4]} | {r.test[:4]} | {r.k} | {r.acc:.3f} | {r.e28_same_season:.3f} | "
+                     f"{r.retention:.3f}{' (2022)' if r.crosses_2022 else ''} |")
+    path = out / "tables" / "E27.md"; path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n")
+    print("\n".join(lines[lines.index("## (a) Within a season"):lines.index("## (a) per pair-season")]))
+    plot_e27(W, Y, T, mats)
+    print(f"wrote {path}, F18-F20 ({time.time() - t0:.0f} s){' (quick: output discarded)' if args.quick else ''}")
+
+
 if "E28" in args.exp:
     acc = budget_accuracy()
     print(f"measure 1: {len(acc)} eligible pair-seasons ({time.time() - t0:.0f} s)")
@@ -280,3 +492,5 @@ if "E28" in args.exp:
     if long[long.n_seasons >= 3].pair.nunique():
         plot_f15(acc, tests[0][1], tests[0][2], out / "figures" / "F15.png")
     print(f"wrote {path} ({time.time() - t0:.0f} s){' (quick: output discarded)' if args.quick else ''}")
+if "E27" in args.exp:
+    e27()
