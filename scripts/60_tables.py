@@ -16,12 +16,13 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 import pandas as pd
+from scipy.stats import spearmanr
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt                                               # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from f1style import evaluate as ev, laps as lp, plots, splits                 # noqa: E402
+from f1style import evaluate as ev, laps as lp, lineups, plots, splits        # noqa: E402
 from f1style.paths import ROOT, proc, results                                 # noqa: E402
 
 SPLITS = [("R", "R"), ("Q", "Q"), ("R_clean_air", "R clean air")]
@@ -165,6 +166,65 @@ def per_pair(root, S, laps):
     return T, pd.DataFrame(f1).reindex(T.index)
 
 
+# T03's pace table: (column, exp, model, variant)
+PACE_COLS = [("C0 lap time", "E01", "C0", "style"), ("C0 pace3", "E01", "C0", "pace3"),
+             ("C0 pace_adj", "E01", "C0", "pace_adj"), ("C1-LR", "E01", "C1-LR", "style"), ("M1", "E03", "M1", "all")]
+
+
+def pair_rows(root, laps, exp, model, variant, split="R"):
+    """evaluate.pair_table of one model's seed-0 prediction files, indexed by pair-season."""
+    files = sorted((root / "preds").glob(f"{exp}__{model}__{variant}__f*__s0.csv.gz"))
+    e = ev.join_laps(pd.concat([pd.read_csv(f) for f in files])[["lap_uid", "s"]], laps)
+    return ev.pair_table(e[e.ses == split]).set_index("pair_season")
+
+
+def pace_table(root, S, laps):
+    """T03: results/tables/E01_pace.md. Why one lap's time says little about who drove it, and where it works:
+    per eligible pair-season, the pace gap next to single / pairs / F1 of C0 (3 variants), C1-LR and M1."""
+    acc = {name: pair_rows(root, laps, exp, model, variant) for name, exp, model, variant in PACE_COLS}
+    keep = acc["C0 lap time"].index[acc["C0 lap time"].eligible]
+    for name, exp, model, variant in PACE_COLS:          # the rows behind the macro numbers, checked against them
+        r = lookup(S, exp, model, variant, "R")
+        assert abs(acc[name].single[keep].mean() - r.value) < 1e-9, f"{name}: per-pair mean != summary.csv"
+    T = lineups.pace_gaps(laps).reindex(keep)
+    T["abs_gap"] = T.gap.abs(); T = T.sort_values("abs_gap", ascending=False)
+    r = laps[laps.clean & (laps.ses == "R")]
+    sd = r.groupby(["session_id", "driver"]).lap_time_s.std().median()
+    c0 = acc["C0 lap time"].single[T.index]
+    rho = spearmanr(c0, T.abs_gap).statistic
+    q1, q3 = T.abs_gap.quantile([0.25, 0.75])
+    big = T.index[:4]
+    lines = ["# E01: the pace baseline explained (T03)", "",
+             f"{'Pilot subset' if root.name == 'pilot' else 'Full data'}, R laps of unseen circuits (T1), {len(T)} eligible "
+             "pair-seasons (>= 20 test laps per driver). Every number here is recomputed by `scripts/60_tables.py` from "
+             "the prediction files (`evaluate.pair_table`); each column's mean equals its row in summary.csv.", "",
+             f"- **One lap's time is a noisy measure of pace.** Within one race, a driver's clean lap times have a "
+             f"median SD of {sd:.2f} s (fuel burn, tyre wear, traffic). Half of the teammate gaps are between "
+             f"{q1:.2f} and {q3:.2f} s a lap.",
+             f"- **C0 follows the pace gap:** Spearman ρ = {rho:.2f} between C0's single-lap accuracy and the pair's "
+             "|median gap|.",
+             f"- **Elsewhere it is close to chance:** {int((c0 >= 0.6).sum())} of {len(T)} pair-seasons reach 0.60 "
+             f"single-lap, and {int((c0 < 0.5).sum())} are below 0.5.",
+             f"- **Where the gap is big, lap time works, mostly on same-lap pairs:** "
+             + "; ".join(f"{p.split('_')[2]}–{p.split('_')[3]} {p[:4]} (gap {T.gap[p]:+.2f} s) {c0[p]:.3f} single, "
+                         f"{acc['C0 lap time'].pairs[p]:.3f} pairs" for p in big) + ". A same-lap pair removes the "
+             "race's drift in lap time, which a single threshold on one lap can't.",
+             "- **Stronger pace baselines barely help:** "
+             + ", ".join(f"{name} {lookup(S, exp, model, variant, 'R').value:.3f}" for name, exp, model, variant in PACE_COLS[:3])
+             + " (R single-lap, summary.csv). `pace3` adds top and mean speed; `pace_adj` is the lap time minus a "
+             "per-session OLS fit on time in session, tyre age and compound over every driver's laps (no labels).", "",
+             "Cells: single-lap / same-lap pairs / macro-F1. gap = A − B in s per lap (A = first name; negative = A "
+             "faster), the median over team-sessions of each driver's median clean race lap time; `A faster` = share of "
+             "team-sessions. Sorted by |gap|.", "",
+             "| pair-season | gap (s) | A faster | " + " | ".join(n for n, *_ in PACE_COLS) + " |",
+             "|---|---|---|" + "---|" * len(PACE_COLS)]
+    for p, g in T.iterrows():
+        cells = [f"{acc[n].single[p]:.3f} / {acc[n].pairs[p]:.3f} / {acc[n].f1[p]:.3f}" for n, *_ in PACE_COLS]
+        lines.append(f"| {p} | {g.gap:+.2f} | {g.a_faster:.0%} | " + " | ".join(cells) + " |")
+    path = root / "tables" / "E01_pace.md"; path.write_text("\n".join(lines) + "\n")
+    return path
+
+
 def f5(T, subset):
     """F5: the per-pair table as a heatmap, rows sorted by C1-LR."""
     plots.use_style("report")
@@ -267,5 +327,7 @@ if todo:
 for e in sorted(summary.exp_id.unique()):
     (root / "tables" / f"{e}.md").write_text((nway_table if e in ev.NWAY else table)(summary, e))
     print(f"wrote {root / 'tables' / f'{e}.md'}")
+if ((summary.exp_id == "E01") & (summary.variant == "pace_adj")).any():            # T03
+    print(f"wrote {pace_table(root, summary, lp.load_laps(proc(args.subset)))}")
 if args.mid:
     mid_tables(root, summary, lp.load_laps(proc(args.subset)), args.subset)

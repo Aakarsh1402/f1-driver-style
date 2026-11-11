@@ -86,3 +86,15 @@ def pair_table(laps):
     ab = t.index.str.split("_")
     return t.assign(A=ab.str[2], B=ab.str[3]).reset_index()[["pair_season", "year", "lineage", "A", "B",
                                                               "n_sessions", "n_clean_laps"]]
+
+
+def pace_gaps(laps):
+    """T03: each pair-season's pace gap on clean race laps. Per team-session, A's median lap time minus B's (A = the
+    first driver of the name); then the median over team-sessions, and the share of them in which A was faster."""
+    r = laps[laps.clean & (laps.ses == "R") & laps.pair_season.notna()]
+    med = r.groupby(["pair_season", "team_session", "driver"]).lap_time_s.median().unstack("driver")
+    ps = med.index.get_level_values("pair_season")
+    a = med.to_numpy()[np.arange(len(med)), med.columns.get_indexer(ps.str.split("_").str[2])]
+    b = med.to_numpy()[np.arange(len(med)), med.columns.get_indexer(ps.str.split("_").str[3])]
+    g = pd.DataFrame({"pair_season": ps, "gap": a - b}).dropna()
+    return g.groupby("pair_season").gap.agg(gap="median", a_faster=lambda x: (x < 0).mean(), team_sessions="size")

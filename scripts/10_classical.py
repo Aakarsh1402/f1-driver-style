@@ -3,12 +3,15 @@ teammate-masked logistic regression C2; E05/E06 = E01/E02 on the clean-air and Q
 E07 = C1-LR and C2 trained on each feature family. P4.4: E08 = C1-LR and C2 on STYLE + the zone features;
 E09 = eigen-braking-zones (C3): PCA on the zone windows, then per-pair LR on each lap's mean PC scores.
 P5.5 (classical half): E10 = C2's unmasked analogue on T4, one multinomial LR over every driver, scored N-way.
+TODO T03: E01 also has two stronger pace baselines, model C0 with variants pace3 (lap time, top and mean speed) and
+pace_adj (lap time corrected for fuel and tyres); the original C0 keeps the variant name style.
 
     python scripts/10_classical.py --exp E01 E02 E05 E06 E07 --subset pilot   (compare with PLAN Appendix G3)
     python scripts/10_classical.py --exp E01 E02 E05 E06 E07                  (full data)
     python scripts/10_classical.py --exp E08 E09                              (needs 02_build_dataset.py --zones)
     python scripts/10_classical.py --exp E10                                  (N-way; summarised by summarise_nway)
     python scripts/10_classical.py --exp E01 E02 --subset pilot --quick   (fold 0, 50 draws, nothing kept)
+    python scripts/10_classical.py --exp E01 --pace                       (T03: only the two new pace baselines)
 """
 import argparse
 import sys
@@ -42,6 +45,7 @@ FAMILIES = {"pedal": PEDAL, "gear_rpm": GEAR_RPM, "style": STYLE, "style_pace": 
             "style_uncentred": [f + "_u" for f in STYLE]}
 ZFC = ["zf_" + f for f in zn.ZF]                     # E08: the zone features averaged over the lap's zones
 PCS = [f"pc{j}" for j in range(1, 9)]                # E09: each lap's mean score on the 8 eigen-zones
+PACE_VARIANTS = {"pace3": PACE, "pace_adj": ["lap_time_adj"]}                  # T03: C0's two stronger versions
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--exp", nargs="+", choices=["E01", "E02", "E05", "E06", "E07", "E08", "E09", "E10"], required=True)
@@ -49,6 +53,7 @@ ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="fold 0 only, 50 bootstrap/permutation draws, output discarded")
 ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--folds", default="0-4", help="e.g. 0-4 or 0,2")
+ap.add_argument("--pace", action="store_true", help="E01: only T03's two pace baselines; E01's other files stay as they are")
 args = ap.parse_args()
 torch.set_num_threads(8)
 run_folds = [0] if args.quick else (list(range(int(args.folds[0]), int(args.folds[-1]) + 1)) if "-" in args.folds
@@ -66,6 +71,23 @@ u = c[STYLE].fillna(c.groupby("session_id")[STYLE].transform("mean"))      # E07
 cols = STYLE + PACE + (ZFC if ZFC[0] in c else [])
 c[cols] = centre(c, cols).to_numpy()                                        # centred by the session's clean laps
 c[FAMILIES["style_uncentred"]] = u.to_numpy()
+
+
+def pace_adjusted(c):
+    """T03: lap time corrected for fuel and tyres. Per session, an OLS of lap_time_s on t_end (fuel burn in R/S, track
+    evolution in Q), tyre_life and compound dummies over every driver's clean laps; the residual is the feature.
+    It uses no labels, so like the session centring it is transductive, not a leak."""
+    adj = pd.Series(np.nan, index=c.index)
+    for _, g in c.groupby("session_id"):
+        life = g.tyre_life.fillna(g.tyre_life.median()).fillna(0.0)
+        comp = pd.get_dummies(g.compound.fillna("UNKNOWN"), drop_first=True, dtype=float).to_numpy()
+        A = np.column_stack([np.ones(len(g)), g.t_end.to_numpy(), life.to_numpy(), comp])
+        y = g.lap_time_s.to_numpy()
+        adj[g.index] = y - A @ np.linalg.lstsq(A, y, rcond=None)[0]
+    return adj
+
+
+c["lap_time_adj"] = pace_adjusted(c)
 drivers = sorted(laps.driver.unique()); D = {d: i for i, d in enumerate(drivers)}
 mask = teammate_mask(c, drivers); c["row"] = np.arange(len(c))
 print(f"{len(c)} clean laps, {len(drivers)} drivers, scored set {len(sc)} laps ({time.time() - t0:.0f} s)")
@@ -194,9 +216,13 @@ lam = {v: pick_lambda(v, cols) for v, cols in c2_variants.items()}
 for k in run_folds:
     tk = time.time(); tr, va, te = train_val_test(k)
     if "E01" in args.exp:
-        P = fit_pair_models(tr, te, STYLE, seed=args.seed)
-        for model, g in P.groupby("model"):
-            ev.write_preds(g.assign(split=g.lap_uid.map(split_of)), "E01", model, "style", k, args.seed, out=out)
+        if not args.pace:
+            P = fit_pair_models(tr, te, STYLE, seed=args.seed)
+            for model, g in P.groupby("model"):
+                ev.write_preds(g.assign(split=g.lap_uid.map(split_of)), "E01", model, "style", k, args.seed, out=out)
+        for variant, pcols in PACE_VARIANTS.items():  # T03: the same per-pair LR as C0, on other pace columns
+            P = fit_pair_models(tr, te, STYLE, seed=args.seed, models=["C0"], c0_cols=pcols)
+            ev.write_preds(P.assign(split=P.lap_uid.map(split_of)), "E01", "C0", variant, k, args.seed, out=out)
     if "E02" in args.exp:
         ev.write_preds(c2_preds(tr, te, STYLE, lam["style"]), "E02", "C2", "style", k, args.seed, out=out)
     if "E07" in args.exp:

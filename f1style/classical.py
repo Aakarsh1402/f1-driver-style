@@ -43,10 +43,11 @@ def c2_scores(X, W, a, b):                            # a, b: driver indices of 
 
 
 def fit_pair_models(train, test, feats, seed=0, models=("C0", "C1-LR", "C1-LDA", "C1-SVM", "C1-RF"),
-                    max_per_driver=None):
+                    max_per_driver=None, c0_cols=("lap_time_s",)):
     """Per pair-season C0/C1. Each model scores ONLY its own pair-season's test laps (v1's bug was not doing this).
     max_per_driver (E28): train on exactly that many laps of each driver, drawn with default_rng(seed), so that
-    a season with more races isn't more separable just from having more data; a pair-season with fewer is skipped."""
+    a season with more races isn't more separable just from having more data; a pair-season with fewer is skipped.
+    c0_cols (T03): the pace columns C0 sees; the default is the lap time alone, as in E01."""
     makers = {"C1-LR": lambda: LogisticRegression(C=0.3, max_iter=2000), "C1-LDA": LinearDiscriminantAnalysis,
               "C1-SVM": lambda: SVC(C=1, gamma="scale"),
               "C1-RF": lambda: RandomForestClassifier(300, min_samples_leaf=5, random_state=seed, n_jobs=8)}
@@ -62,7 +63,7 @@ def fit_pair_models(train, test, feats, seed=0, models=("C0", "C1-LR", "C1-LDA",
         y = (g.driver == ps.split("_")[2]).to_numpy()
         if len(g) < 100 or len(t) == 0 or y.all() or not y.any():
             continue
-        for name, cols, make in [("C0", ["lap_time_s"], LogisticRegression)] + [(n, feats, m) for n, m in makers.items()]:
+        for name, cols, make in [("C0", list(c0_cols), LogisticRegression)] + [(n, feats, m) for n, m in makers.items()]:
             if name not in models:
                 continue
             sc = StandardScaler().fit(g[cols]); m = make().fit(sc.transform(g[cols]), y); Z = sc.transform(t[cols])

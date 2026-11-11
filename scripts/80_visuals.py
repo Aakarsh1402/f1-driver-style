@@ -5,6 +5,7 @@
     python scripts/80_visuals.py --fig V6 V4 V3 --quick         (72 dpi, output discarded)
     python scripts/80_visuals.py --fig V1 --anim                (also results/figures/anim/V1_duel.gif)
     python scripts/80_visuals.py --fig V1 --session 2023_09_R --lap 42 --drivers LEC SAI
+    python scripts/80_visuals.py --fig F22                      (T03: accuracy against the teammates' pace gap)
 
 V5 reads fold 0's PCA from E09 (results/tables/E09_pca_f0.npz, data/processed/e09_lap_pcs_f0.csv.gz), which
 aren't committed: run `python scripts/10_classical.py --exp E09 --folds 0` first on a fresh clone.
@@ -28,7 +29,7 @@ from matplotlib.colors import Normalize                                       # 
 from matplotlib.lines import Line2D                                           # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from f1style import evaluate as ev, laps as lp, plots, zones as zn            # noqa: E402
+from f1style import evaluate as ev, laps as lp, lineups, plots, zones as zn   # noqa: E402
 from f1style.clean import GRID                                                # noqa: E402
 from f1style.paths import DATA, proc, results                                 # noqa: E402
 
@@ -66,7 +67,7 @@ V5_LABELS = {"HAM": (8, 0, "left", "center"), "ALO": (4, 6, "left", "bottom"), "
 V2_MIN_GAP = 5                 # % points; smaller throttle gaps sit on the straights (pedal calibration, not style)
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--fig", nargs="+", choices=["V1", "V2", "V3", "V4", "V5", "V6"], required=True)
+ap.add_argument("--fig", nargs="+", choices=["V1", "V2", "V3", "V4", "V5", "V6", "F22"], required=True)
 ap.add_argument("--target", choices=["slide", "report"], default="slide")
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="72 dpi, no animation, output discarded")
@@ -138,6 +139,46 @@ def v6_answer():
                  "circuits.", fontsize=11, color=plots.INK3, va="bottom", linespacing=1.4)
     assert best.v == ref.value                        # the hero number is summary.csv's best row
     save(fig, "V6_answer")
+
+
+F22_LABELS = [(2025, "TSU", "VER"), (2019, "GAS", "VER"), (2024, "PER", "VER"), (2023, "LEC", "SAI"),
+              (2024, "NOR", "PIA"), (2025, "HAM", "LEC")]
+
+
+def f22_pace():
+    """F22 (T03): single-lap accuracy against the pair's |pace gap|, one dot per eligible pair-season: C0 (lap time
+    only) in grey, its same-lap pairs hollow, M1 in colour. Lap time works only where the gap is big."""
+    sz = plots.use_style(args.target)
+    laps = lp.load_laps(proc(args.subset)); root = results(args.subset)
+    def rows(exp, model, variant):
+        files = sorted((root / "preds").glob(f"{exp}__{model}__{variant}__f*__s0.csv.gz"))
+        e = ev.join_laps(pd.concat([pd.read_csv(f) for f in files])[["lap_uid", "s"]], laps)
+        return ev.pair_table(e[e.ses == "R"]).set_index("pair_season")
+    c0, m1 = rows("E01", "C0", "style"), rows("E03", "M1", "all")
+    keep = c0.index[c0.eligible]
+    for t, exp, model, variant in [(c0, "E01", "C0", "style"), (m1, "E03", "M1", "all")]:
+        assert abs(t.single[keep].mean() - ev.summary_row(S, exp, model, variant, "R").value) < 1e-9
+    gap = lineups.pace_gaps(laps).gap.reindex(keep).abs()
+    fig = plt.figure(figsize=sz["fig"] if slide else (6.5, 4.2))
+    title(fig, "Lap time tells teammates apart only when one is much faster; the CNN doesn't need a gap")
+    ax = fig.add_axes([0.07, 0.12, 0.88, 0.72] if slide else [0.10, 0.12, 0.86, 0.84])
+    ms = 8 if slide else 5
+    ax.plot(gap, c0.pairs[keep], "o", ms=ms, mfc="white", mec=plots.BASE, mew=1.4, label="lap time only, same-lap pairs")
+    ax.plot(gap, c0.single[keep], "o", ms=ms, mfc=plots.INK3, mec="white", mew=0.8, label="lap time only, one lap (C0)")
+    ax.plot(gap, m1.single[keep], "o", ms=ms, mfc=plots.MODERN, mec="white", mew=0.8, label="CNN, one lap (M1)")
+    for year, a, b in F22_LABELS:
+        ps = [p for p in keep if p.startswith(f"{year}_") and set(p.split("_")[2:]) == {a, b}]
+        for p in ps:
+            ax.annotate(f"{a}–{b} {year}", (gap[p], c0.single[p]), xytext=(6, -10), textcoords="offset points",
+                        fontsize=sz["note"] - 2, color=plots.INK2)
+    ax.axhline(0.5, color=plots.AXIS, lw=0.8, zorder=0)
+    ax.set_xlabel("teammates' pace gap, |median lap-time difference| (s per lap)")
+    ax.set_ylabel("accuracy, race laps of unseen circuits"); ax.set_ylim(0.3, 1.02); ax.grid(axis="y")
+    ax.legend(loc="lower right", fontsize=sz["note"] - 1)
+    if slide:
+        fig.text(0.07, 0.035, f"One dot per pair-season ({len(keep)}); a same-lap pair compares the two drivers on the "
+                 "same lap of the same race, which removes the race's drift in lap time.", fontsize=11, color=plots.INK3)
+    save(fig, "F22_pace")
 
 
 def v4_controls():
@@ -641,4 +682,5 @@ def v5_anim(Z, n=60):
 
 
 for f in args.fig:
-    {"V1": v1_duel, "V2": v2_fingerprints, "V3": v3_pairs, "V4": v4_controls, "V5": v5_eigen, "V6": v6_answer}[f]()
+    {"V1": v1_duel, "V2": v2_fingerprints, "V3": v3_pairs, "V4": v4_controls, "V5": v5_eigen, "V6": v6_answer,
+     "F22": f22_pace}[f]()
