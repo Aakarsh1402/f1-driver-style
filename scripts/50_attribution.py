@@ -304,8 +304,10 @@ def e21():
              f"- **{len(A):,} (pair-season, circuit, zone) cells** from {A.pair_season.nunique()} pair-seasons: median "
              f"single-zone accuracy {q[0.5]:.3f} (IQR {q[0.25]:.3f}–{q[0.75]:.3f}); {(A.single >= 0.6).mean():.0%} of "
              f"zones reach 0.60, {(A.single >= 0.7).mean():.0%} reach 0.70.",
-             f"- The best zone of each (pair-season, circuit) has median accuracy {best.median():.3f}; the whole lap's "
-             "lap-mean zone features with C1-LR reach 0.884 (E08), so one corner alone carries a part of it.",
+             f"- The best zone of each (pair-season, circuit) has median accuracy {best.median():.3f}, against 0.884 for "
+             "C1-LR on the whole lap's lap-mean zone features (E08). That best zone is picked on the test laps, out "
+             f"of ~{A.groupby(['pair_season', 'circuit']).size().median():.0f}, so it's biased upward; the median "
+             "zone is the fair single-corner number.",
              "- Per cell: `E21.csv`. Readable differences: `E21_differences.md`.",
              f"- Left out, zone windows at the wrong corners (apex speed > 25% off the field in > 25% of samples): "
              + ", ".join(f"{d} {s_}" for s_, d in sorted(misaligned(zn.load_zone_features(proc(args.subset))))) + ".", "",
