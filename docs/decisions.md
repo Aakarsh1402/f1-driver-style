@@ -939,3 +939,16 @@ the date, what was decided, why, and who agreed.
   - A rough comparison only, since the models and pairs differ: a pair trained on its own previous
     season keeps most of its accuracy, while a first-time pairing loses much more. So most of Q3's loss
     comes from the new pairing, not from the season that passed.
+
+## 2026-11-11: E04's clean-air and Q rows under E05 and E06 (T06 step 5)
+- `copy_split` now takes E04 as a source too (897d9a3), so E05 and E06 list every deep model. That adds 30
+  rows on full data and 20 on the pilot. They are copies, so they keep E04's stamps, and no old row moved.
+- **R clean air / Q, single-lap:**
+  - GRU 0.943 / 0.872;
+  - LSTM 0.935 / 0.863;
+  - CNN (seed 0) 0.929 / 0.861;
+  - M1b 0.913 / 0.848;
+  - M2 uncapped 0.910 / 0.840;
+  - M2 capped 0.895 / 0.829.
+- The order of the models is the same on clean-air laps and on Q laps as on all R laps. The GRU leads
+  on all three.

@@ -94,7 +94,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T03c | Q7: E28's measure 3 (M1), now that E03 exists | light | — | 15 min | done | M1 agrees: no clear convergence (slope −0.001, 10 of 23 < 0, p = 0.68) |
 | T04 | RNN encoders, bidirectional LSTM and GRU (M7): code, quick, pilot | light | — | 2 h | done | pilot R single: LSTM 0.928, GRU 0.941 (CNN 0.924) |
 | T05 | RNN tuning on fold 0 | chain | T04 | ~5 h | done | lr 2e-3, h 64 for both; `last` −3 pts; open: LSTM stem 1 (+0.006) and the main RNN (decisions 10 Nov) |
-| T06 | LSTM and GRU on unseen circuits; the Transformer without its 25-lap cap; T03b's two CNN runs | chain | T05, T03b | ~11 h | doing (A) | R single GRU 0.943, LSTM 0.935 (CNN 0.930). uncapped M2 0.912 (capped 0.899), 11 Nov. Left: T03b's two CNN runs and the E05/E06 copy for every E04 row, in the next chain |
+| T06 | LSTM and GRU on unseen circuits; the Transformer without its 25-lap cap; T03b's two CNN runs | chain | T05, T03b | ~11 h | doing (A) | R single GRU 0.943, LSTM 0.935 (CNN 0.930). uncapped M2 0.912 (capped 0.899), 11 Nov. E04 rows filed under E05/E06 11 Nov (GRU clean air 0.943, Q 0.872). Left: T03b's two CNN runs, then Table 1 |
 | T07 | The "right type of Transformer" | light (chain if built) | T00 answer, T06 | 1 h (+ ~5 h) | todo | |
 | T08 | Lap weather table, wet-clean laps, the condition label | light | T01 | 2–3 h | todo | |
 | T09 | Weather-stratified classifiers, routed by the known condition (E30) | light + chain | T08 | ~4 h | todo | |
