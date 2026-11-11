@@ -802,3 +802,23 @@ the date, what was decided, why, and who agreed.
 - `runs/m2_uncapped.sh` ran this step on its own, without the chain, so that the chain's earlier steps
   weren't re-scored for nothing. The restart briefly started a second copy, which was killed within a
   minute before it wrote anything (chain log, 14:58–14:59).
+
+## 2026-11-11: macro-F1 next to balanced accuracy (T02)
+- **Definition** (per pair-season, A positive, ties counted ½ as everywhere else): F1_A = 2cA / (2cA +
+  (nA − cA) + (nB − cB)), F1_B the same way round, macro-F1 = ½(F1_A + F1_B). It's pooled over eligible
+  pair-seasons like the other metrics, with the same circuit bootstrap and its own permutation p.
+- **Code:** `evaluate._f1`; `summarise` returns `f1`, `f1_lo`, `f1_hi` and `f1_perm_p`; `summarise_exp`
+  writes `f1` rows; `pair_table` has an `f1` column. F1 reuses the same bootstrap draws and permutations,
+  so no single or pairs number can move.
+- **Re-summarised every experiment** with `scripts/60_tables.py --force`. E05 and E06 are copied again
+  from E01–E03.
+  - Every old row is unchanged, value, CI, p and counts alike (largest difference 0.0).
+  - All 126 single rows have an `f1` row. The rows carry the new code's commit, 79fb2c7.
+- **Scratch numbers reproduced exactly** (R): C0 lap time 0.501 [0.495, 0.505] (balanced accuracy 0.520),
+  C1-LR 0.872, M1 seed 0 0.930.
+  - F1 only changes the story for the lap-time baseline. It sends laps to one driver more often than to
+    the other, and F1 punishes that.
+  - C0's F1 permutation p is still 0.001.
+- **The pilot** has F1 only for the models whose pilot prediction files are on this laptop (the classical
+  ones and the RNNs). The pilot CNN, M2 and M1b files are on machine B; their pilot rows keep single and
+  pairs only.

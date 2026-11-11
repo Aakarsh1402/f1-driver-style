@@ -88,7 +88,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 |---|---|---|---|---|---|---|
 | T00 | Send the TA the questions in §2 | human | — | 10 min | todo | |
 | T01 | Fetch weather and race-control messages (2018–25), then the 2026 sessions | fetch | — | ~7 h in background | blocked | F1's API needs an F1TV Access sign-in since Oct 2026 (decisions 11 Nov); Aakarsh signs in ~12 Nov; fetch code written, kept in `git stash` ("T01 fetch code") and `runs/T01_fetch_code.patch` until it has run |
-| T02 | Macro-F1 in the evaluator, for every summary row | light | — | 1–2 h | todo | |
+| T02 | Macro-F1 in the evaluator, for every summary row | light | — | 1–2 h | done | C0 0.501, C1-LR 0.872, M1 0.930; single and pairs unchanged (11 Nov) |
 | T03 | The pace baseline explained: per-pair table, pace gap, two stronger pace baselines | light | T02 | 2 h | todo | |
 | T03b | Fill the blank cells of the controls figure and table (V4, tables.md Table 2): code, quick, pilot | light | T03 | 2–3 h | todo | its two CNN runs go in the chain after `chain_t05_t06` |
 | T03c | Q7: E28's measure 3 (M1), now that E03 exists | light | — | 15 min | done | M1 agrees: no clear convergence (slope −0.001, 10 of 23 < 0, p = 0.68) |
