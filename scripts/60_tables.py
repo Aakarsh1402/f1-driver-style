@@ -62,12 +62,21 @@ CONTROL_ROWS = [
     ("Lap time, top and mean speed (C0 pace3)", "–", ("E01", "C0", "pace3", "R"), NA_PAIR, NA_BASE),
     ("Lap time corrected for fuel and tyres (C0 pace_adj)", "–", ("E01", "C0", "pace_adj", "R"), NA_PAIR, NA_BASE)]
 # E05/E06 are other experiments' rows for one split, copied (evaluate.copy_split), so a re-summary must copy them again
-RESCORED = {"E05": ("R_clean_air", ["E01", "E02", "E03"]), "E06": ("Q", ["E01", "E02", "E03"])}
+RESCORED = {"E05": ("R_clean_air", ["E01", "E02", "E03", "E04"]), "E06": ("Q", ["E01", "E02", "E03", "E04"])}
 # F5 / per-pair table columns: (short name, exp, model, variant)
 PAIR_COLS = [("C0", "E01", "C0", "style"), ("LR", "E01", "C1-LR", "style"), ("LDA", "E01", "C1-LDA", "style"),
              ("SVM", "E01", "C1-SVM", "style"), ("RF", "E01", "C1-RF", "style"), ("C2", "E02", "C2", "style"),
              ("LR+z", "E08", "C1-LR", "style_zf"), ("C2+z", "E08", "C2", "style_zf"), ("C3", "E09", "C3", "pca8"),
              ("M1", "E03", "M1", None)]
+
+
+def copied(S, exp, split, sources):
+    """True if every row of the sources' split is already filed under exp (E05/E06): a source added to RESCORED,
+    or a model run after the last copy, makes this False even when nothing needs re-summarising (T06: E04)."""
+    K = ["model", "variant", "seed", "metric"]
+    src = S.loc[S.exp_id.isin(sources) & (S.split == split), K]
+    return len(src.merge(S.loc[S.exp_id == exp, K].drop_duplicates(), how="left", indicator=True)
+               .query("_merge == 'left_only'")) == 0
 
 
 def stale(root, exp):
@@ -334,11 +343,12 @@ if todo:
     for e in todo:
         print(f"summarising {e} ...")
         (ev.summarise_nway if e in ev.NWAY else ev.summarise_exp)(e, laps, sc, out=root)
-    for e, (split, sources) in RESCORED.items():
-        if set(sources) & set(todo):
-            ev.copy_split(e, sources, split, out=root)
-            print(f"{e}: {split} rows of {', '.join(sources)} copied again")
     summary = pd.read_csv(f)
+for e, (split, sources) in RESCORED.items():
+    if len(summary) and (set(sources) & set(todo) or not copied(summary, e, split, sources)):
+        ev.copy_split(e, sources, split, out=root)
+        print(f"{e}: {split} rows of {', '.join(sources)} copied again")
+        summary = pd.read_csv(f)
 (root / "tables").mkdir(parents=True, exist_ok=True)
 for e in sorted(summary.exp_id.unique()):
     (root / "tables" / f"{e}.md").write_text((nway_table if e in ev.NWAY else table)(summary, e))

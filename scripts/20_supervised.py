@@ -331,5 +331,5 @@ for exp in [e for e in args.exp if e in DEFAULT]:
     run_exp(exp)
 for exp, split in [("E05", "R_clean_air"), ("E06", "Q")]:                  # rescored, not retrained
     if exp in args.exp and not args.quick:
-        ev.copy_split(exp, ["E03"], split, out=out)
-        print(f"{exp}: E03's {split} rows filed under {exp}")
+        ev.copy_split(exp, ["E03", "E04"], split, out=out)                  # M1, and M1b / M2 / M7 once run
+        print(f"{exp}: E03's and E04's {split} rows filed under {exp}")
