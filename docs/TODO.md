@@ -94,7 +94,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T03c | Q7: E28's measure 3 (M1), now that E03 exists | light | — | 15 min | done | M1 agrees: no clear convergence (slope −0.001, 10 of 23 < 0, p = 0.68) |
 | T04 | RNN encoders, bidirectional LSTM and GRU (M7): code, quick, pilot | light | — | 2 h | done | pilot R single: LSTM 0.928, GRU 0.941 (CNN 0.924) |
 | T05 | RNN tuning on fold 0 | chain | T04 | ~5 h | done | lr 2e-3, h 64 for both; `last` −3 pts; open: LSTM stem 1 (+0.006) and the main RNN (decisions 10 Nov) |
-| T06 | LSTM and GRU on unseen circuits; the Transformer without its 25-lap cap; T03b's two CNN runs | chain | T05, T03b | ~11 h | doing (A) | R single GRU 0.943, LSTM 0.935 (CNN 0.930). Chain stopped 10 Nov 09:30: restart it for E07 stb s2 fold 4 and uncapped M2; T03b's CNN runs go in the next chain |
+| T06 | LSTM and GRU on unseen circuits; the Transformer without its 25-lap cap; T03b's two CNN runs | chain | T05, T03b | ~11 h | doing (A) | R single GRU 0.943, LSTM 0.935 (CNN 0.930). Chain restarted 11 Nov 12:10; E07 stb s2 done, uncapped M2 running (stops when the laptop has to move; `--resume` keeps finished folds); T03b's CNN runs go in the next chain |
 | T07 | The "right type of Transformer" | light (chain if built) | T00 answer, T06 | 1 h (+ ~5 h) | todo | |
 | T08 | Lap weather table, wet-clean laps, the condition label | light | T01 | 2–3 h | todo | |
 | T09 | Weather-stratified classifiers, routed by the known condition (E30) | light + chain | T08 | ~4 h | todo | |
@@ -115,7 +115,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T23 | Wet-race case studies | light | T09, T16, T18 | 4 h | todo | spec: PLAN P11.5 |
 | T24 | Team-ID CNN (E10 step 2) | chain | — | ~1.5 h | todo | spec: PLAN P5.5 step 2 |
 | — | **The final package** | | | | | |
-| T25 | Final seeds and the results tag | chain | T21 | ~8 h | todo | spec: PLAN P10.1; E07 `stb` seeds 1–2 already queued in `runs/chain_t05_t06.sh` |
+| T25 | Final seeds and the results tag | chain | T21 | ~8 h | todo | spec: PLAN P10.1; E07 `stb` seeds 1–2 done 11 Nov (R single 0.844 / 0.864 / 0.846 for seeds 0–2) |
 | T26 | Final tables and figures | light | T25 | 4 h | todo | spec: PLAN P10.2 |
 | T27 | Final report | light | T26 | 2–3 days | todo | spec: PLAN P10.3 |
 | T28 | The final deck, built to explain itself | light | T26 | 2 days | todo | spec: PLAN P10.4 |

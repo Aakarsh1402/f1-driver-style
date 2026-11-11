@@ -706,3 +706,21 @@ the date, what was decided, why, and who agreed.
   doesn't show up in the stronger model, which makes "no convergence" the safer reading. One reason
   could be that M1 is near its ceiling for most pairs, so its accuracy has less room to move than
   the 250-lap C1-LR's does.
+
+## 2026-11-11: E07 `stb` seed 2, and the restarted chain (T06, T25)
+- The chain was restarted at 12:10 on mains. Every finished step was skipped or only re-scored, and
+  only E07 `stb` seed 2 fold 4 trained (11.9 min). The re-scoring rewrote the E04 and E07 rows of
+  `results/summary.csv` with new stamps but the same values. I committed only the six new seed-2
+  rows.
+- The seed-1 step logged a FAIL. Its re-scoring covers all of E07, and seed 2 was still missing
+  fold 4, so `summarise_exp` refused to score it (the guard against partial coverage). Nothing was
+  written; seed 1's rows are the ones committed on 10 Nov.
+- **E07 `stb`, R single over three seeds:** 0.844, 0.864, 0.846 (mean 0.851, sd 0.011). Q single:
+  0.797, 0.811, 0.795.
+  - The spread is about five times E03's (0.932 ± 0.002).
+  - Even the best seed is 6.6 points below the CNN on all channels, so the conclusion stands: the
+    car-agnostic inputs keep most of the signal but not all of it.
+  - The per-fold best epochs range from 3 to 12 at the same settings (`results/tables/E07_folds.csv`).
+    Early stopping on a noisy validation curve is the likely source of the spread.
+  - T21 should use the three-seed mean for this row.
+- Next in the chain: M2 `all_uncapped` (~4 h).
