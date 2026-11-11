@@ -889,3 +889,53 @@ the date, what was decided, why, and who agreed.
   - The pace features have no NaN.
 - The full runs (`--exp E07 --variant all_pace`, `--exp E08`, ~1 h each) go in the next chain, followed by
   the V4 and Table 2 rebuild.
+
+## 2026-11-11: Q3 on full data (T12: E17–E19)
+- Run from f84e85f in the same chain (19:58–20:29). E17's M1 took 31 min for 4 seasons × 2 variants × 4
+  epochs, against the ~1 h I had estimated.
+- Macro-F1 came afterwards: `--rescore` (2129104) scores E17's saved prediction files again. Every old
+  number in E17, E18 and E19 came out identical (E18's files byte for byte; E17's and E19's tables on every
+  old column). Only the `f1` columns are new.
+- **E17, R single-lap over the 11 pairings in `splits/t3.json`** [95% CI over pairings], sign-flip p,
+  macro-F1:
+
+  | | full | car-agnostic |
+  |---|---|---|
+  | M1 | 0.750 [0.628, 0.858], p = 0.005, F1 0.718 | 0.658 [0.586, 0.738], p = 0.001, F1 0.613 |
+  | C2 | 0.694 [0.610, 0.782], p = 0.004, F1 0.680 | 0.664 [0.579, 0.747], p = 0.011, F1 0.655 |
+
+  - The same pair-seasons score 0.908 on T1 (E03's M1), where the model has seen both drivers together.
+  - On Q, 8 pairings have ≥ 20 laps per driver: M1 full 0.766, C2 full 0.649.
+- **What it says:**
+  - Some style follows a driver into a pairing that training never saw. All four model/variant cells
+    are above chance on R.
+  - It's far below the seen-pairing bound: M1 full loses 16 points.
+  - The pairings vary a lot. M1 full gets 0.94–0.95 on GAS/OCO 2023, ALB/SAI 2025, COL/GAS 2025 and
+    HAM/LEC 2025, but about 0.5 on ALB/LAT 2022, RIC/TSU 2023 and LAW/VER 2025.
+  - The car-agnostic inputs don't help on average (M1 is 9 points lower), and per pairing they go both ways
+    (ALB/LAT 2022: 0.842 car-agnostic against 0.503 full). With 11 pairings I won't claim a difference
+    between the variants.
+  - Macro-F1 falls further below single-lap accuracy than on T1 (M1 car-agnostic 0.613 against 0.658). On
+    a new pairing, the model leans towards one of the two drivers.
+- **The `non_movers` column is a single pairing, LAW/VER 2025.**
+  - A mover is a driver whose primary lineage (most team-sessions in the year, B10's
+    `lineups.season_tables`) changes between seasons.
+  - LAW's primary lineage is RB2 in both 2024 and 2025, because he drove only two 2025 races for RBR. So
+    he doesn't count as a mover, although the pairing with VER is new.
+  - It has 50 + 54 R laps and 3 + 9 Q laps, and even E03, which has seen the pairing, gets 0.417 on it.
+  - Mover against non-mover can't be read from this split. I've left B10's definition alone (AGENTS
+    rule 1); the report should say this rather than quote the `non_movers` number.
+- **E18:**
+  - RUS vs ANT 0.191 (pilot 0.083, PLAN 0.10).
+  - By group: same teammate (control) 0.884 (66 drivers), moved team 0.739 (25), new teammate in the same
+    team 0.605 (31).
+  - The confound shows: a new teammate in the same team scores lowest, below the drivers who moved
+    team. The extreme cases are VET 2019 with LEC at 0.039 and TSU 2023 with DEV at 0.020.
+- **E19, gap 1:**
+  - 36 eligible stayers score 0.806 [0.771, 0.839] (F1 0.804), against 0.854 for the same pairs on T1 in
+    the same season. The mean drop is 0.048.
+  - VER–PER across the 2022 regulation change: 0.767 against 0.829, a 0.062 drop, about the average.
+  - The largest drops are BOT/ZHO 2023 (0.148) and LAT/RUS 2021 (0.125).
+  - A rough comparison only, since the models and pairs differ: a pair trained on its own previous
+    season keeps most of its accuracy, while a first-time pairing loses much more. So most of Q3's loss
+    comes from the new pairing, not from the season that passed.

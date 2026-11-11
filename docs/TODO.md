@@ -100,7 +100,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T09 | Weather-stratified classifiers, routed by the known condition (E30) | light + chain | T08 | ~4 h | todo | |
 | T10 | Track-temperature strata for dry laps (E31) | chain | T09 | ~2 h | todo | feedback 3 said "rain etc."; dropped only if the TA says rain alone was meant |
 | T11 | Q2: unseen circuit and future season (E16) | light + chain | — | ~1.5 h | todo | spec: PLAN P8.1 |
-| T12 | Q3: first-time pairings, pair transfer, stayers (E17–E19) | light + chain | — | ~1 h | doing (A) | `scripts/40_q3.py` committed 11 Nov (quick + pilot pass; E18 pilot RUS–ANT 0.083 vs 0.10); full run after T02, so E17 gets macro-F1 |
+| T12 | Q3: first-time pairings, pair transfer, stayers (E17–E19) | light + chain | — | ~1 h | done | full run 11 Nov (M1 31 min); E17 R single M1 0.750 full / 0.658 car-agnostic, C2 0.694 / 0.664 (T1 bound 0.908); E18 RUS–ANT 0.191; E19 stayers 0.806 vs 0.854; macro-F1 added by `--rescore` (decisions 11 Nov) |
 | T13 | The 2026 lap table, the 2026 reset (E25), and VER–HAD | light + chain | T01, T12 | ~2.5 h | todo | spec: PLAN P1.5, P8.3 |
 | T14 | Q5: masked-reconstruction pretraining (E11) | chain | — | ~5 h | todo | spec: PLAN P7.1 |
 | T15 | Q5: learning curves (E12) | chain | T14 | ~7 h | todo | spec: PLAN P7.2 |
