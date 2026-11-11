@@ -10,6 +10,12 @@ trained again at seed 0 into runs/E20/, and each fold's best validation accuracy
     python scripts/50_attribution.py --exp E20 --quick --threads 2   (fold 0, a 1-epoch model, 200 laps; discarded)
     python scripts/50_attribution.py --exp E20 --subset pilot
     python scripts/50_attribution.py --exp E20 [--retrain]
+
+P9.2 (TODO T17): E21 = single-zone accuracy (C1-LR per pair-season on the 10 F-zone features of one (lap, zone)
+sample, each test zone scored on its own) and the readable per-pair differences at single corners. No model
+checkpoints needed.
+
+    python scripts/50_attribution.py --exp E21 [--subset pilot | --quick]
 """
 import argparse
 import json
@@ -22,12 +28,14 @@ import matplotlib
 import numpy as np
 import pandas as pd
 import torch
+from scipy.stats import ttest_ind
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt                                               # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from f1style import attribution as at, evaluate as ev, laps as lp, plots, splits   # noqa: E402
+from f1style import attribution as at, evaluate as ev, laps as lp, plots, splits, zones as zn   # noqa: E402
+from f1style.classical import fit_pair_models                                 # noqa: E402
 from f1style.data_torch import LapData                                        # noqa: E402
 from f1style.models import CNN                                                # noqa: E402
 from f1style.paths import RUNS, proc, results                                 # noqa: E402
@@ -37,7 +45,7 @@ LR, WIDTH = 2e-3, 32                                  # E03's recipe (B13)
 F11_PAIRS = ["2023_FER_LEC_SAI", "2024_MCL_NOR_PIA", "2025_FER_HAM_LEC"]
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--exp", nargs="+", choices=["E20"], required=True)
+ap.add_argument("--exp", nargs="+", choices=["E20", "E21"], required=True)
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="fold 0, a 1-epoch model on 3 sessions, 200 laps; output discarded")
 ap.add_argument("--folds", default="0-4", help="e.g. 0-4 or 0,2")
@@ -51,7 +59,8 @@ run_folds = [0] if args.quick else (list(range(int(args.folds[0]), int(args.fold
                                     else [int(k) for k in args.folds.split(",")])
 tmp = Path(tempfile.mkdtemp(prefix="f1q_")) if args.quick else None
 out, data_out = (tmp, tmp) if args.quick else (results(args.subset), proc(args.subset))
-runs = out / "runs" / "E20" if args.quick else RUNS / ("E20" + ("_pilot" if args.subset else ""))
+name = "E20" if "E20" in args.exp else "E21"
+runs = out / "runs" / name if args.quick else RUNS / (name + ("_pilot" if args.subset else ""))
 runs.mkdir(parents=True, exist_ok=True)
 logf = open(runs / "log.txt", "a")
 
@@ -102,69 +111,7 @@ def get_model(k, data, tr, va):
     return model
 
 
-masses, profiles, checks, cover = [], {}, [], {}
-for k in run_folds:
-    tk = time.time(); tr, va = train_val(k)
-    data = LapData(laps, X, tr, drivers, seed=0)
-    model = get_model(k, data, tr, va).eval()        # eval: batch-norm statistics as in prediction
-    for p in model.parameters():
-        p.requires_grad_(False)                       # only the input path needs gradients
-    te = np.sort(row[sc[(sc.fold == k) & (sc.split == "R")].lap_uid].to_numpy())
-    te = te[:200] if args.quick else te
-    for n, i in enumerate(te):
-        lap = laps.iloc[i]; a, b = (D[d] for d in lap.pair_season.split("_")[2:4])
-        x = data.batch([i])[0]; base = at.session_base(data, i)
-        ig = at.integrated_gradients(model, x, base, a, b, args.steps)[0].numpy()
-        if k == run_folds[0] and n < 20:              # completeness (P9.1 step 2)
-            with torch.no_grad():
-                L = model(torch.cat([x, base]))
-            df = float((L[0, a] - L[0, b]) - (L[1, a] - L[1, b]))
-            checks.append(dict(lap_uid=lap.lap_uid, delta=df, ig_sum=float(ig.sum()),
-                               rel_err=abs(ig.sum() - df) / max(abs(df), 1e-9)))
-        z = zone_rel.get(lap.session_id, np.array([]))
-        m = at.zone_mass(ig, z, lap.length_m)
-        cover[lap.lap_uid] = at.zone_mask(z, lap.length_m).any(0).mean()     # share of the lap inside a window
-        masses.append(pd.DataFrame(dict(lap_uid=lap.lap_uid, fold=k, pair_season=lap.pair_season, circuit=lap.circuit,
-                                        session_id=lap.session_id, zone_idx=np.append(np.arange(len(m) - 1), -1),
-                                        mass=m, share=m / m.sum())))
-        key = f"{lap.pair_season}|{lap.session_id}"
-        s, c = profiles.get(key, (0.0, 0)); profiles[key] = (s + np.abs(ig).sum(0), c + 1)
-        if n and n % 5000 == 0:
-            log(f"fold {k}: {n}/{len(te)} laps, {(time.time() - tk) / n * 1000:.0f} ms per lap")
-    log(f"fold {k}: {len(te)} laps in {(time.time() - tk) / 60:.1f} min")
-
-C = pd.DataFrame(checks)
-ok = (C.rel_err <= 0.05).sum()
-log(f"completeness on {len(C)} laps: {ok} within 5% (median relative error {C.rel_err.median():.4f}, "
-    f"largest {C.rel_err.max():.4f})")
-Mz = pd.concat(masses, ignore_index=True)
-T = (Mz.groupby(["pair_season", "circuit", "session_id", "zone_idx"])
-       .agg(mass=("mass", "mean"), share=("share", "mean"), n_laps=("lap_uid", "nunique")).reset_index())
-T.to_csv(data_out / "ig_zone_mass.csv.gz", index=False)
-np.savez_compressed(data_out / "ig_profiles.npz", **{key: s / c for key, (s, c) in profiles.items()})
-lap_share = Mz[Mz.zone_idx >= 0].groupby("lap_uid").share.sum()
-win = pd.Series(cover).reindex(lap_share.index)
-lines = ["# E20: integrated gradients of the CNN (Q4)", "",
-         f"{'Pilot subset' if args.subset else 'Full data'}{' (quick)' if args.quick else ''}. E03's seed-0 CNN per fold"
-         f"{' (retrained, --retrain)' if args.retrain else ''}, B9 with the session-mean lap as baseline, {args.steps} "
-         f"steps, s = logit_A - logit_B, on {len(lap_share):,} scored R test laps.", "",
-         f"- **Completeness** (20 laps of fold {run_folds[0]}): {ok} of {len(C)} within 5% of f(x) - f(base); median "
-         f"relative error {C.rel_err.median():.4f}, largest {C.rel_err.max():.4f}.",
-         f"- **Where the attribution goes:** the braking-zone windows (apex -300 m to +195 m) cover "
-         f"{win.mean():.1%} of the lap on average and get {lap_share.mean():.1%} of each lap's |IG| "
-         f"(median lap {lap_share.median():.1%}).",
-         "- Per (pair-season, circuit, zone) means: `data/processed/ig_zone_mass.csv.gz`; zone_idx -1 = the rest of "
-         "the lap.", "", "## Zone share against window length, by circuit (mean over laps)", "",
-         "| circuit | laps | windows' share of the lap | zones' share of \\|IG\\| |", "|---|---|---|---|"]
-for circ, g in pd.DataFrame(dict(share=lap_share, win=win, circuit=laps.set_index("lap_uid").circuit.reindex(
-        lap_share.index))).groupby("circuit"):
-    lines.append(f"| {circ} | {len(g):,} | {g.win.mean():.1%} | {g.share.mean():.1%} |")
-(out / "tables").mkdir(parents=True, exist_ok=True)
-(out / "tables" / "E20.md").write_text("\n".join(lines) + "\n")
-log("\n".join(lines[3:6]))
-
-
-def plot_f11():
+def plot_f11(profiles):
     """3 pairs x 2 circuits: the session's fastest clean lap with position data, coloured by the pair's mean |IG|."""
     st = plots.use_style("slide"); fig, axes = plt.subplots(2, 3)
     for j, ps in enumerate(args.pairs):
@@ -194,5 +141,200 @@ def plot_f11():
     return path
 
 
-log(f"F11: {plot_f11()}")
+def e20():
+    """E20 (P9.1): IG per scored R test lap, completeness, zone mass, the tables and F11."""
+    masses, profiles, checks, cover = [], {}, [], {}
+    for k in run_folds:
+        tk = time.time(); tr, va = train_val(k)
+        data = LapData(laps, X, tr, drivers, seed=0)
+        model = get_model(k, data, tr, va).eval()        # eval: batch-norm statistics as in prediction
+        for p in model.parameters():
+            p.requires_grad_(False)                       # only the input path needs gradients
+        te = np.sort(row[sc[(sc.fold == k) & (sc.split == "R")].lap_uid].to_numpy())
+        te = te[:200] if args.quick else te
+        for n, i in enumerate(te):
+            lap = laps.iloc[i]; a, b = (D[d] for d in lap.pair_season.split("_")[2:4])
+            x = data.batch([i])[0]; base = at.session_base(data, i)
+            ig = at.integrated_gradients(model, x, base, a, b, args.steps)[0].numpy()
+            if k == run_folds[0] and n < 20:              # completeness (P9.1 step 2)
+                with torch.no_grad():
+                    L = model(torch.cat([x, base]))
+                df = float((L[0, a] - L[0, b]) - (L[1, a] - L[1, b]))
+                checks.append(dict(lap_uid=lap.lap_uid, delta=df, ig_sum=float(ig.sum()),
+                                   rel_err=abs(ig.sum() - df) / max(abs(df), 1e-9)))
+            z = zone_rel.get(lap.session_id, np.array([]))
+            m = at.zone_mass(ig, z, lap.length_m)
+            cover[lap.lap_uid] = at.zone_mask(z, lap.length_m).any(0).mean()     # share of the lap inside a window
+            masses.append(pd.DataFrame(dict(lap_uid=lap.lap_uid, fold=k, pair_season=lap.pair_season, circuit=lap.circuit,
+                                            session_id=lap.session_id, zone_idx=np.append(np.arange(len(m) - 1), -1),
+                                            mass=m, share=m / m.sum())))
+            key = f"{lap.pair_season}|{lap.session_id}"
+            s, c = profiles.get(key, (0.0, 0)); profiles[key] = (s + np.abs(ig).sum(0), c + 1)
+            if n and n % 5000 == 0:
+                log(f"fold {k}: {n}/{len(te)} laps, {(time.time() - tk) / n * 1000:.0f} ms per lap")
+        log(f"fold {k}: {len(te)} laps in {(time.time() - tk) / 60:.1f} min")
+
+    C = pd.DataFrame(checks)
+    ok = (C.rel_err <= 0.05).sum()
+    log(f"completeness on {len(C)} laps: {ok} within 5% (median relative error {C.rel_err.median():.4f}, "
+        f"largest {C.rel_err.max():.4f})")
+    Mz = pd.concat(masses, ignore_index=True)
+    T = (Mz.groupby(["pair_season", "circuit", "session_id", "zone_idx"])
+           .agg(mass=("mass", "mean"), share=("share", "mean"), n_laps=("lap_uid", "nunique")).reset_index())
+    T.to_csv(data_out / "ig_zone_mass.csv.gz", index=False)
+    np.savez_compressed(data_out / "ig_profiles.npz", **{key: s / c for key, (s, c) in profiles.items()})
+    lap_share = Mz[Mz.zone_idx >= 0].groupby("lap_uid").share.sum()
+    win = pd.Series(cover).reindex(lap_share.index)
+    lines = ["# E20: integrated gradients of the CNN (Q4)", "",
+             f"{'Pilot subset' if args.subset else 'Full data'}{' (quick)' if args.quick else ''}. E03's seed-0 CNN per fold"
+             f"{' (retrained, --retrain)' if args.retrain else ''}, B9 with the session-mean lap as baseline, {args.steps} "
+             f"steps, s = logit_A - logit_B, on {len(lap_share):,} scored R test laps.", "",
+             f"- **Completeness** (20 laps of fold {run_folds[0]}): {ok} of {len(C)} within 5% of f(x) - f(base); median "
+             f"relative error {C.rel_err.median():.4f}, largest {C.rel_err.max():.4f}.",
+             f"- **Where the attribution goes:** the braking-zone windows (apex -300 m to +195 m) cover "
+             f"{win.mean():.1%} of the lap on average and get {lap_share.mean():.1%} of each lap's |IG| "
+             f"(median lap {lap_share.median():.1%}).",
+             "- Per (pair-season, circuit, zone) means: `data/processed/ig_zone_mass.csv.gz`; zone_idx -1 = the rest of "
+             "the lap.", "", "## Zone share against window length, by circuit (mean over laps)", "",
+             "| circuit | laps | windows' share of the lap | zones' share of \\|IG\\| |", "|---|---|---|---|"]
+    for circ, g in pd.DataFrame(dict(share=lap_share, win=win, circuit=laps.set_index("lap_uid").circuit.reindex(
+            lap_share.index))).groupby("circuit"):
+        lines.append(f"| {circ} | {len(g):,} | {g.win.mean():.1%} | {g.share.mean():.1%} |")
+    (out / "tables").mkdir(parents=True, exist_ok=True)
+    (out / "tables" / "E20.md").write_text("\n".join(lines) + "\n")
+    log("\n".join(lines[3:6]))
+    log(f"F11: {plot_f11(profiles)}")
+
+
+# ---------------------------------------------------------------- E21: single-zone accuracy (P9.2, T17)
+MERGED_M = 200       # a median onset beyond this: the braking run reaches back into the previous corner (chicanes)
+READ = {"brake_onset_m": ("starts braking", "m", "earlier", "later", "into"),       # larger = earlier braking
+        "v_apex": ("carries", "km/h", "more apex speed", "less apex speed", "through"),
+        "thr_on_m": ("is back on the throttle", "m", "later", "earlier", "out of")}   # larger = later on the throttle
+
+
+def misaligned(zf):
+    """(session, driver) whose zone windows sit at the wrong corners: > 25% of their clean (lap, zone) samples have
+    an apex speed > 25% off the field's median for that zone. 12 Nov: RUS at 2023_13_R and 15 drivers at 2020_01_R
+    (decisions); E21 leaves them out."""
+    q = zf[["lap_uid", "zone_idx", "v_apex"]].merge(laps.loc[laps.clean, ["lap_uid", "session_id", "driver"]], on="lap_uid")
+    field = q.groupby(["session_id", "zone_idx"]).v_apex.transform("median")
+    off = ((q.v_apex - field).abs() / field > 0.25).groupby([q.session_id, q.driver]).mean()
+    return set(off.index[off > 0.25])
+
+
+def zone_table():
+    """One row per clean (lap, zone): the 10 F-zone features centred by (session, zone) over its clean laps; NaN ->
+    0 (the session-zone mean), as classical.centre does for lap features."""
+    zf = zn.load_zone_features(proc(args.subset)); bad = misaligned(zf)
+    meta = laps[["lap_uid", "session_id", "ses", "circuit", "fold_group", "driver", "pair_season", "clean"]]
+    z = zf.merge(meta[meta.clean], on="lap_uid")
+    z = z[[(s_, d) not in bad for s_, d in zip(z.session_id, z.driver)]]
+    z[zn.ZF] = (z[zn.ZF] - z.groupby(["session_id", "zone_idx"])[zn.ZF].transform("mean")).fillna(0.0)
+    return z
+
+
+def zone_accuracy(z):
+    """C1-LR per pair-season on every (lap, zone) sample of the fold's training circuits (clean R+S), scored on each
+    test zone of its R test laps separately; balanced accuracy per (pair-season, circuit, zone) with >= 10 laps a
+    driver (evaluate.pair_table)."""
+    rows = []
+    for k in run_folds:
+        f = folds[str(k)]
+        tr = z[z.ses.isin(["R", "S"]) & z.fold_group.isin(f["train"])]
+        te = z[z.lap_uid.isin(sc[(sc.fold == k) & (sc.split == "R")].lap_uid)]
+        te = te.assign(lap_uid=te.lap_uid + "|" + te.zone_idx.astype(str))       # one score per (lap, zone)
+        P = fit_pair_models(tr, te, zn.ZF, seed=0, models=["C1-LR"])
+        P[["lap_uid", "zone_idx"]] = P.lap_uid.str.split("|", expand=True); P["zone_idx"] = P.zone_idx.astype(int)
+        e = ev.join_laps(P[["lap_uid", "s", "zone_idx"]], laps)
+        for (ps, circ, zi), g in e.groupby(["pair_season", e.lap_uid.map(laps.set_index("lap_uid").circuit), "zone_idx"]):
+            if g.driver.nunique() < 2:
+                continue                              # one driver only: nothing to score
+            t = ev.pair_table(g, min_laps=10)
+            if t.eligible.iloc[0]:
+                rows.append(dict(fold=k, pair_season=ps, circuit=circ, zone_idx=zi, single=t.single.iloc[0],
+                                 laps_A=int(t.nA.iloc[0]), laps_B=int(t.nB.iloc[0])))
+        log(f"E21 fold {k}: {len(rows)} (pair-season, circuit, zone) cells so far ({time.time() - t0:.0f} s)")
+    return pd.DataFrame(rows)
+
+
+def differences(z):
+    """Per (pair-season, R session, zone), A - B mean difference of three readable features with Welch's t, on the
+    raw (uncentred) values of clean R laps, >= 10 laps a driver."""
+    zf = zn.load_zone_features(proc(args.subset))
+    meta = laps[laps.clean & (laps.ses == "R")][["lap_uid", "session_id", "circuit", "driver", "pair_season"]]
+    raw = zf.merge(meta.dropna(subset=["pair_season"]), on="lap_uid"); bad = misaligned(zf)
+    raw = raw[[(s_, d) not in bad for s_, d in zip(raw.session_id, raw.driver)]]
+    corner = pd.read_csv(proc(args.subset) / "zones.csv").set_index(["session_id", "zone_idx"]).corner_number
+    rows = []
+    for (ps, sid, zi), g in raw.groupby(["pair_season", "session_id", "zone_idx"]):
+        A, B = ps.split("_")[2:4]
+        for feat in READ:
+            a, b = g.loc[g.driver == A, feat].dropna(), g.loc[g.driver == B, feat].dropna()
+            if min(len(a), len(b)) < 10:
+                continue
+            se = np.sqrt(a.var(ddof=1) / len(a) + b.var(ddof=1) / len(b))
+            t = ttest_ind(a, b, equal_var=False).statistic
+            if np.isfinite(t):
+                merged = feat == "brake_onset_m" and max(a.median(), b.median()) > MERGED_M
+                rows.append(dict(pair_season=ps, session_id=sid, circuit=g.circuit.iloc[0], zone_idx=zi,
+                                 corner=corner.get((sid, zi), np.nan), feature=feat, A=A, B=B, diff=a.mean() - b.mean(),
+                                 se=se, t=t, n=len(a) + len(b), merged_run=merged))
+    return pd.DataFrame(rows)
+
+
+def sentence(r):
+    verb, unit, pos, neg, prep = READ[r.feature]
+    where = f"{r.circuit} T{int(r.corner)}" if pd.notna(r.corner) else f"{r.circuit} zone {r.zone_idx}"
+    return (f"{r.A} {verb} {abs(r['diff']):.1f} ± {r.se:.1f} {unit} {pos if r['diff'] > 0 else neg} than {r.B} {prep} "
+            f"{where} ({r.session_id[:4]}, n = {r.n} laps, t = {r.t:.1f})")
+
+
+def e21():
+    z = zone_table(); log(f"E21: {len(z)} clean (lap, zone) rows ({time.time() - t0:.0f} s)")
+    A = zone_accuracy(z); D = differences(z)
+    (out / "tables").mkdir(parents=True, exist_ok=True)
+    A.to_csv(out / "tables" / "E21.csv", index=False); D.to_csv(out / "tables" / "E21_differences.csv", index=False)
+    q = A.single.quantile([0.25, 0.5, 0.75]); best = A.groupby(["pair_season", "circuit"]).single.max()
+    lines = ["# E21: single-zone accuracy (Q4, classical)", "",
+             f"{'Pilot subset' if args.subset else 'Full data'}{' (quick)' if args.quick else ''}. C1-LR per pair-season "
+             "on one sample per (lap, braking zone) at the training circuits: the 10 F-zone features, centred by "
+             "(session, zone). Each zone of the R test laps is scored on its own (balanced accuracy, `evaluate."
+             "pair_table`, >= 10 laps a driver).", "",
+             f"- **{len(A):,} (pair-season, circuit, zone) cells** from {A.pair_season.nunique()} pair-seasons: median "
+             f"single-zone accuracy {q[0.5]:.3f} (IQR {q[0.25]:.3f}–{q[0.75]:.3f}); {(A.single >= 0.6).mean():.0%} of "
+             f"zones reach 0.60, {(A.single >= 0.7).mean():.0%} reach 0.70.",
+             f"- The best zone of each (pair-season, circuit) has median accuracy {best.median():.3f}; the whole lap's "
+             "lap-mean zone features with C1-LR reach 0.884 (E08), so one corner alone carries a part of it.",
+             "- Per cell: `E21.csv`. Readable differences: `E21_differences.md`.",
+             f"- Left out, zone windows at the wrong corners (apex speed > 25% off the field in > 25% of samples): "
+             + ", ".join(f"{d} {s_}" for s_, d in sorted(misaligned(zn.load_zone_features(proc(args.subset))))) + ".", "",
+             "## By circuit (median over its zones and pair-seasons)", "", "| circuit | cells | median | best zone |",
+             "|---|---|---|---|"]
+    for circ, g in A.groupby("circuit"):
+        lines.append(f"| {circ} | {len(g)} | {g.single.median():.3f} | {g.single.max():.3f} |")
+    (out / "tables" / "E21.md").write_text("\n".join(lines) + "\n")
+    dl = ["# E21: readable per-pair differences at single corners", "",
+          f"{'Pilot subset' if args.subset else 'Full data'}. Per (pair-season, race, zone): the A − B difference of the "
+          "mean over clean R laps, ± its standard error, with Welch's t; >= 10 laps a driver. Corner numbers from the "
+          "circuit metadata where FastF1 has them. Top 10 by |t| per feature; every row is in `E21_differences.csv`.",
+          "", f"Braking: a zone where either driver's median onset is beyond {MERGED_M} m is left out of the ranking "
+          f"({int(D.merged_run.sum())} cells, `merged_run` in the CSV). There the last braking run reaches back into the "
+          "previous corner (chicanes, close pairs of corners), so the onset measures whether a driver releases the brake "
+          "between the two, not where braking starts; typical onsets are ~125 m (Appendix G4). The onset is the start of "
+          "the last continuous braking run before the apex, and FastF1's brake channel is on/off, so a light early touch "
+          "that runs into the main braking counts as the start.",
+          "", f"{len(D):,} (pair-season, race, zone, feature) cells; |t| > 3 in {(D.t.abs() > 3).mean():.0%}.", ""]
+    for feat in READ:
+        dl += [f"## {feat}", ""] + [f"{i + 1}. {sentence(r)}" for i, (_, r) in
+                                    enumerate(D[(D.feature == feat) & ~D.merged_run].reindex(D[(D.feature == feat) & ~D.merged_run].t.abs()
+                                                                           .sort_values(ascending=False).index).head(10).iterrows())] + [""]
+    (out / "tables" / "E21_differences.md").write_text("\n".join(dl) + "\n")
+    log("\n".join(lines[5:8])); log("\n".join(dl[6:20]))
+
+
+if "E20" in args.exp:
+    e20()
+if "E21" in args.exp:
+    e21()
 log(f"done after {(time.time() - t0) / 60:.1f} min{' (quick: output discarded)' if args.quick else ''}")
