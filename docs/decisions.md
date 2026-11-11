@@ -1073,3 +1073,36 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
   - F19 shows VER, LEC, HAM, NOR, ALO and RUS. NOR (self 0.38, teammate 0.67) and RUS (0.39 against
     0.42) go the other way.
   - The M5 view of (c) waits for T22, which sits below the cut line.
+
+## 2026-11-12: single-corner accuracy and readable differences (T17, E21)
+- Code c3366ec and 6d57515 (`50_attribution.py --exp E21`). It needs only the zone features, so it doesn't wait
+  for T16's E03 checkpoints. Run on the pilot and on full data at 2 threads beside E11. E22 and F3 (agreement
+  with integrated gradients) wait for T16; F24 (the zone-feature figure) is still to do.
+- **Single-zone accuracy** (C1-LR per pair-season on one sample per (lap, braking zone), the 10 F-zone
+  features centred by (session, zone); each test zone scored on its own, ≥ 10 laps a driver):
+  - 11,518 (pair-season, circuit, zone) cells from 87 pair-seasons;
+  - median **0.716** (IQR 0.588–0.851); 73% of zones reach 0.60 and 54% reach 0.70;
+  - pilot: median 0.690 over 3,637 cells.
+  - So one braking zone alone tells the teammates apart on most corners, but well below the whole lap
+    (C1-LR 0.884 on the lap-mean zone features, E08).
+  - The best zone per (pair-season, circuit) gets 0.900. But it's the best of about 8, picked on the test
+    laps, so the table calls it biased upward and gives the median zone as the fair number.
+- **Readable differences** (`E21_differences.md`): A − B means over clean R laps with Welch's t.
+  - Apex speed and throttle-on read plausibly. For example, "PER carries 7.5 ± 0.3 km/h less apex speed
+    than VER through Singapore T11 (2024)" and "GAS is back on the throttle 8.9 ± 0.7 m earlier than VER
+    out of Sakhir T8 (2019)".
+  - The braking list is led by 120–170 m gaps. They're consistent from lap to lap (SE 3–8 m), so they're
+    real in the data, but the brake channel is on/off. "Starts braking" means the start of the last
+    continuous brake-on run, so a light early touch that runs into the main braking counts. The table
+    says so.
+  - Zones where a driver's median onset is beyond 200 m are left out of the ranking (215 cells). There
+    the run reaches back into the previous corner.
+- **A data issue found on the way:** in 16 of 6,581 driver-sessions, the zone windows sit at the wrong
+  corners. More than 25% of their clean (lap, zone) samples have an apex speed more than 25% off the
+  field's median for that zone.
+  - RUS at 2023_13_R (Zandvoort): 75% of samples, e.g. 200 km/h where the field has 105.
+  - 15 drivers at 2020_01_R (Austria R1).
+  - E21 leaves them out and lists them. They may also mean those laps' 1024-point grids are shifted
+    along the lap, which would only add noise to the T1 models.
+  - **Open:** check the raw distance alignment for those two sessions (B3b) before T26; nothing else
+    has been changed.
