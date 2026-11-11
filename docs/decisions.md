@@ -694,3 +694,15 @@ the date, what was decided, why, and who agreed.
   E07 `stb` seed 2 fold 4 (it has no prediction file, so `--resume` redoes it) and M2 `all_uncapped`.
   Restart from the repo root with the command in the header of `runs/chain_t05_t06.sh`; every finished
   step is skipped.
+
+## 2026-11-11: E28 measure 3, M1's accuracy per pair-season (T03c)
+- `python scripts/70_questions.py --exp E28` on the full data, reading E03's seed-0 M1 predictions
+  (no retraining). Measures 1, 2 and 2b came out unchanged to the printed digits, and so did F15 and
+  the five E28 prediction files.
+- **Measure 3 (M1):** the mean slope is −0.0013 per season together [−0.0209, +0.0178]. 10 of 23
+  slopes are negative; sign test p = 0.68.
+- **So M1 agrees with C1-LR: no clear convergence.** M1's slope is about a tenth of C1-LR's, and it
+  leans the other way on the sign count (10 of 23 negative, against 13 of 23). The C1-LR drift
+  doesn't show up in the stronger model, which makes "no convergence" the safer reading. One reason
+  could be that M1 is near its ceiling for most pairs, so its accuracy has less room to move than
+  the 250-lap C1-LR's does.

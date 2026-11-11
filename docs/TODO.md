@@ -91,7 +91,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T02 | Macro-F1 in the evaluator, for every summary row | light | — | 1–2 h | todo | |
 | T03 | The pace baseline explained: per-pair table, pace gap, two stronger pace baselines | light | T02 | 2 h | todo | |
 | T03b | Fill the blank cells of the controls figure and table (V4, tables.md Table 2): code, quick, pilot | light | T03 | 2–3 h | todo | its two CNN runs go in the chain after `chain_t05_t06` |
-| T03c | Q7: E28's measure 3 (M1), now that E03 exists | light | — | 15 min | todo | promised on the mid-eval backup slide |
+| T03c | Q7: E28's measure 3 (M1), now that E03 exists | light | — | 15 min | done | M1 agrees: no clear convergence (slope −0.001, 10 of 23 < 0, p = 0.68) |
 | T04 | RNN encoders, bidirectional LSTM and GRU (M7): code, quick, pilot | light | — | 2 h | done | pilot R single: LSTM 0.928, GRU 0.941 (CNN 0.924) |
 | T05 | RNN tuning on fold 0 | chain | T04 | ~5 h | done | lr 2e-3, h 64 for both; `last` −3 pts; open: LSTM stem 1 (+0.006) and the main RNN (decisions 10 Nov) |
 | T06 | LSTM and GRU on unseen circuits; the Transformer without its 25-lap cap; T03b's two CNN runs | chain | T05, T03b | ~11 h | doing (A) | R single GRU 0.943, LSTM 0.935 (CNN 0.930). Chain stopped 10 Nov 09:30: restart it for E07 stb s2 fold 4 and uncapped M2; T03b's CNN runs go in the next chain |
@@ -177,7 +177,7 @@ hypothesis's threshold, as written then, is scored in T21's scorecard.
 | Q4 | Where in a lap does style live? | E08 (zone features), E09 (eigen-zones, F-PCA) | T16 (E20), T17 (E21, E22, F3, F24), T20 (E15 DTW) |
 | Q5 | Classical or modern: which would we use? | E04 (M2 capped, M1b) | T05–T07 (RNNs, uncapped M2, Transformer type), T14 (E11), T15 (E12), T22 (E13, below the cut), T21 (E24, five axes, scorecard) |
 | Q6 | Does a driver's style drift? | — | T19 (E27) |
-| Q7 | Do long-term teammates converge? | E28 measures 1–2, F15 | T03c (measure 3, M1) |
+| Q7 | Do long-term teammates converge? | E28 measures 1–2, F15 | — (T03c added measure 3, M1, on 11 Nov) |
 | Q8 | Is the faster teammate the more consistent one; how much risk per lap? | — | T18 (E29, validated with T01's race-control messages) |
 | Q9 | Is style more or less distinctive in the rain? | — | T01, T08, T09 (E30), T10 (E31), T23 (wet case studies, below the cut) |
 
