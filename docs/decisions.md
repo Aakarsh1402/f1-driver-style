@@ -756,3 +756,29 @@ the date, what was decided, why, and who agreed.
     a `_wx.pkl` counts as done.
   - The failed attempts cost 10 calls each (schedule and fallbacks), so the full fetch may take more
     than the 5.3 h estimate if a signed-in session also costs ~10.
+
+## 2026-11-11: the Q3 code (T12: E17–E19), and four choices it makes
+- `scripts/40_q3.py` does all three experiments. `--quick` (25 s on full data) and the pilot pass.
+- **The pairing list is checked, not recomputed.** On the full data the script stops if
+  `lineups.q3_pairings` disagrees with the frozen `splits/t3.json`. They agree: 11 pairings, in 2021 (2),
+  2022 (1), 2023 (3) and 2025 (5).
+- **Choices:**
+  1. **E = 4 epochs.** That's the median best epoch of E03's folds at seed 0 (4, 4, 5, 8, 4; `best_epoch`
+     counts from 1). The script reads it from `E03_folds.csv`.
+  2. **C2's λ = 0.** Q3 has no validation circuits, so T1's fold-0 choice stays. It was 0 for STYLE
+     (E02) and for every E07 family, PEDAL included.
+  3. **Tables, not `summary.csv` rows**, as for E28. None of the three experiments scores T1's scored
+     set, so `scripts/60_tables.py` now skips E17 as well as E28. E17's prediction files carry the
+     season in the fold slot (`E17__M1__full__f2021__s0.csv.gz`).
+  4. **E18's "main pair-season"** is the driver's pair-season with the most clean R laps that year,
+     because a mid-season swap gives two. Same-lap pairs use clean R laps, keyed on (team-session, lap).
+- **The pilot:**
+  - **E17:** no predictable pairings, as PLAN G4 expects (the pilot has no earlier seasons).
+  - **E18:** RUS vs ANT 0.083, against the PLAN's 0.10 from `q3_probe.py`. That's the same confound. The
+    probe's code isn't in the repo, so I can't say where the small gap comes from; the random sign
+    flips are one candidate. By group: same teammate (control) 0.844,
+    moved team 0.826, new teammate in the same team 0.629.
+  - **E19** (gap 1): 13 eligible stayers, 0.785 [0.731, 0.845], against 0.811 for the same pairs on
+    T1 in the same season.
+- **Order.** The full run comes after T02, so that E17's per-pairing tables get macro-F1 without a
+  rerun. On full data E17's M1 is 4 seasons × 2 variants × 4 epochs, about 1 h; TODO §5 had ~6 h.

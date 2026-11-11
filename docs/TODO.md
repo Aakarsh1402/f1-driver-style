@@ -87,7 +87,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | # | Item | Kind | Needs | Est. | Status | Note |
 |---|---|---|---|---|---|---|
 | T00 | Send the TA the questions in §2 | human | — | 10 min | todo | |
-| T01 | Fetch weather and race-control messages (2018–25), then the 2026 sessions | fetch | — | ~7 h in background | blocked | F1's API needs an F1TV Access sign-in since Oct 2026 (decisions 11 Nov); Aakarsh signs in ~12 Nov; fetch code written, not yet committed |
+| T01 | Fetch weather and race-control messages (2018–25), then the 2026 sessions | fetch | — | ~7 h in background | blocked | F1's API needs an F1TV Access sign-in since Oct 2026 (decisions 11 Nov); Aakarsh signs in ~12 Nov; fetch code written, kept in `git stash` ("T01 fetch code") and `runs/T01_fetch_code.patch` until it has run |
 | T02 | Macro-F1 in the evaluator, for every summary row | light | — | 1–2 h | todo | |
 | T03 | The pace baseline explained: per-pair table, pace gap, two stronger pace baselines | light | T02 | 2 h | todo | |
 | T03b | Fill the blank cells of the controls figure and table (V4, tables.md Table 2): code, quick, pilot | light | T03 | 2–3 h | todo | its two CNN runs go in the chain after `chain_t05_t06` |
@@ -100,7 +100,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T09 | Weather-stratified classifiers, routed by the known condition (E30) | light + chain | T08 | ~4 h | todo | |
 | T10 | Track-temperature strata for dry laps (E31) | chain | T09 | ~2 h | todo | feedback 3 said "rain etc."; dropped only if the TA says rain alone was meant |
 | T11 | Q2: unseen circuit and future season (E16) | light + chain | — | ~1.5 h | todo | spec: PLAN P8.1 |
-| T12 | Q3: first-time pairings, pair transfer, stayers (E17–E19) | light + chain | — | ~6 h | todo | spec: PLAN P8.2 |
+| T12 | Q3: first-time pairings, pair transfer, stayers (E17–E19) | light + chain | — | ~1 h | doing (A) | `scripts/40_q3.py` committed 11 Nov (quick + pilot pass; E18 pilot RUS–ANT 0.083 vs 0.10); full run after T02, so E17 gets macro-F1 |
 | T13 | The 2026 lap table, the 2026 reset (E25), and VER–HAD | light + chain | T01, T12 | ~2.5 h | todo | spec: PLAN P1.5, P8.3 |
 | T14 | Q5: masked-reconstruction pretraining (E11) | chain | — | ~5 h | todo | spec: PLAN P7.1 |
 | T15 | Q5: learning curves (E12) | chain | T14 | ~7 h | todo | spec: PLAN P7.2 |
@@ -918,7 +918,7 @@ About **60 h of CPU** in all.
 | T09 | M1 pooled and dry, plus the small arms | ~3–4 h |
 | T10 | 3 temperature specialists | ~2 h |
 | T11 | E16 M1 | ~1 h |
-| T12 | E17 M1, every T3 season × 2 variants | ~6 h |
+| T12 | E17 M1, 4 T3 seasons × 2 variants, 4 epochs each | ~1 h (re-estimated 11 Nov: 2.4 full-data passes per epoch) |
 | T13 | E25 M1 × 2 variants | ~2 h |
 | T14 | E11 pretraining, probe and fine-tuning | ~5 h |
 | T15 | E12 curves | ~7 h |
