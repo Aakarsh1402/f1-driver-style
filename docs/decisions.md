@@ -980,3 +980,56 @@ the date, what was decided, why, and who agreed.
     `stb` seeds 1–2 ran on 11 Nov.
   - Two rows were renamed: M2 now says which of its two runs it is, and the lap-time row says its C1-LR
     column is C0.
+
+## 2026-11-12: the main RNN is the GRU, and the no-stem LSTM gets its 5-fold run (Aakarsh)
+Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
+- **Main RNN: the GRU.** It gets seeds 1–2 in T25, and the optional E16 run and learning curve.
+  - T05's rule, fold 0's validation circuits, gave the LSTM by 0.002 (0.9378 against 0.9359). That's
+    far inside the 0.005 noise band.
+  - The mean over all 5 folds' validation circuits gives the GRU, 0.948 against 0.942, ahead in 4 of the
+    5 folds. That's still validation data only, so it's allowed by AGENTS rule 9; it's just 5× the
+    evidence.
+  - The GRU also has the best T1 test score (0.943), but that played no part in the choice.
+- **The LSTM with no stem (all 1024 steps) gets its 5-fold run.**
+  - It was 0.006 above the stem-4 LSTM on fold-0 validation, just past the 0.005 band, at 3.3× the time
+    per epoch. The tuning rule says a setting outside the band gets the full run, so we follow it.
+  - It's a new E04 variant, `all_stem1` (18e6926), so the stem-4 files stay as they are.
+  - It runs in `runs/chain_rnn_extra.sh` after E11 (about 4.5 h), followed by the GRU's E16.
+  - Table 1 then shows both LSTM rows. Which one is "the LSTM" is decided by the 5-fold validation mean,
+    the same way as the main RNN, never by test.
+  - The GRU never had a stem-1 check. The report says so next to the LSTM's no-stem row.
+
+## 2026-11-11: Q2, unseen circuit and future season (T11, E16)
+- Code 2a285c9 and 4c034ba. Run in `runs/chain_t11_t14.sh` from 42cc0d5 (pilot) and d899f90 (full),
+  22:53–23:33. The pilot and full stamps differ only by V4 commits that don't touch E16's code.
+- **The scored set:** T1's scored laps of 2024–25 whose two drivers each have ≥ 200 clean R+S training
+  laps from 2018–23 in that fold, and are linked in the 2018–23 teammate graph (`scored_laps(t2a=...)`).
+  - Two checks confirm that cutting T1's set equals the spec's set. First, no 2024–25 pair-season passes
+    the 200-lap and graph tests but fails T1's 100-lap rule. Second, no pair-season passes in some folds
+    and fails in others.
+  - Full data: 15 pair-seasons, 28,682 R laps. The dropped 2024–25 pairs all involve a rookie (ANT, BEA,
+    BOR, COL, DOO, HAD) or LAW, who has under 200 laps before 2024.
+- **Training:** 2018–23 laps of T1's training circuits; early stopping and C2's λ on 2018–23 laps of the
+  validation circuits (λ = 0, the same as E02). The T1 side ("on the same laps") is E02's and E03's
+  prediction files restricted to these laps, filed as `style_t1` / `all_t1`.
+- **Full data, single-lap [95% CI] / same-lap pairs / macro-F1:**
+
+  | | T2a (never saw the season or circuit) | T1 on the same laps | drop |
+  |---|---|---|---|
+  | M1 (CNN), R | 0.871 [0.856, 0.886] / 0.963 / 0.869 | 0.953 / 0.993 / 0.953 | 0.082 |
+  | C2, R | 0.751 [0.741, 0.761] / 0.858 / 0.744 | 0.826 / 0.914 / 0.825 | 0.075 |
+  | M1, Q | 0.789 / 0.897 | 0.844 / 0.926 | 0.055 |
+  | C2, Q | 0.700 / 0.795 | 0.752 / 0.826 | 0.052 |
+
+  - Both models still tell the teammates apart in a season they never saw, at a circuit they never saw.
+    The CNN does so on 87% of single laps and 96% of same-lap pairs.
+  - Both lose 7–8 points against a model that has seen the season.
+- **Why the drop isn't the season alone:**
+  - The T2a models train on about two thirds of the laps (65–70k against 97k per fold).
+  - Some scored pairs are also first-time pairings in their season (e.g. HAM–LEC, ALB–SAI and TSU–VER
+    2025). E17 shows those are harder on their own.
+  - So the report gives the drop as an upper bound on what a new season costs.
+- **Pilot** (only 2023 to train on; the pilot CNN's T1 files are on machine B, so M1 has no T1 row there):
+  C2 0.745 against 0.797, M1 0.848.
+- `results/tables/E16.md` is written by the `60_tables.py` step at the end of the night's chain. Running it
+  now would stop on E11, whose folds aren't all done.
