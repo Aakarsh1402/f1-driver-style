@@ -203,6 +203,8 @@ PACE_COLS = [("C0 lap time", "E01", "C0", "style"), ("C0 pace3", "E01", "C0", "p
 def pair_rows(root, laps, exp, model, variant, split="R"):
     """evaluate.pair_table of one model's seed-0 prediction files, indexed by pair-season."""
     files = sorted((root / "preds").glob(f"{exp}__{model}__{variant}__f*__s0.csv.gz"))
+    if not files:
+        raise SystemExit(f"{exp} {model} {variant}: no seed-0 prediction files in {root / 'preds'}")
     e = ev.join_laps(pd.concat([pd.read_csv(f) for f in files])[["lap_uid", "s"]], laps)
     return ev.pair_table(e[e.ses == split]).set_index("pair_season")
 
@@ -345,7 +347,9 @@ if todo:
     sc = ev.scored_laps(laps, splits.load_split("t1_folds.json"))   # T1's scored set (E01-E10)
     for e in todo:
         print(f"summarising {e} ...")
-        (ev.summarise_nway if e in ev.NWAY else ev.summarise_exp)(e, laps, sc, out=root)
+        s = sc if e != "E16" else ev.scored_laps(laps, splits.load_split("t1_folds.json"),    # T11: T2a's subset
+                                                 t2a=splits.load_split("t2a.json"))
+        (ev.summarise_nway if e in ev.NWAY else ev.summarise_exp)(e, laps, s, out=root)
     summary = pd.read_csv(f)
 for e, (split, sources) in RESCORED.items():
     if len(summary) and (set(sources) & set(todo) or not copied(summary, e, split, sources)):
@@ -357,6 +361,10 @@ for e in sorted(summary.exp_id.unique()):
     (root / "tables" / f"{e}.md").write_text((nway_table if e in ev.NWAY else table)(summary, e))
     print(f"wrote {root / 'tables' / f'{e}.md'}")
 if ((summary.exp_id == "E01") & (summary.variant == "pace_adj")).any():            # T03
-    print(f"wrote {pace_table(root, summary, lp.load_laps(proc(args.subset)))}")
+    gone = [f"{e} {m} {v}" for _, e, m, v in PACE_COLS if not any((root / "preds").glob(f"{e}__{m}__{v}__f*__s0.csv.gz"))]
+    if gone and args.subset:                          # the pilot CNN files are on machine B (decisions, 11 Nov)
+        print(f"E01_pace.md skipped: no pilot prediction files for {', '.join(gone)}")
+    else:
+        print(f"wrote {pace_table(root, summary, lp.load_laps(proc(args.subset)))}")
 if args.mid:
     mid_tables(root, summary, lp.load_laps(proc(args.subset)), args.subset)
