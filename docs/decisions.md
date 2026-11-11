@@ -864,3 +864,28 @@ the date, what was decided, why, and who agreed.
   - C2 grid1024 / grid200 0.830 / 0.824.
 - **No pilot `E01_pace.md`.** It needs M1's pilot prediction files, which are on machine B, so
   `60_tables.py --subset pilot` stops at that table. The full-data table is unaffected.
+
+## 2026-11-11: the CNN fusion pilots (T03b steps 2 and 3)
+- Run from f84e85f in the same chain (19:24–19:58), pilot subset, 5 folds at seed 0, E03's recipe (lr
+  2e-3, width 32). The 64-d CNN embedding is concatenated with the fused features before the driver head.
+- **Pilot, R single / pairs / macro-F1** (Q single in brackets):
+
+  | | M1 | C1-LR | C2 |
+  |---|---|---|---|
+  | plain (`all` / `style`) | 0.924 / 0.990 / – (0.841) | 0.851 | 0.834 |
+  | + pace (`all_pace` / `style_pace`) | 0.929 / 0.992 / 0.929 (0.842) | 0.857 | 0.835 |
+  | + corner features (`all_zf` / `style_zf`) | 0.936 / 0.990 / 0.936 (0.855) | 0.863 | 0.848 |
+
+  - The order is the same for the CNN as for the classical models: pace adds a little, corner features
+    a little more.
+  - On the CNN, both gains are within one seed's spread (E07 `stb`'s three seeds had an SD of 0.011), so
+    the full runs decide. The plain CNN's pilot macro-F1 is missing because its pilot prediction files are
+    on machine B (decisions, T02).
+- **Missing zone features:** the run logs "6834 laps have a missing one" (12.6% of the 54,064 pilot laps).
+  - All 6,834 are laps outside the clean set. Zone features aren't computed for them, so all 10 are NaN
+    together.
+  - Not one clean R or Q lap has a NaN zone feature, on the pilot or on the full data (30,958 unclean laps
+    there). So the NaN → training-mean rule touches no lap that E08 trains on or scores.
+  - The pace features have no NaN.
+- The full runs (`--exp E07 --variant all_pace`, `--exp E08`, ~1 h each) go in the next chain, followed by
+  the V4 and Table 2 rebuild.
