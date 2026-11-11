@@ -18,6 +18,7 @@ scored set, so they write tables, not summary.csv rows.
     python scripts/40_q3.py --exp E17 E18 E19 --subset pilot        (no predictable pairings, PLAN G4; E18 RUS-ANT)
     python scripts/40_q3.py --exp E17 E18 E19                       (full data)
     python scripts/40_q3.py --exp E17 --seed 1                      (T25)
+    python scripts/40_q3.py --exp E17 E18 E19 --rescore             (E17 from its saved prediction files, no training)
 """
 import argparse
 import itertools
@@ -57,6 +58,8 @@ ap.add_argument("--quick", action="store_true", help="E17: first season, 3 train
 ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--gap", type=int, default=1, help="E19: seasons between training and test (P11.3 uses 2 and 3)")
 ap.add_argument("--threads", type=int, default=8, help="torch threads (2 while another run uses the CPU)")
+ap.add_argument("--rescore", action="store_true",
+                help="E17: score its saved prediction files again instead of training (T02 added macro-F1)")
 args = ap.parse_args()
 torch.set_num_threads(args.threads)
 out = Path(tempfile.mkdtemp(prefix="f1q_")) if args.quick else results(args.subset)
@@ -174,6 +177,11 @@ def c2_preds(s, variant, te):
                          "s": c2_scores(ss.transform(t[feats]), W, ab.str[2].map(D).to_numpy(), ab.str[3].map(D).to_numpy())})
 
 
+def saved_preds(model, variant, s):
+    """--rescore: the prediction file an earlier E17 run wrote for this model, variant and season."""
+    return pd.read_csv(out / "preds" / f"E17__{model}__{variant}__f{s}__s{args.seed}.csv.gz")[["lap_uid", "s"]]
+
+
 def e17():
     q = q3_list()
     if len(q) == 0:
@@ -182,7 +190,7 @@ def e17():
     epochs = 1 if args.quick else e03_epochs()
     seasons = sorted(q.season.unique())[:1] if args.quick else sorted(q.season.unique())
     log("E17", f"\n{time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(sys.argv[1:])}\nE17: {len(q)} pairings in seasons "
-               f"{seasons}; M1 runs {epochs} epochs; C2 λ = {LAM}")
+               f"{seasons}; M1 runs {epochs} epochs; C2 λ = {LAM}" + (" (rescored from the saved prediction files)" if args.rescore else ""))
     q["pair_season"] = q.season.astype(str) + "_" + q.lineage + "_" + q.A + "_" + q.B
     upper = t1_tables("E03", "M1", "all")
     rows = []
@@ -191,8 +199,9 @@ def e17():
         te = np.flatnonzero((laps.clean & laps.ses.isin(["R", "Q"]) & laps.pair_season.isin(qs.pair_season)).to_numpy())
         for variant in VARIANTS:
             for model, make in [("C2", lambda: c2_preds(s, variant, te)), ("M1", lambda: m1_preds(s, variant, te, epochs))]:
-                P = make().assign(split=lambda p: p.lap_uid.map(ses_of))
-                ev.write_preds(P, "E17", model, variant, s, args.seed, out=out)
+                P = (saved_preds(model, variant, s) if args.rescore else make()).assign(split=lambda p: p.lap_uid.map(ses_of))
+                if not args.rescore:
+                    ev.write_preds(P, "E17", model, variant, s, args.seed, out=out)
                 e = ev.join_laps(P[["lap_uid", "s"]], laps)
                 for sp in ["R", "Q"]:
                     t = ev.pair_table(e[e.ses == sp]).set_index("pair_season")
@@ -201,7 +210,7 @@ def e17():
                             continue
                         u = upper[sp].single.get(r.pair_season, np.nan) if upper else np.nan
                         rows.append(dict(season=s, pairing=f"{r.A}/{r.B}", lineage=r.lineage, model=model, variant=variant,
-                                         split=sp, single=t.single[r.pair_season], pairs=t.pairs[r.pair_season],
+                                         split=sp, single=t.single[r.pair_season], pairs=t.pairs[r.pair_season], f1=t.f1[r.pair_season],
                                          nA=int(t.nA[r.pair_season]), nB=int(t.nB[r.pair_season]),
                                          eligible=bool(t.eligible[r.pair_season]), movers=r.movers if isinstance(r.movers, str) else "",
                                          graph_distance=int(r.graph_distance), t1_e03=u))
@@ -213,7 +222,7 @@ def e17():
         lo, hi = boot_ci(g.single)
         mv = g.movers.ne("")
         summary.append(dict(model=model, variant=variant, split=sp, pairings=len(g), single=g.single.mean(), ci_lo=lo,
-                            ci_hi=hi, sign_flip_p=sign_flip_p(g.single - 0.5), pairs=g.pairs.mean(),
+                            ci_hi=hi, sign_flip_p=sign_flip_p(g.single - 0.5), pairs=g.pairs.mean(), f1=g.f1.mean(),
                             movers=g.single[mv].mean() if mv.any() else np.nan,
                             non_movers=g.single[~mv].mean() if (~mv).any() else np.nan, t1_e03=g.t1_e03.mean()))
     S = pd.DataFrame(summary)
@@ -225,7 +234,7 @@ def e17():
              "(T1's fold-0 choice; Q3 has no validation circuits). Variants: full = 5 channels / 12 STYLE; "
              "car_agnostic = speed, throttle, brake / the 9 PEDAL aggregates.",
              "", "Means over eligible pairings (>= 20 laps per driver), 95% CI from resampling pairings, two-sided "
-             "exact sign-flip test of (accuracy - 0.5). `t1_e03` = the same pair-seasons' T1 accuracy in E03 (M1, "
+             "exact sign-flip test of (accuracy - 0.5); `f1` = macro-F1, the mean of the per-pairing values. `t1_e03` = the same pair-seasons' T1 accuracy in E03 (M1, "
              "unseen circuits but seen drivers and pairing): the upper bound.", "", "## Summary", ""]
     lines += md_table(S) + ["", "## Per pairing (R, single-lap)", ""]
     W = R[R.split == "R"].pivot_table(index=["season", "pairing", "lineage", "movers", "graph_distance"],
@@ -341,7 +350,8 @@ def e19(k):
     t = ev.pair_table(ev.join_laps(pd.concat(preds), laps)).set_index("pair_season")
     t1 = t1_tables("E01", "C1-LR", "style")
     R = pd.DataFrame(pairs)
-    R["stayer"] = R.test.map(t.single); R["pairs_acc"] = R.test.map(t.pairs); R["eligible"] = R.test.map(t.eligible)
+    R["stayer"] = R.test.map(t.single); R["pairs_acc"] = R.test.map(t.pairs); R["f1"] = R.test.map(t.f1)
+    R["eligible"] = R.test.map(t.eligible)
     R["t1_same_season"] = R.test.map(t1["R"].single) if t1 else np.nan
     R["drop"] = R.t1_same_season - R.stayer
     R.to_csv(out / "tables" / f"E19_gap{k}{sfx}.csv", index=False)
@@ -352,14 +362,15 @@ def e19(k):
              f"of season y; scored on its clean R laps in y + {k} with `evaluate.pair_table`. `t1_same_season` = the "
              "pair's T1 accuracy in y + k (E01 C1-LR, unseen circuits within the season): what a model that has seen "
              "the season gets. A stayer that holds up means the style signal is stable for a pair that didn't change.", "",
-             f"Eligible pairs: {len(e)}; mean stayer accuracy {e.stayer.mean():.3f} [{lo:.3f}, {hi:.3f}]; mean T1 in the "
+             f"Eligible pairs: {len(e)}; mean stayer accuracy {e.stayer.mean():.3f} [{lo:.3f}, {hi:.3f}] (macro-F1 "
+             f"{e.f1.mean():.3f}); mean T1 in the "
              f"same season {e.t1_same_season.mean():.3f}; mean drop {e['drop'].mean():.3f}.", "", "## Per pair", ""]
     lines += md_table(R.drop(columns=["train"]).rename(columns={"test": "pair_season (test)"}))
     print(lines[4])
     print(f"wrote {write(f'E19_gap{k}' if k != 1 else 'E19', lines)}")
 
 
-X = lp.load_X(proc(args.subset)) if "E17" in args.exp else None
+X = lp.load_X(proc(args.subset)) if "E17" in args.exp and not args.rescore else None
 (out / "tables").mkdir(parents=True, exist_ok=True)
 if "E17" in args.exp:
     e17()
