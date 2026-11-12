@@ -1358,3 +1358,44 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
   pilot.
 - The full run started at 17:21 and should take ~9 h. Its first folds overlap the fetch, so their seconds are
   a little high.
+- **Correction, same day:** "no run stopped by patience inside one k = all epoch" can't fail under equal
+  updates. Validation runs every S steps and patience is 2, so the earliest stop is after 3 checks (3S steps).
+  The real evidence that the step budget no longer decides is the cap count: 1 run of 50 (M4-ft, k = 200,
+  fold 2).
+
+## 2026-11-12: the grid alignment check (E21's open item), and a proposal for T26
+- `scripts/02_grid_check.py` measures it without changing anything (`results/tables/grid_shift.md`, `.csv`).
+  - For every clean lap, it finds the circular shift that best lines its speed trace up with its session's
+    median trace (cross-correlation on the 1024 grid).
+  - Per driver-session, it reports the shift of the mean trace, the spread of the per-lap shifts, and the
+    correlation after shifting.
+  - A driver-session is flagged at |shift| > 8 points (~35 m), r after the shift < 0.95, or a per-lap spread
+    > 8 points.
+- **32 driver-sessions in 5 sessions, 1,126 clean laps (0.75%).** The median driver-session has r 0.999
+  after the shift.
+
+  | session | what | clean laps |
+  |---|---|---|
+  | 2020_01_R (Austria R1) | every driver's clock drifts during the race: about −330 points on laps 3–5, about 0 on lap 8, then up to about +100 points (~420 m, ~4–5 s) from lap 35. Each lap still matches the Styria race a week later, at r ≈ 0.99 after its own shift | 532 (the whole session) |
+  | 2019_18_R (Mexico) | 9 of 20 drivers shifted by a constant 10 points (~44 m) | 507 |
+  | 2023_13_R (Zandvoort) | RUS shifted by a constant 43 points (~178 m); r 0.999 after the shift | 38 |
+  | 2021_02_R (Imola) | OCO shifted by 16 points | 23 |
+  | 2018_04_R (Baku) | STR shifted by 11 points | 26 |
+
+  - E21's 16 (RUS at Zandvoort and 15 drivers at 2020_01_R) are inside this list.
+  - Mexico 2019, OCO and STR are new. Their shifts are constant and smaller (about 44–77 m). E21's test only
+    flags apex speeds more than 25% off the field, and the ±50 m apex search absorbs part of a shift that
+    size. That's the likely reason E21 missed them; it wasn't checked further.
+- **What it means:**
+  - A constant shift rotates every lap of that driver the same way. A CNN pools over position and partly
+    absorbs it, but it's systematic for that driver at that race, so it can make teammates easier or
+    harder to tell apart there (E21 entry: HAM–RUS 0.971 at Zandvoort).
+  - The drift at 2020_01_R makes that whole session noise for every grid-based model. The lap-level
+    features (C1) don't use position along the lap, so they're unaffected.
+- **Proposal, for us to decide** (AGENTS rule 1: the input definition is fixed, so nothing has changed):
+  1. Keep the frozen data for every result. A fix means a per-lap re-alignment in B3b and rerunning every
+     experiment, all for 0.75% of the clean laps.
+  2. In T26, add one sensitivity line to the main table: each main model's R single and pairs accuracy with
+     these 32 driver-sessions left out of scoring. It comes from the existing prediction files through
+     `f1style.evaluate`, with no retraining. If a number moves by more than its CI, the report says so.
+  3. E22 (machine B) keeps E21's 16 exclusions, so it stays comparable with E21. The longer list is for T26.
