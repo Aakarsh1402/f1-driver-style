@@ -170,9 +170,9 @@ machine A's. If §1–§3 finish early, stop there and tell Neel. Don't start T2
 | item | status | note |
 |---|---|---|
 | §0 checks | done | 13 Nov: tests pass, BUILD_INFO matches; E03 seed-0 checkpoints were under their 22 Oct names, now symlinked; they reproduce E03's validation accuracy exactly (decisions 13 Nov) |
-| T16 (E20) | doing (B) | |
-| T17 part: E22, F3 | todo | |
-| T22 (E13) | todo | |
+| T16 (E20) | done | 13 Nov: completeness 20/20 on full data (largest 2.4%; pilot 19/20, decisions 13 Nov); zone windows 64.8% of the lap get 95.3% of \|IG\|; F11; zone masses in results/tables/E20_zone_mass.csv.gz |
+| T17 part: E22, F3 | doing (B) | code and pilot done (ef5f0d3); full run next |
+| T22 (E13) | doing (B) | code c4aaaea; pilot and full run queued after E20 |
 
 ## Requests for machine A
 

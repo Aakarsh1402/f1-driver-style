@@ -1632,3 +1632,23 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
 - **They are E03's models:** loaded into today's `LapData` and scored on each fold's validation circuits,
   all 10 (5 full, 5 pilot) give E03_folds.csv's `best_val_acc` to 4 decimals (full: 0.9390, 0.9466,
   0.9286, 0.9508, 0.9372). So T16 and T22 start from the models behind E03's seed-0 predictions.
+
+## 2026-11-13: E20, integrated gradients of the CNN (T16) (Neel)
+- Run on machine B from E03's own seed-0 checkpoints (entry above), with the code as machine A wrote it (42cc0d5):
+  B9, the session-mean baseline, 32 steps, s = logit_A − logit_B, on all 126,379 scored R test laps. 32 min at
+  8 threads, ~16 ms per lap.
+- **Completeness, full data:** 20 of 20 laps within 5% (median relative error 1.9%, largest 2.4%). Passes.
+- **Completeness, pilot: 19 of 20.** One lap (2023_02_R_ALB_022) was 17.5% off. Its f(x) − f(base) is only
+  0.36 (most laps: 1.4–7.5 on the pilot, 8–15 on the full data), so a small absolute error (0.06) is a large
+  relative one. Checked on the same 20 pilot laps: that lap is 12.2% off at 64 steps, 3.8% at 128 and 2.6% at
+  256, and every other lap is within 5% at 32. So it's the 32-step Riemann sum, not a code fault.
+  - P9.1 fixes 32 steps, and the full-data check passes at 32, so the full run stays at 32. The zone masses
+    are sums of |IG|, which the 2% error doesn't change materially.
+  - If a figure ever relies on single laps where the logit gap is small, rerun those with `--steps 128`.
+- **Where the attribution goes:** the zone windows (apex −300 m to +195 m) cover 64.8% of the lap and get 95.3%
+  of each lap's |IG| (median lap 96.3%). Per circuit, the zones' share is 1.1–2.1 times their share of the lap:
+  from 87.6% at Shanghai (windows 55.9% of the lap) to 98.9% at Singapore (86.2%).
+  - The CNN looks almost only at the braking zones, and very little at the straights.
+- Outputs: `results/tables/E20.md`, F11, and `results/tables/E20_zone_mass.csv.gz` (193 KB), a copy of
+  `data/processed/ig_zone_mass.csv.gz` for machine A (T21, T23, T26). `ig_profiles.npz` (6.2 MB) stays on
+  machine B.
