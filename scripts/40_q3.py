@@ -11,7 +11,13 @@ E18 (first attempt, kept on purpose). Pair-classifier transfer, as the pilot's q
 E19 (control). Stayers, the same pair in y and y + k: C1-LR on their clean R laps in y, tested in y + k, next to
     the pair's own T1 accuracy in y + k. P11.3 reuses it for k = 2, 3 (--gap).
 
-Per-pairing accuracies come from evaluate.pair_table, as for E28 (70_questions.py). None of the three scores T1's
+E25 (P8.3, TODO T13). The 2026 regulation reset: C2 and M1 trained with E17's recipe on every clean R+S lap of
+    2018-25, scoring 2026's clean R and Q laps (data/processed/2026/) of the pairs whose drivers each have >= 200
+    clean laps in 2018-25 and are linked in that teammate graph. Groups: continuing (teammates in 2025), first-time
+    (never teammates before), earlier (teammates before 2025, not in it). Every car is new in 2026, so a pair that
+    is still told apart carries style, not car.
+
+Per-pairing accuracies come from evaluate.pair_table, as for E28 (70_questions.py). None of the four scores T1's
 scored set, so they write tables, not summary.csv rows.
 
     python scripts/40_q3.py --exp E17 E18 E19 --quick --threads 2   (first season, 3 sessions, 1 epoch; discarded)
@@ -19,6 +25,7 @@ scored set, so they write tables, not summary.csv rows.
     python scripts/40_q3.py --exp E17 E18 E19                       (full data)
     python scripts/40_q3.py --exp E17 --seed 1                      (T25)
     python scripts/40_q3.py --exp E17 E18 E19 --rescore             (E17 from its saved prediction files, no training)
+    python scripts/40_q3.py --exp E25 [--quick | --subset pilot]    (T13: after 02_build_dataset.py --season 2026)
 """
 import argparse
 import itertools
@@ -52,7 +59,7 @@ VARIANTS = {"full": dict(channels=(0, 1, 2, 3, 4), feats=STYLE),            # ch
             "car_agnostic": dict(channels=(0, 1, 2), feats=PEDAL)}          # gear, rpm (§3.4)
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--exp", nargs="+", choices=["E17", "E18", "E19"], required=True)
+ap.add_argument("--exp", nargs="+", choices=["E17", "E18", "E19", "E25"], required=True)
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="E17: first season, 3 training sessions, 1 epoch; output discarded")
 ap.add_argument("--seed", type=int, default=0)
@@ -370,7 +377,143 @@ def e19(k):
     print(f"wrote {write(f'E19_gap{k}' if k != 1 else 'E19', lines)}")
 
 
-X = lp.load_X(proc(args.subset)) if "E17" in args.exp and not args.rescore else None
+# ---------------------------------------------------------------- E25: the 2026 regulation reset
+
+def e25_pairs(laps26):
+    """P8.3's test pairs: 2026 pair-seasons whose drivers each have >= 200 clean laps in 2018-25 and are linked in
+    the 2018-25 teammate graph, with their group."""
+    n = laps[laps.clean].driver.value_counts()
+    old = laps.pair_season.dropna().unique()
+    edges = [tuple(p.split("_")[2:4]) for p in old]
+    in2025 = {tuple(p.split("_")[2:4]) for p in old if p.startswith("2025_")}
+    rows = []
+    for ps in sorted(laps26.pair_season.dropna().unique()):
+        A, B = ps.split("_")[2:4]; g = lineups.graph_distance(edges, A, B)
+        rows.append(dict(pair_season=ps, A=A, B=B, laps_A=int(n.get(A, 0)), laps_B=int(n.get(B, 0)),
+                         graph_distance=g, eligible=min(n.get(A, 0), n.get(B, 0)) >= 200 and g is not None,
+                         group="continuing" if (A, B) in in2025 else "first-time" if (A, B) not in set(edges) else "earlier"))
+    return pd.DataFrame(rows)
+
+
+def e25_m1(variant, laps26, X26, te, epochs):
+    """E17's M1 recipe on every clean R+S lap of 2018-25, scoring the 2026 rows te."""
+    tr = train_rows(2026)
+    data = LapData(laps, X, tr, drivers, seed=args.seed, channels=VARIANTS[variant]["channels"])
+    torch.manual_seed(args.seed)
+    model = CNN(c_in=data.batch(tr[:1])[0].shape[1], n_drivers=len(drivers), width=WIDTH)
+    tk = time.time()
+    model, hist = train_supervised(model, data, tr, np.array([], int), LR, seed=args.seed, fixed_epochs=epochs,
+                                   log=lambda h: log("E25", f"M1 {variant} epoch {h['epoch'] + 1} loss {h['loss']:.4f} "
+                                                            f"{h['sec']:.0f} s"))
+    runs = out / "runs" / "E25" if args.quick else RUNS / ("E25" + ("_pilot" if args.subset else ""))
+    hist.to_csv(runs / f"hist_M1_{variant}_s{args.seed}.csv", index=False)
+    torch.save(model.state_dict(), runs / f"model_M1_{variant}_s{args.seed}.pt")
+    log("E25", f"M1 {variant}: {len(tr)} training laps, {epochs} epochs, {(time.time() - tk) / 60:.1f} min")
+    # The 2026 inputs: centred on 2026's own session means (label-free, as m_s always is) and normalised with the
+    # training laps' statistics. LapData computes both from what it is given, so the statistics it takes from te
+    # are replaced by the training ones before anything is scored.
+    d26 = LapData(laps26, X26, te, sorted(set(drivers) | set(laps26.driver)), seed=args.seed,
+                  channels=VARIANTS[variant]["channels"])
+    d26.mu, d26.sd, d26.sdr = data.mu, data.sd, data.sdr
+    return pair_scores(model, d26, te, laps26, drivers)
+
+
+def e25_c2(variant, c26, uids):
+    feats = VARIANTS[variant]["feats"]
+    tr = c[c.ses.isin(["R", "S"])]
+    if args.quick:
+        tr = tr[tr.session_id.isin(tr.session_id.unique()[:3])]
+    t = c26[c26.lap_uid.isin(uids)]
+    ss = StandardScaler().fit(tr[feats])
+    W = fit_c2(ss.transform(tr[feats]), tr.driver.map(D).to_numpy(), teammate_mask(tr, drivers), LAM)
+    ab = t.pair_season.str.split("_")
+    return pd.DataFrame({"lap_uid": t.lap_uid.to_numpy(),
+                         "s": c2_scores(ss.transform(t[feats]), W, ab.str[2].map(D).to_numpy(), ab.str[3].map(D).to_numpy())})
+
+
+def e25():
+    laps26 = lp.load_laps(proc("2026")); X26 = lp.load_X(proc("2026"))
+    ses26 = laps26.set_index("lap_uid").ses
+    c26 = laps26[laps26.clean].copy(); c26[STYLE] = centre(c26, STYLE).to_numpy()   # 2026's own session means
+    T = e25_pairs(laps26); ok = T[T.eligible]
+    te = np.flatnonzero((laps26.clean & laps26.ses.isin(["R", "Q"]) & laps26.pair_season.isin(ok.pair_season)).to_numpy())
+    epochs = 1 if args.quick else e03_epochs()
+    log("E25", f"\n{time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(sys.argv[1:])}\nE25: {len(T)} 2026 pair-seasons, "
+               f"{len(ok)} eligible ({ok.group.value_counts().to_dict()}), {len(te)} test laps; M1 {epochs} epochs; C2 λ = {LAM}")
+    upper = t1_tables("E03", "M1", "all")
+    rows = []
+    for variant in VARIANTS:
+        for model, make in [("C2", lambda: e25_c2(variant, c26, laps26.lap_uid.to_numpy()[te])),
+                            ("M1", lambda: e25_m1(variant, laps26, X26, te, epochs))]:
+            P = make().assign(split=lambda p: p.lap_uid.map(ses26))
+            ev.write_preds(P, "E25", model, variant, 0, args.seed, out=out)      # one split, filed as fold 0
+            e = ev.join_laps(P[["lap_uid", "s"]], laps26)
+            for sp in ["R", "Q"]:
+                t = ev.pair_table(e[e.ses == sp]).set_index("pair_season")
+                for r in ok.itertuples():
+                    if r.pair_season not in t.index:
+                        continue
+                    old = [p for p in (upper[sp].index if upper else []) if p.startswith("2025_") and p.endswith(f"_{r.A}_{r.B}")]
+                    rows.append(dict(pair=f"{r.A}/{r.B}", lineage=r.pair_season.split("_")[1], group=r.group, model=model,
+                                     variant=variant, split=sp, single=t.single[r.pair_season], pairs=t.pairs[r.pair_season],
+                                     f1=t.f1[r.pair_season], nA=int(t.nA[r.pair_season]), nB=int(t.nB[r.pair_season]),
+                                     eligible=bool(t.eligible[r.pair_season]),
+                                     t1_2025=upper[sp].single[old[0]] if old else np.nan))
+            log("E25", f"{model} {variant} done ({time.time() - t0:.0f} s)")
+    R = pd.DataFrame(rows); R.to_csv(out / "tables" / f"E25{sfx}.csv", index=False)
+    summary = []
+    for (group, model, variant, sp), g in R[R.eligible].groupby(["group", "model", "variant", "split"]):
+        lo, hi = boot_ci(g.single)
+        summary.append(dict(group=group, model=model, variant=variant, split=sp, pairs_n=len(g), single=g.single.mean(),
+                            ci_lo=lo, ci_hi=hi, sign_flip_p=sign_flip_p(g.single - 0.5), pairs=g.pairs.mean(),
+                            f1=g.f1.mean(), t1_2025=g.t1_2025.mean()))
+    S = pd.DataFrame(summary)
+    lines = ["# E25: does style survive the 2026 regulation reset? (P8.3)", "",
+             f"{'Pilot subset' if args.subset else 'Full data'}{' (quick)' if args.quick else ''}, seed {args.seed}. C2 "
+             f"and M1 train with E17's recipe on every clean R+S lap of 2018-25 (M1: {epochs} epochs, lr {LR:g}, width "
+             f"{WIDTH}; C2: λ = {LAM:g}) and score 2026's clean R and Q laps (data/processed/2026/, its own session "
+             "means; M1's inputs normalised with the training laps' statistics). Test pairs: both drivers have >= 200 "
+             "clean laps in 2018-25 and are linked in that teammate graph. continuing = teammates in 2025; first-time "
+             "= never teammates before; earlier = teammates before 2025 but not in it. Every car is new in 2026.", "",
+             "Means over eligible pairs (>= 20 laps per driver), 95% CI from resampling pairs, two-sided exact "
+             "sign-flip test of (accuracy - 0.5). `t1_2025` = the pair's 2025 T1 accuracy in E03 (M1), where the pair "
+             "existed.", "", "## Pairs", ""]
+    lines += md_table(T[["pair_season", "group", "laps_A", "laps_B", "graph_distance", "eligible"]])
+    lines += ["", "## Summary", ""] + md_table(S) + ["", "## Per pair (R, single-lap)", ""]
+    W = R[R.split == "R"].pivot_table(index=["pair", "lineage", "group"], columns=["model", "variant"], values="single").reset_index()
+    W.columns = [" ".join(map(str, col)).strip() for col in W.columns]
+    W = W.merge(R[R.split == "R"].drop_duplicates("pair")[["pair", "t1_2025"]], on="pair")
+    lines += md_table(W) + ["", "Per-pair Q rows, lap counts and same-lap pair accuracy: `E25.csv`."]
+    log("E25", "\n".join(md_table(S)))
+    log("E25", f"wrote {write('E25', lines)}")
+    if not args.quick:
+        log("E25", f"F14: {plot_f14(R)}")
+
+
+def plot_f14(R):
+    """F14: one row per 2026 pair, R single-lap accuracy for each model and variant, grouped by continuing /
+    first-time / earlier."""
+    st = plots.use_style("slide")
+    r = R[R.split == "R"].copy()
+    order = {"continuing": 0, "earlier": 1, "first-time": 2}
+    labels = r.drop_duplicates("pair").sort_values(["group", "pair"], key=lambda x: x.map(order) if x.name == "group" else x)
+    y = {p: i for i, p in enumerate(labels.pair)}
+    fig, ax = plt.subplots(figsize=st["fig"], constrained_layout=True)
+    ax.axvline(0.5, color=plots.AXIS, lw=1, zorder=0)
+    marks = [("C2", "full", plots.CLASSICAL, False), ("C2", "car_agnostic", plots.CLASSICAL, True),
+             ("M1", "full", plots.MODERN, False), ("M1", "car_agnostic", plots.MODERN, True)]
+    for j, (m, v, col, hollow) in enumerate(marks):
+        g = r[(r.model == m) & (r.variant == v)]
+        for row in g.itertuples():
+            plots.dot_ci(ax, y[row.pair] + (j - 1.5) * 0.15, row.single, None, None, col, hollow=hollow, size=8)
+        ax.plot([], [], "o", color=col, mfc="white" if hollow else col, label=f"{m} {v}")
+    ax.set_yticks(range(len(y)), [f"{p} ({labels.set_index('pair').group[p]})" for p in y]); ax.invert_yaxis()
+    ax.set_xlabel("2026 single-lap accuracy (R)"); ax.legend(loc="lower right"); ax.grid(axis="x")
+    ax.set_title("E25: telling 2026 teammates apart with models trained on 2018-25")
+    return plots.save(fig, "F14", args.subset)
+
+
+X = lp.load_X(proc(args.subset)) if {"E17", "E25"} & set(args.exp) and not args.rescore else None
 (out / "tables").mkdir(parents=True, exist_ok=True)
 if "E17" in args.exp:
     e17()
@@ -378,4 +521,6 @@ if "E18" in args.exp:
     e18()
 if "E19" in args.exp:
     e19(args.gap)
+if "E25" in args.exp:
+    e25()
 print(f"done after {(time.time() - t0) / 60:.1f} min{' (quick: output discarded)' if args.quick else ''}")
