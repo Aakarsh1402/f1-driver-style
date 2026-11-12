@@ -1652,3 +1652,23 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
 - Outputs: `results/tables/E20.md`, F11, and `results/tables/E20_zone_mass.csv.gz` (193 KB), a copy of
   `data/processed/ig_zone_mass.csv.gz` for machine A (T21, T23, T26). `ig_profiles.npz` (6.2 MB) stays on
   machine B.
+
+## 2026-11-13: E22, the CNN's attributions against single-corner accuracy, and F3 (T17, machine B's part) (Neel)
+- Code ef5f0d3 (`50_attribution.py --exp E22`). Per (pair-season, circuit) with ≥ 5 zones: Spearman ρ across its
+  zones between E20's zone mass and E21's single-zone accuracy.
+- **Exclusions, kept as E21's:** E20's mass is a mean over both drivers' laps, so a (pair-season, race) where
+  either driver is one of E21's 16 misaligned driver-sessions is dropped from E20's side (58 rows). Zones
+  flagged `merged_run` in E21_differences are dropped (212 of 11,518). The longer list from the grid check
+  (12 Nov) is left for T26, as that entry proposes.
+- **Full data: 1,396 cells from 87 pair-seasons, median 8 zones each. Median ρ +0.184 (IQR −0.143 to +0.478),
+  mean +0.154; ρ > 0 in 900 (64%), sign test p = 2.6e-29.** Pilot: +0.167, 283 of 456 (62%).
+  - The zone with the most mass is at or above its cell's median single-zone accuracy in 60% of cells.
+  - 30 of 31 circuits have a positive median ρ; Silverstone is highest (+0.48, 82% > 0), São Paulo the only
+    negative one (−0.03).
+  - So the agreement is real but weak: the corners the CNN leans on tend to be the ones whose hand-built
+    features separate the pair, with a lot of spread from cell to cell (~8 zones per cell makes each ρ noisy).
+  - Not separated here: both sides may follow how hard a corner is (heavy braking zones are both easier to
+    read and bigger in |IG|). A partial correlation on braking length would test that; not run.
+- **F3:** F11's three pairs, at the race with the most scored R laps, the two zones with the most mass, picked by
+  mass alone (E22.md lists them). All six have a single-zone accuracy of 0.78–0.95, and five of six have a
+  readable difference with |t| > 3 (e.g. HAM brakes 8.2 ± 1.9 m earlier than LEC into Budapest T12, 2025).
