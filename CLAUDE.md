@@ -13,6 +13,11 @@ Git, from 9 Nov (TA and professor confirmed at the mid-eval that commit history 
 - Work on `main` only: no branches, no pull requests.
 - The authorship rules in AGENTS.md rule 5 are unchanged (no AI trailers of any kind).
 
+## Neel's laptop (machine B) from Thu 12 Nov: `docs/NEEL_TASKS.md`
+If `git config user.email` is `224919053+neel-r-3@users.noreply.github.com` and `docs/NEEL_TASKS.md` still has
+open items, do those instead of "the first `todo` row". That file says which code files machine B may edit, so
+the two laptops never conflict. On Aakarsh's laptop, don't edit the files it gives to machine B.
+
 `docs/MIDEVAL_SPRINT.md` and the A/N ownership in PLAN §4.3/§5/§6 are history; don't follow them.
 
 ## First session on Neel's laptop (temporary)

@@ -1,0 +1,4 @@
+# 12 Nov: both laptops append to these at once (docs/NEEL_TASKS.md), so a rebase keeps both sides' lines.
+results/summary.csv merge=union
+results/summary_inputs.json merge=union
+docs/decisions.md merge=union

@@ -104,16 +104,16 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T13 | The 2026 lap table, the 2026 reset (E25), and VER–HAD | light + chain | T01, T12 | ~2.5 h | todo | spec: PLAN P1.5, P8.3 |
 | T14 | Q5: masked-reconstruction pretraining (E11) | chain | — | ~5 h | done | 12 Nov: loss falls in every fold (0.44 → 0.34); R single M4 fine-tuned 0.915, probe 0.690 (CNN from scratch 0.932); pretraining doesn't help at full data |
 | T15 | Q5: learning curves (E12) | chain | T14 | ~7 h | doing (A) | code on main 12 Nov (2632244); pilot running (12 Nov); the step budget is decided by the pilot, by a rule fixed beforehand (decisions 12 Nov) |
-| T16 | Q4: integrated gradients and track maps (E20) | chain | — | ~2–3 h | todo | spec: PLAN P9.1 |
-| T17 | Q4: single-zone accuracy, readable differences, agreement (E21, E22, F3); the zone-feature figure | light | T16 | 3–4 h | doing (A) | E21 done 12 Nov (median single-zone accuracy 0.716; readable differences table); F24 drawn; E22, F3 wait for T16 |
+| T16 | Q4: integrated gradients and track maps (E20) | chain | — | ~2–3 h | doing (B) | spec: PLAN P9.1; on Neel's laptop, which has E03's checkpoints (`docs/NEEL_TASKS.md`, 12 Nov) |
+| T17 | Q4: single-zone accuracy, readable differences, agreement (E21, E22, F3); the zone-feature figure | light | T16 | 3–4 h | doing (A) | E21 done 12 Nov (median single-zone accuracy 0.716; readable differences table); F24 drawn; E22, F3 go to Neel's laptop after T16 (`docs/NEEL_TASKS.md`) |
 | T18 | Q8: consistency and the per-lap risk index (E29) | light | T01 | 4 h | todo | spec: PLAN P11.2 |
 | T19 | Q6: style drift (E27) | light | T12 | 3 h | done | 12 Nov: within a season drift +0.026 [+0.017, +0.035] (63 of 81, p < 0.001); across years retention 0.93 / 0.91 / 0.93 for k = 1–3; self − teammate profile correlation +0.12 (20 of 29, p = 0.061); (c)'s M5 view waits for T22 |
 | T20 | Q5: DTW nearest-neighbour probe (E15) | light | — | ~2 h | done | 12 Nov: speed 1-NN 0.611 at w = 0 falling to 0.562 at ±256 m (403 T2b rows); speed + throttle + brake 0.672 → 0.649; pilot 0.617 → 0.571 against v1's 0.572 → 0.549 (decisions) |
 | T21 | Q5: the five-axis comparison (E24 cost table + summary) | light | T06, T15, T16 | 2 h | todo | |
 | — | **Cut line.** T22–T24 only if T00–T21 are done by Thu 19 Nov. (E14 and E26, the PLAN's optional extras, were dropped on 20 Oct: decisions.md.) | | | | | |
-| T22 | Triplet style embedding (E13) | chain | — | ~3 h | todo | spec: PLAN P7.3 |
+| T22 | Triplet style embedding (E13) | chain | — | ~3 h | doing (B) | spec: PLAN P7.3; taken early on Neel's laptop because it starts from E03's checkpoints (`docs/NEEL_TASKS.md`) |
 | T23 | Wet-race case studies | light | T09, T16, T18 | 4 h | todo | spec: PLAN P11.5 |
-| T24 | Team-ID CNN (E10 step 2) | chain | — | ~1.5 h | todo | spec: PLAN P5.5 step 2 |
+| T24 | Team-ID CNN (E10 step 2) | chain | — | ~1.5 h | todo | spec: PLAN P5.5 step 2; Neel's laptop if time remains on 12 Nov (`docs/NEEL_TASKS.md`) |
 | — | **The final package** | | | | | |
 | T25 | Final seeds and the results tag | chain | T21 | ~8 h | todo | spec: PLAN P10.1; E07 `stb` seeds 1–2 done 11 Nov (R single 0.844 / 0.864 / 0.846 for seeds 0–2) |
 | T26 | Final tables and figures | light | T25 | 4 h | todo | spec: PLAN P10.2 |

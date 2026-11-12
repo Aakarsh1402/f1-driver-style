@@ -1,0 +1,172 @@
+# Work for Neel's laptop (machine B), from Thu 12 Nov
+
+Aakarsh assigned these on 12 Nov at about 14:15. Aakarsh's laptop (machine A) keeps working at the same time
+on T01 (the weather fetch, then 2026), T15 (E12, tonight) and later T08, T13 and T18. The split below is
+chosen so the two laptops never touch the same code file, and the shared result files merge by themselves.
+
+**Neel: pull, then tell Claude "do the work in docs/NEEL_TASKS.md".**
+
+**Claude on machine B: read §0 and the rules first, then do §1 to §4 in order. Don't take any other item from
+`docs/TODO.md` while this file has open work.** About 8 h in all: T16 and T17's part are about 4.5 h, T22
+about 3.5 h, and T24 only if time remains.
+
+---
+
+## Rules for this split
+
+1. **Code files machine B may create or edit:**
+   - `scripts/50_attribution.py`, `f1style/attribution.py` (T16, T17's E22 and F3);
+   - new `f1style/metric.py`, new `scripts/31_metric.py` (T22);
+   - `scripts/20_supervised.py`, only for T24 (`--head team`, under experiment ID E10b);
+   - new test files under `tests/`, if you add any.
+
+   **Every other file under `f1style/`, `scripts/` and `tests/` belongs to machine A today. Don't edit it.**
+   If one of your items really needs a change there (for example, to `models.py` or `evaluate.py`), don't make
+   it. Write the change under "Requests for machine A" at the bottom of this file, commit, push, and go on with
+   the next item.
+2. **Shared files:**
+   - `results/summary.csv`, `results/summary_inputs.json` and `docs/decisions.md` merge by union
+     (`.gitattributes`, 12 Nov), so `git pull --rebase` keeps both laptops' lines.
+     - Only append. In decisions.md, add new dated entries at the end, and never edit an older entry.
+     - After every rebase, check that `python -c "import json; json.load(open('results/summary_inputs.json'))"`
+       works and that summary.csv has no duplicate keys
+       (`exp_id, model, variant, seed, split, metric`). Fix it by hand if not.
+   - **Don't run `scripts/60_tables.py`.** It rewrites tables shared by every experiment. Machine A runs it
+     after pulling your results.
+   - **Don't edit `docs/TODO.md`.** Keep the Status table at the bottom of this file up to date instead.
+     Machine A copies it into TODO.md.
+3. **Git, as always** (CLAUDE.md, AGENTS rule 5):
+   - Commit and push after every unit: `git pull --rebase origin main`, every test file in `tests/`, then
+     `git push origin main`. Use `main` only.
+   - No AI trailers of any kind, no `--author`, no `--no-verify`. The commit goes out under machine B's own
+     git identity.
+   - Before starting a long run, commit and push everything under `f1style/` and `scripts/`, so its summary
+     rows aren't stamped `-dirty`.
+4. **Long runs** (TODO §0.2):
+   - mains power, `systemd-inhibit --what=sleep:idle:handle-lid-switch --mode=block`, `nohup`;
+   - at most 8 threads, `--resume` where the script has it, and a log in `runs/<exp>/log.txt`.
+   - Order: `--quick`, then `--subset pilot`, then the full data (AGENTS rules 4 and 8).
+   - While a long run goes, you may write code for a later item, as long as it's a file the run doesn't
+     import. New files are always fine.
+5. **No downloads on machine B today.** Machine A is running the T01 fetch with the F1TV sign-in, and nothing
+   here needs new data.
+6. Report results faithfully, including bad ones (AGENTS rule 14). Reported numbers come only from
+   `f1style.evaluate` (rule 11). Anything surprising goes in decisions.md, with the numbers.
+
+---
+
+## 0. Check the laptop first (~10 min)
+
+1. `git pull --rebase origin main`, then every test file in `tests/` (three now: `test_evaluate.py`,
+   `test_data_torch.py`, `test_dtw.py`).
+2. Check that `data/processed/BUILD_INFO.json` matches machine A:
+
+   | key | value |
+   |---|---|
+   | `sessions` | 367 |
+   | `relaxed` | 181865 |
+   | `clean` | 151100 |
+   | `zones.windows` | 1218274 |
+   | `zones.laps_with_zf` | 151100 |
+   | `zones.date` | after 2026-10-26 01:00 (the zones must come from after the apex fix, 5f48679) |
+
+   If anything differs, rebuild (NEEL_SETUP §5): `python scripts/02_build_dataset.py && python
+   scripts/02_lineups.py && python scripts/02_build_dataset.py --zones` (~10 min). Then check again and write
+   what differed in decisions.md.
+3. Check that E03's checkpoints are there:
+   `ls runs/E03/model_M1_all_f{0,1,2,3,4}_s0.pt runs/E03_pilot/model_M1_all_f*_s0.pt`.
+   - These exist only on this laptop, which is why T16 and T22 are yours.
+   - The code expects `model_M1_all_f<k>_s0.pt` (TODO's T16 card calls them `model_cnn_all_...`).
+     If they're there under another name, rename or symlink them rather than retraining, and say so in
+     decisions.md.
+   - If any are missing, T16 uses `--retrain` (below), and T22 trains from the retrained models in
+     `runs/E20/`.
+
+## 1. T16: E20, integrated gradients and track maps (long run, ~2–3 h)
+
+- **Spec:** PLAN P9.1 and the TODO T16 card. The code is already written, by machine A on 11–12 Nov:
+  `scripts/50_attribution.py --exp E20` (`e20()`) and `f1style/attribution.py` (B9, the session-mean baseline,
+  zone masks). So far it has only run on `--quick` (a 1-epoch model), never on E03's real checkpoints.
+- **Steps:**
+  1. `python scripts/50_attribution.py --exp E20 --quick --threads 2`. It takes under 2 minutes and the output
+     is discarded.
+  2. `python scripts/50_attribution.py --exp E20 --subset pilot`. Check that the completeness test passes:
+     |ΣIG − (f(x) − f(base))| ≤ 5% on 20 laps.
+  3. The full run, under systemd-inhibit: `python scripts/50_attribution.py --exp E20`. Time fold 0 before
+     trusting the estimate.
+     - If the checkpoints are missing, add `--retrain`. It retrains E03 at seed 0 into `runs/E20/` and checks
+       each fold's best validation accuracy against `E03_folds.csv` (±0.005).
+     - Write in decisions.md that IG then uses a retrained model.
+- **Done when:**
+  - completeness passes;
+  - `data/processed/ig_zone_mass.csv.gz`, `data/processed/ig_profiles.npz`, `results/tables/E20.md` and
+    figure F11 exist.
+- **Also commit a copy of the zone masses** as `results/tables/E20_zone_mass.csv.gz`, if it's under 1 MB.
+  Machine A needs them later (T21, T23, T26), and `data/` is never committed.
+  - Keep `ig_profiles.npz`; machine A may ask for a copy.
+- **Commit + push:** `Add 9.1 integrated gradients and zone-level attribution maps`.
+- While the full run goes, you can write T22's code (§3). Its files are new, so the run doesn't import them.
+
+## 2. T17, the rest: E22 and F3 (light, ~1.5 h)
+
+- **Spec:** PLAN P9.3.
+- E21 and F24 are done on machine A. `results/tables/E21.csv` has the single-zone accuracy per (fold,
+  pair_season, circuit, zone_idx) (column `single`), and `E21_differences.csv` has the readable differences.
+- **Add `--exp E22` to `scripts/50_attribution.py`:**
+  - **E22:** within each (pair-season, circuit) with ≥ 5 zones, compute the Spearman correlation across zones
+    between E20's zone mass and E21's single-zone accuracy.
+    - Report the distribution (median, IQR, share > 0) in `results/tables/E22.md`, and draw it as figure F12.
+    - Use the same exclusions as E21: the 16 misaligned driver-sessions (`misaligned()`) and the merged
+      braking runs. decisions.md, 12 Nov, has both. That keeps the two sides comparable.
+  - **F3, case studies:** for 3 pairs, overlay the two teammates' mean braking windows (speed, throttle and
+    brake, ±95% CI) at their top-2 zones by E20 zone mass.
+    - Prefer pairs that also appear in F11 (`F11_PAIRS`) or in E21's readable differences, so the slides tell
+      one story.
+    - Say in E22.md how the zones were picked.
+- **Done when:** the Spearman distribution (median, IQR, share > 0) is in E22.md, and F12 and F3 exist.
+- **Commit + push:** `Add 9.3 agreement between learned and hand-built corner importance`.
+
+## 3. T22: E13, the triplet style embedding (long run, ~3–4 h with the coding)
+
+- **Spec:** PLAN P7.3 and the TODO T22 card.
+  - TODO puts T22 below the cut line. It's taken now because it starts from each fold's E03 model, which only
+    this laptop has, while everything above the cut line waits on machine A's data or runs.
+  - It also lets T19's part (c) (the M5 view) be done later.
+- **New files:** `f1style/metric.py` and `scripts/31_metric.py --exp E13`. Use `CNN.embed`, which already
+  exists in `models.py`; don't edit `models.py`.
+  1. `--quick`.
+  2. `--subset pilot`, from `runs/E03_pilot`.
+  3. The full run: 5 folds, seed 0, lr 5e-4, 5 epochs, `TripletMarginLoss(margin=0.2)` on L2-normalised
+     embeddings, with teammate hard negatives (p = 0.7).
+- **Outputs:**
+  - the prototype-score prediction files for 5 folds, through `evaluate`, into `summary.csv`;
+  - `knn10` and `map` rows;
+  - figure F9;
+  - `runs/E13/prototypes.csv`, plus a committed copy at `results/tables/E13_prototypes.csv` if it's under
+    1 MB. Machine A needs it for T19(c).
+- **Done when:** the prototype-score rows for 5 folds, `knn10` and `map` are in `summary.csv`, and F9 exists.
+- **Commit + push:** `Add 7.3 triplet style embedding with teammate hard negatives`.
+
+## 4. Only if time remains: T24, the team-ID CNN (long run, ~1.5 h)
+
+- **Spec:** PLAN P5.5 step 2 and the TODO T24 card.
+  - Add `--head team` to `scripts/20_supervised.py`. Today that file is yours; machine A won't touch it.
+  - Write its files under experiment ID **E10b**, so `summarise_nway` keeps reading E10 as driver heads only
+    (decisions 28 Oct).
+- **Commit + push:** `Add 5.5 team-ID CNN for the car-confound test`.
+
+---
+
+## Status (machine B's Claude keeps this up to date; machine A copies it into TODO.md)
+
+| item | status | note |
+|---|---|---|
+| §0 checks | todo | |
+| T16 (E20) | todo | |
+| T17 part: E22, F3 | todo | |
+| T22 (E13) | todo | |
+| T24 (E10b) | optional | |
+
+## Requests for machine A
+
+(none yet)

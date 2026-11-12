@@ -1265,3 +1265,22 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
     just cycles through its laps more often.
   - **Otherwise** P7.2's recipe stays as written.
 - With equal updates, the pilot is rerun under the new recipe before the full run (AGENTS rule 4).
+
+## 2026-11-12: two laptops at once, with no shared code files (Aakarsh)
+- From about 15:00 Neel's laptop (machine B) works from `docs/NEEL_TASKS.md`:
+  - T16 (E20);
+  - T17's E22 and F3;
+  - T22 (E13);
+  - T24 (E10b) if time remains.
+- **Why these.** T16 and T22 start from E03's checkpoints, which exist only on machine B. Every other open
+  item above the cut line waits on machine A's data (T01: T08–T10, T13, T18) or its runs (T15, then T21).
+- **No code conflicts.** NEEL_TASKS.md lists the code files machine B may edit:
+  - `50_attribution.py`, `attribution.py`, the new `metric.py` and `31_metric.py`, and `20_supervised.py`
+    for T24 only.
+  - Machine A edits none of them while that file has open items.
+- **Shared result files.** `.gitattributes` sets `merge=union` on `results/summary.csv`,
+  `results/summary_inputs.json` and `docs/decisions.md`, so concurrent appends survive
+  `git pull --rebase`. This was tested on a scratch repo: one side's row deletion plus both sides' appends
+  merged cleanly.
+  - Machine B doesn't run `60_tables.py` and doesn't edit TODO.md. Its status lives in NEEL_TASKS.md, and
+    machine A copies it over.
