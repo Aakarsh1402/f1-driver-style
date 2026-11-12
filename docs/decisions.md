@@ -1493,3 +1493,70 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
   - every 2026 row is `ok`;
   - no raw file is committed.
 - The 2026 lap table (P1.5 step 3) is T13's.
+## 2026-11-12, 19:15: E30 (T09) setup, fixed before any E30 number exists
+- **The wet pool, recounted on wet-clean laps** (the card's counts were on relaxed laps), per T1 fold:
+
+  | fold | dry training | wet training (sessions) | wet validation (sessions) | eligible wet test pair-seasons, R / Q |
+  |---|---|---|---|---|
+  | 0 | 94,951 | 3,469 (14) | 804 (3) | 16 / 0 |
+  | 1 | 95,636 | 2,530 (13) | 308 (1) | 35 / 0 |
+  | 2 | 96,035 | 4,794 (20) | 134 (1) | 7 / 0 |
+  | 3 | 96,085 | 3,879 (16) | 571 (4) | 8 / 0 |
+  | 4 | 99,631 | 4,075 (14) | 380 (2) | 15 / 0 |
+
+  - **No wet Q pair-season reaches 10 wet-clean laps per driver**, so `Q_wet` has no eligible rows, and Q9
+    is answered on race laps only.
+  - Fold 0's wet validation, which picks `wet_ft`'s λ and the routed arm, is the largest (804 laps, 3
+    sessions). Fold 2's is the thinnest (134 laps, one session), but it only stops training early, so the
+    rule stays as it is.
+- **The small arms get E12's equal updates** (decisions 12 Nov).
+  - One pass over the wet pool is 10–19 batches, so B13's 15 passes would be at most 150–285 updates. That's
+    less than one epoch of the dry model (S = ⌈n_dry / 256⌉ = 371–390 steps). E12's pilot showed what that
+    budget does: the small runs stop or cap before they've learnt.
+  - So `wet` and `dry_small` (M1) check validation every S steps, with S from the same fold's dry pool, a
+    cap of 15 checks and patience 2. It's one recipe for both, which keeps Q9's same-size comparison fair.
+  - `wet_ft` keeps the card's lr of 5e-4 and its 10-check cap, also at S steps per check.
+  - `pooled` and `dry` are full-size, so they keep B13 as printed.
+  - Cost: the three small arms now take minutes per check instead of seconds per epoch, about 1–1.5 h for
+    all of them, instead of the card's "minutes each".
+- **Fine-tuning uses the dry arm's normalisation:** the dry `LapData` statistics for M1, and the dry
+  `StandardScaler` for C2, whose W starts from the dry W.
+- **Centring** is per (session, condition): the mean over that condition's usable laps (clean dry, or
+  wet-clean wet). A one-condition session's mean is its usual session mean, which the script checks.
+- **Shared tables:** `60_tables.py` leaves E30 alone, as it does E28 and E17. `72_wet.py` writes E30's
+  summary rows (splits R_dry, Q_dry, R_wet, Q_wet, R_all, Q_all) and `results/tables/E30.md`.
+- **Gates in `72_wet.py`, run before anything is written:**
+  - the E30 scored set restricted to clean laps equals T1's scored set, lap for lap, fold and split included;
+  - a one-condition session's (session, condition) mean trace equals its session mean;
+  - C2 through the script's own code, with clean laps, session centring and the same λ rule, reproduces
+    E02's fold-0 prediction file exactly (pilot: max |diff| 0, λ 1e-5).
+    - That gate first failed by up to 0.03 in s. The cause was memory layout, not logic: 10_classical fits
+      the scaler on DataFrame slices (column-major), and a row-major array gives last-bit-different means.
+      With λ near 0, L-BFGS amplifies that.
+    - The script now slices DataFrames the same way, and the file matches exactly.
+- **Dry run (fold 0 of the pilot, worktree, not committed):** every arm runs and every arm scores its
+  domain exactly once, in 15 min at 4 threads beside E12.
+- **The report half** (E30.md's questions 1–4) uses a new `evaluate.paired_diff`.
+  - It gives a − b in single-lap accuracy, pairs and macro-F1, with one circuit bootstrap drawn for both
+    arms, over the pair-seasons eligible in both. It's tested: a model against itself gives 0 [0, 0].
+  - Q4 (wet laps by the wet arm against dry laps by `dry_small`) uses the same function on the two lap sets.
+  - E28's measure 2, wet against dry: per team-session of a race with both conditions, with the same number
+    of laps per driver in both conditions (≥ 15), because the distance grows with noise on fewer laps.
+
+## 2026-11-12: the 2026 lap table (T13 step 1, P1.5 step 3)
+- `02_build_dataset.py --season 2026` builds `data/manifest_2026.csv`'s 46 sessions with the same code as
+  2018–25, in 24 s.
+- **One change from P1.5's file names:** the files go to their own folder, `data/processed/2026/`, under the
+  usual names (`laps.csv.gz`, `X_lap.npy`, `session_means.npz`, `BUILD_INFO.json`), instead of `_2026`
+  suffixes next to the 2018–25 files.
+  - Every loader then takes `proc("2026")` as it takes `proc("pilot")`, and `laps.py` needs no suffix
+    option.
+  - It also can't overwrite the frozen files by mistake.
+- **Checks:**
+  - 22,069 relaxed and 18,246 clean laps; R 15,076 clean, Q 1,319, S 1,851.
+  - Clean laps per race: 2026 R01 has 778, exactly as P1.5 measured. The mean is 754 because of the wet
+    races: R06 533, R11 386, Sepang (R16) 543, R20 614.
+  - Every 2026 team maps in `LINEAGE`: Audi → SAU, Cadillac → CAD, Racing Bulls → RB2, and the rest as
+    before.
+  - 504 team-sessions and 13 pair-seasons, VER–HAD (`2026_RBR_HAD_VER`) among them.
+  - No NaN in `X_lap`; `lap_uid` is unique.

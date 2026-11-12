@@ -5,6 +5,11 @@ P2.3 (--zones): add the braking zones, zone windows and zone features to an alre
     python scripts/02_build_dataset.py                    -> data/processed/        (every ok session)
     python scripts/02_build_dataset.py --quick            -> data/processed/quick/  (3 sessions, smoke test)
     python scripts/02_build_dataset.py --zones [--subset pilot | --quick]           (after the lap build; G4)
+    python scripts/02_build_dataset.py --season 2026      -> data/processed/2026/   (P1.5 step 3, from manifest_2026.csv)
+
+P1.5 keeps 2026 in its own folder, never mixed into the 2018-25 files, so T1-T4 and every earlier result stay frozen.
+Its files have the usual names (laps.csv.gz, X_lap.npy, session_means.npz, BUILD_INFO.json), so every loader takes
+proc("2026") as it takes proc("pilot").
 """
 import argparse
 import sys
@@ -59,9 +64,10 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--subset", choices=["pilot"], help="only the 77 pilot sessions")
 ap.add_argument("--quick", action="store_true", help="3 pilot sessions, under a minute")
 ap.add_argument("--zones", action="store_true", help="P2.3 on the lap table already built for this subset")
+ap.add_argument("--season", type=int, help="P1.5: a later season from data/manifest_<season>.csv, into data/processed/<season>/")
 args = ap.parse_args()
 
-subset = "quick" if args.quick else args.subset
+subset = "quick" if args.quick else str(args.season) if args.season else args.subset
 out = proc(subset)
 
 if args.zones:
@@ -82,7 +88,7 @@ if args.zones:
         zone_map(laps, zones, zf, results(subset) / "figures" / "zones_map.png")
     sys.exit()
 
-m = mf.load_manifest()
+m = mf.load_manifest(mf.DATA / f"manifest_{args.season}.csv") if args.season else mf.load_manifest()
 if subset in ("pilot", "quick"):
     m = m[m.in_pilot]
 if args.quick:
