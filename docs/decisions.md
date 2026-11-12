@@ -1476,3 +1476,20 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
 - So there's no exception to AGENTS rule 11. Machine B calls `evaluate.retrieval_metrics` and only saves
   the rows through `evaluate._save_rows`. `metric.py` holds the embedding training only.
 - NEEL_TASKS §3 is corrected. Neel hadn't pushed anything when it was fixed.
+
+## 2026-11-12: the 2026 fetch is complete, so T01 is done
+- `runs/fetch2026_chain.sh` ran 18:47–21:09: telemetry 18:47–20:21, then the weather and messages until 21:09,
+  under `runs/power_guard2.sh`. The laptop was on battery 20:38–20:39; both guards paused their jobs and
+  resumed them on mains.
+- **Telemetry:** all 46 sessions of `data/manifest_2026.csv` are `ok`, with 32,476 laps and 552 calls. One
+  failure: 2026 R09 R (British GP) raised FastF1's DataNotLoadedError on its first attempt and loaded on its
+  second (1,113 laps, 13 calls).
+- **Weather and messages:** all 46 are `ok` in `data/wx_manifest_2026.csv`, every one with weather (276
+  calls).
+  - Rain fell in 9 sessions: 2026_04_R, 05_Q, 12_S/Q/R, 16_R (the Sepang race P11.5 picks), 17_S, 20_Q and
+    20_R.
+- T01's done-when holds:
+  - every 2018–25 `ok` session has its `_wx.pkl`, 100% of them with weather;
+  - every 2026 row is `ok`;
+  - no raw file is committed.
+- The 2026 lap table (P1.5 step 3) is T13's.

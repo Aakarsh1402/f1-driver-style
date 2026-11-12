@@ -87,7 +87,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | # | Item | Kind | Needs | Est. | Status | Note |
 |---|---|---|---|---|---|---|
 | T00 | Send the TA the questions in §2 | human | — | 10 min | todo | |
-| T01 | Fetch weather and race-control messages (2018–25), then the 2026 sessions | fetch | — | ~7 h in background | doing | 12 Nov: signed in; all 369 sessions' weather, messages and results fetched 11:16–18:41 (2,400 calls, 100% with weather); the 2026 manifest (46 sessions) and fetch options are on main; the 2026 fetch runs (decisions 12 Nov) |
+| T01 | Fetch weather and race-control messages (2018–25), then the 2026 sessions | fetch | — | ~7 h in background | done | 12 Nov: all 369 sessions' weather, messages and results (2,400 calls, 100% with weather); 2026: 46 sessions, telemetry and extras all `ok` (one retry) (decisions 12 Nov) |
 | T02 | Macro-F1 in the evaluator, for every summary row | light | — | 1–2 h | done | C0 0.501, C1-LR 0.872, M1 0.930; single and pairs unchanged (11 Nov) |
 | T03 | The pace baseline explained: per-pair table, pace gap, two stronger pace baselines | light | T02 | 2 h | done | 11 Nov: `E01_pace.md`, F22; R single C0 pace3 0.540, pace_adj 0.538 (lap time 0.520); the facts reproduce, the gap IQR is 0.06–0.28 s (decisions 11 Nov) |
 | T03b | Fill the blank cells of the controls figure and table (V4, tables.md Table 2): code, quick, pilot | light | T03 | 2–3 h | done | 11 Nov: grid1024 / grid200 C1-LR 0.872 / 0.854, C2 0.839 / 0.820; C2 lap time 0.527; CNN + pace 0.937, + corner features 0.939; V4 and Table 2 rebuilt, every cell a number or n/a |
