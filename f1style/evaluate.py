@@ -115,6 +115,34 @@ def summarise(p, n_boot=1000, n_perm=1000, seed=0, min_laps=20):
                 f1_perm_p=(1 + np.sum(null_f1 >= f1)) / (n_perm + 1))
 
 
+def paired_diff(pa, pb, n_boot=1000, seed=0, min_a=20, min_b=20):
+    """T09: a minus b in macro single-lap accuracy, same-lap pairs and macro-F1, with a circuit-bootstrap CI that
+    draws the same circuits for both, so the CI is for the difference. pa and pb are summarise's input (join_laps
+    plus key). They may hold different laps (Q9 compares wet laps with dry laps); only the pair-seasons eligible in
+    both count (min_a, min_b laps per driver)."""
+    sa, sb = _counts(pa), _counts(pb)
+    ta, tb = sa.groupby("pair_season").sum(), sb.groupby("pair_season").sum()
+    keep = ta.index[(ta.nA >= min_a) & (ta.nB >= min_a)].intersection(tb.index[(tb.nA >= min_b) & (tb.nB >= min_b)])
+    sa = sa[sa.index.get_level_values("pair_season").isin(keep)]; sb = sb[sb.index.get_level_values("pair_season").isin(keep)]
+    grp = sa.index.get_level_values("fold_group").union(sb.index.get_level_values("fold_group")).unique()
+    def table(st):
+        T = np.zeros((len(grp), len(keep), 6))
+        T[grp.get_indexer(st.index.get_level_values("fold_group")), keep.get_indexer(st.index.get_level_values("pair_season"))] = \
+            st[["nA", "cA", "nB", "cB", "nP", "cP"]].to_numpy()
+        return T
+    Ta, Tb = table(sa), table(sb)
+    W = np.random.default_rng(seed).multinomial(len(grp), np.ones(len(grp)) / len(grp), size=n_boot)
+    a, b = _macro(Ta.sum(0)), _macro(Tb.sum(0))
+    ba, bb = _macro(np.einsum("bc,cpk->bpk", W, Ta)), _macro(np.einsum("bc,cpk->bpk", W, Tb))
+    out = dict(n_pair_seasons=len(keep), n_circuits=len(grp))
+    for i, m in enumerate(["single", "pairs", "f1"]):
+        d = ba[i] - bb[i]
+        out |= {f"{m}_a": a[i], f"{m}_b": b[i], f"{m}_diff": a[i] - b[i],
+                f"{m}_lo": np.nanpercentile(d, 2.5) if len(keep) else np.nan,
+                f"{m}_hi": np.nanpercentile(d, 97.5) if len(keep) else np.nan}
+    return out
+
+
 def join_laps(pred, laps):
     """What summarise needs: the prediction joined to the lap table, key = lap for R/S and push_k for Q."""
     p = pred.merge(laps[["lap_uid", "pair_season", "team_session", "fold_group", "driver", "ses", "lap", "push_k",

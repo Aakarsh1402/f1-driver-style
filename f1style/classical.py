@@ -26,13 +26,15 @@ def centre(laps, cols):
     return (laps[cols] - mean.reindex(laps.session_id).to_numpy()).fillna(0.0)
 
 
-def fit_c2(X, y, mask, lam):
-    """Global teammate-masked logistic regression: W (n_features, n_drivers), no bias, L-BFGS."""
-    W = torch.zeros(X.shape[1], mask.shape[1], requires_grad=True)
+def fit_c2(X, y, mask, lam, W0=None):
+    """Global teammate-masked logistic regression: W (n_features, n_drivers), no bias, L-BFGS.
+    W0 (T09's wet_ft): start from W0 and penalise lam * ||W - W0||^2 instead of lam * ||W||^2, a prior towards it."""
+    W0 = torch.zeros(X.shape[1], mask.shape[1]) if W0 is None else torch.tensor(W0, dtype=torch.float32)
+    W = W0.clone().requires_grad_(True)
     Xt, yt, mt = torch.tensor(X, dtype=torch.float32), torch.tensor(y), torch.tensor(mask)
     opt = torch.optim.LBFGS([W], max_iter=200, line_search_fn="strong_wolfe")
     def closure():
-        opt.zero_grad(); loss = masked_ce(Xt @ W, yt, mt) + lam * (W ** 2).sum(); loss.backward(); return loss
+        opt.zero_grad(); loss = masked_ce(Xt @ W, yt, mt) + lam * ((W - W0) ** 2).sum(); loss.backward(); return loss
     opt.step(closure)
     return W.detach().numpy()
 

@@ -355,8 +355,10 @@ root = results(args.subset)
 f = root / "summary.csv"
 summary = pd.read_csv(f) if f.exists() else pd.DataFrame()
 # E28 trains on a subsample and skips pair-seasons, and E17 scores first-time pairings in later seasons (T3), so
-# neither scores T1's set: 70_questions.py and 40_q3.py write their own tables from evaluate.pair_table
-exps = sorted({p.name.split("__")[0] for p in (root / "preds").glob("*.csv.gz")} - {"E28", "E17"})
+# neither scores T1's set: 70_questions.py and 40_q3.py write their own tables from evaluate.pair_table. E30 (T09)
+# scores wet-clean laps per condition: 72_wet.py writes its summary rows and E30.md
+OWN = {"E28", "E17", "E30"}
+exps = sorted({p.name.split("__")[0] for p in (root / "preds").glob("*.csv.gz")} - OWN)
 todo = [e for e in exps if args.force or stale(root, e)]
 if todo:
     laps = lp.load_laps(proc(args.subset))
@@ -373,7 +375,7 @@ for e, (split, sources) in RESCORED.items():
         print(f"{e}: {split} rows of {', '.join(sources)} copied again")
         summary = pd.read_csv(f)
 (root / "tables").mkdir(parents=True, exist_ok=True)
-for e in sorted(summary.exp_id.unique()):
+for e in sorted(set(summary.exp_id.unique()) - OWN):
     (root / "tables" / f"{e}.md").write_text((nway_table if e in ev.NWAY else table)(summary, e))
     print(f"wrote {root / 'tables' / f'{e}.md'}")
 if ((summary.exp_id == "E01") & (summary.variant == "pace_adj")).any():            # T03

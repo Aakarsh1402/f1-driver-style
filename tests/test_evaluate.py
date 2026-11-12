@@ -166,4 +166,12 @@ assert r["knn10"] == 1 and r["map"] > 0.99, r
 r = ev.retrieval_metrics(rng.normal(size=(2000, 20)), y[:2000], rng.normal(size=(2000, 20)), y[2000:], ses[2000:], n_query=500)
 assert r["knn10"] < 0.15 and r["map"] < 0.15, r
 print("retrieval: clean embeddings -> knn10 1.0, mAP > 0.99; random -> both near chance")
+# 10 (T09): a paired difference draws the same circuits for both sides, so a model against itself has a zero CI
+qp, qr = base.assign(s=np.where(A, 1.0, -1.0)), base.assign(s=cases[2][1])
+d = ev.paired_diff(qp, qp, n_boot=200)
+assert d["single_diff"] == 0 and d["single_lo"] == 0 and d["single_hi"] == 0 and d["n_pair_seasons"] == 34
+d = ev.paired_diff(qp, qr, n_boot=200)
+assert d["single_a"] == 1 and abs(d["single_b"] - res["random"]["single"]) < 1e-12 and d["single_lo"] > 0.4
+print(f"paired_diff: a model against itself 0 [0, 0]; perfect against random {d['single_diff']:.3f} "
+      f"[{d['single_lo']:.3f}, {d['single_hi']:.3f}]")
 print("\nall evaluate checks passed")

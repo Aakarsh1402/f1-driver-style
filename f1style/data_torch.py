@@ -32,7 +32,9 @@ def cap_laps(laps, idx, k, seed=0):
 
 class LapData:
     """Normalised (C, T) inputs built on the fly (§3.4). Statistics come from train_idx only.
-    centring: "session" (m_s), "team" (the team-session's mean, both teammates; label-free) or "none".
+    centring: "session" (m_s), "team" (the team-session's mean, both teammates; label-free), "condition" (T09: the
+    mean of the lap's (session, condition) group, from a `session_cond` column, over the laps the caller marks clean)
+    or "none".
     grid: 1024, or 200 for E23 (lap and group mean resampled before normalising).
     extra (T03b): lap-level feature columns (e.g. the pace features) appended as constant channels for
     models.Fused: centred by the session's clean laps, standardised with the training laps' statistics, NaN -> 0."""
@@ -42,7 +44,8 @@ class LapData:
         self.y = laps.driver.map({d: i for i, d in enumerate(drivers)}).to_numpy()
         self.mask = teammate_mask(laps, drivers)
         if centring != "none":
-            self.M, self.g = group_means(laps, X, "session_id" if centring == "session" else "team_session")
+            key = {"session": "session_id", "team": "team_session", "condition": "session_cond"}[centring]
+            self.M, self.g = group_means(laps, X, key)
             if grid != X.shape[1]:
                 self.M = resample(self.M, grid)
         sub = np.sort(np.random.default_rng(seed).choice(train_idx, min(5000, len(train_idx)), replace=False))
