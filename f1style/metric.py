@@ -1,5 +1,5 @@
 """Triplet metric learning with teammate hard negatives (PLAN P7.3, M5): the E03 CNN's 64-d embedding is trained so
-that a driver's laps from other sessions sit nearer to his lap than his teammate's laps from the same session do.
+that a driver's laps from other sessions sit nearer to their lap than the teammate's laps from the same session do.
 Scoring is by prototypes (one per driver-season), and retrieval is evaluate.retrieval_metrics."""
 import time
 
@@ -25,7 +25,7 @@ def triplet_tables(laps, idx):
 def triplet_batch(T, anchors, rng, p_mate=0.7, tries=10):
     """(anchor, positive, negative) rows for the anchors (P7.3):
     - positive: a training lap of the same driver from a different session;
-    - negative: with probability p_mate a lap of the anchor's teammate in the same session, when he has one there;
+    - negative: with probability p_mate a lap of the anchor's teammate in the same session, when there is one;
       otherwise a lap of a random driver of another team (any session).
     An anchor whose driver has no training lap in another session is dropped."""
     a_, p_, n_ = [], [], []
@@ -92,7 +92,7 @@ def prototypes(Z, driver, year):
 
 def prototype_scores(Z, pair_season, P):
     """s = cos(z, p_A) - cos(z, p_B), with p the driver-season prototypes of the lap's pair (A = first in pair_season).
-    A driver with no training laps in that season uses the normalised mean of his other seasons' prototypes, and one
+    A driver with no training laps in that season uses the normalised mean of their other seasons' prototypes, and one
     with none at all a zero vector (cos 0). Returns s and the number of laps that needed a fallback."""
     pair_season = np.asarray(pair_season); s = np.zeros(len(Z)); n_fb = 0
     Pd = P.groupby(level="driver").mean(); Pd = Pd.div(np.linalg.norm(Pd.to_numpy(), axis=1), axis=0)

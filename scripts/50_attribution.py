@@ -16,6 +16,13 @@ sample, each test zone scored on its own) and the readable per-pair differences 
 checkpoints needed.
 
     python scripts/50_attribution.py --exp E21 [--subset pilot | --quick]
+
+P9.3 (TODO T17): E22 = agreement between E20's zone mass and E21's single-zone accuracy: a Spearman correlation across
+the zones of each (pair-season, circuit) with >= 5 zones, with E21's exclusions (misaligned driver-sessions, merged
+braking runs); E22.md, E22.csv and F12. F3 = case studies: for F11's three pairs, both teammates' mean braking windows
+(speed, throttle, brake, ± 95% CI) at the two zones with the most E20 mass. Needs E20 and E21 first.
+
+    python scripts/50_attribution.py --exp E22 [--subset pilot | --quick]
 """
 import argparse
 import json
@@ -28,7 +35,7 @@ import matplotlib
 import numpy as np
 import pandas as pd
 import torch
-from scipy.stats import ttest_ind
+from scipy.stats import binomtest, spearmanr, ttest_ind
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt                                               # noqa: E402
@@ -45,7 +52,7 @@ LR, WIDTH = 2e-3, 32                                  # E03's recipe (B13)
 F11_PAIRS = ["2023_FER_LEC_SAI", "2024_MCL_NOR_PIA", "2025_FER_HAM_LEC"]
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--exp", nargs="+", choices=["E20", "E21"], required=True)
+ap.add_argument("--exp", nargs="+", choices=["E20", "E21", "E22"], required=True)
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="fold 0, a 1-epoch model on 3 sessions, 200 laps; output discarded")
 ap.add_argument("--folds", default="0-4", help="e.g. 0-4 or 0,2")
@@ -59,7 +66,7 @@ run_folds = [0] if args.quick else (list(range(int(args.folds[0]), int(args.fold
                                     else [int(k) for k in args.folds.split(",")])
 tmp = Path(tempfile.mkdtemp(prefix="f1q_")) if args.quick else None
 out, data_out = (tmp, tmp) if args.quick else (results(args.subset), proc(args.subset))
-name = "E20" if "E20" in args.exp else "E21"
+name = next(e for e in ["E20", "E21", "E22"] if e in args.exp)
 runs = out / "runs" / name if args.quick else RUNS / (name + ("_pilot" if args.subset else ""))
 runs.mkdir(parents=True, exist_ok=True)
 logf = open(runs / "log.txt", "a")
@@ -335,8 +342,155 @@ def e21():
     log("\n".join(lines[5:8])); log("\n".join(dl[6:20]))
 
 
+# ---------------------------------------------------------------- E22 and F3: learned against hand-built (P9.3, T17)
+UNITS = {"brake_onset_m": "m", "v_apex": "km/h", "thr_on_m": "m"}
+
+
+def e22_cells():
+    """E20's zone mass next to E21's single-zone accuracy, one row per (pair-season, circuit, zone). E21's exclusions:
+    a (pair-season, race) where either driver is a misaligned driver-session is dropped from E20's side (its mass is a
+    mean over both drivers' laps), and a zone flagged merged_run in E21_differences is dropped. A circuit with two races
+    in a season is averaged over them, weighted by laps, as E21 pools them."""
+    M = pd.read_csv(proc(args.subset) / "ig_zone_mass.csv.gz"); M = M[M.zone_idx >= 0]
+    bad = misaligned(zn.load_zone_features(proc(args.subset)))
+    mis = np.array([any((s_, d) in bad for d in ps.split("_")[2:4]) for ps, s_ in zip(M.pair_season, M.session_id)])
+    M = M[~mis].assign(w=lambda m: m.mass * m.n_laps)
+    M = M.groupby(["pair_season", "circuit", "zone_idx"]).agg(w=("w", "sum"), n_laps=("n_laps", "sum")).reset_index()
+    M["mass"] = M.w / M.n_laps
+    A = pd.read_csv(results(args.subset) / "tables" / "E21.csv")
+    D = pd.read_csv(results(args.subset) / "tables" / "E21_differences.csv")
+    merged = set(zip(*D.loc[D.merged_run, ["pair_season", "circuit", "zone_idx"]].to_numpy().T))
+    J = A.merge(M[["pair_season", "circuit", "zone_idx", "mass", "n_laps"]], on=["pair_season", "circuit", "zone_idx"])
+    keep = np.array([k not in merged for k in zip(J.pair_season, J.circuit, J.zone_idx)])
+    return J[keep], dict(e21=len(A), joined=len(J), merged=int((~keep).sum()), mis_rows=int(mis.sum()))
+
+
+def plot_f12(R, q, pos, p):
+    st = plots.use_style("slide"); fig, ax = plt.subplots()
+    ax.hist(R.rho, bins=np.linspace(-1, 1, 21), color=plots.MODERN, edgecolor="white")
+    ax.axvline(0, color=plots.INK3, lw=1, ls=":")
+    ax.axvline(q[0.5], color=plots.INK, lw=2)
+    ax.text(q[0.5], ax.get_ylim()[1] * 0.95, f"  median ρ {q[0.5]:+.2f}", color=plots.INK, va="top", fontsize=st["label"])
+    ax.set_xlabel("Spearman ρ across a circuit's zones: E20 zone mass (CNN) against E21 single-zone accuracy (C1-LR)")
+    ax.set_ylabel("(pair-season, circuit) cells")
+    ax.set_title(f"Does the CNN look at the corners that tell teammates apart?\nρ > 0 in {pos} of {len(R)} "
+                 f"(pair-season, circuit) cells, sign test p = {p:.2g}")
+    fig.tight_layout()
+    path = plots.save(fig, "F12", args.subset) if not args.quick else out / "F12.png"
+    if args.quick:
+        fig.savefig(path, dpi=72)
+    plt.close(fig)
+    return path
+
+
+def plot_f3(J):
+    """F3: for each of F11's pairs, at its race with the most scored laps, the two zones E22 keeps with the most E20
+    mass: both teammates' mean speed, throttle and brake windows over their clean R laps there, ± 95% CI (1.96 SE).
+    The zones are picked by mass alone; their E21 accuracy and readable difference are only printed."""
+    st = plots.use_style("slide"); src = proc(args.subset)
+    M = pd.read_csv(src / "ig_zone_mass.csv.gz"); M = M[M.zone_idx >= 0]
+    idx = pd.read_csv(src / "zone_index.csv.gz"); Xz = zn.load_X_zone(src)
+    corner = pd.read_csv(src / "zones.csv").set_index(["session_id", "zone_idx"]).corner_number
+    D = pd.read_csv(results(args.subset) / "tables" / "E21_differences.csv"); D = D[~D.merged_run]
+    fig = plt.figure(figsize=(st["fig"][0], 10)); outer = fig.add_gridspec(len(args.pairs), 2, hspace=0.5, wspace=0.15)
+    picked = []
+    for i, ps in enumerate(args.pairs):
+        m = M[M.pair_season == ps]
+        if m.empty:
+            continue
+        sid = m.groupby("session_id").n_laps.max().idxmax(); circ = m.circuit[m.session_id == sid].iloc[0]
+        ok = J[(J.pair_season == ps) & (J.circuit == circ)].set_index("zone_idx")
+        top = m[(m.session_id == sid) & m.zone_idx.isin(ok.index)].nlargest(2, "mass")
+        A, B = ps.split("_")[2:4]
+        L = laps[(laps.session_id == sid) & laps.clean & laps.driver.isin([A, B])]
+        for j, z in enumerate(top.itertuples()):
+            axs = [fig.add_subplot(g) for g in outer[i, j].subgridspec(3, 1, height_ratios=[2, 1, 1], hspace=0.1)]
+            for drv, col in [(A, plots.DRIVER_A), (B, plots.DRIVER_B)]:
+                rows = np.sort(idx.index[(idx.zone_idx == z.zone_idx) & idx.lap_uid.isin(L.lap_uid[L.driver == drv])])
+                W = Xz[rows].astype(float)
+                for ax, c in zip(axs, (0, 1, 2)):
+                    mu = np.nanmean(W[:, :, c], 0)
+                    se = np.nanstd(W[:, :, c], 0, ddof=1) / np.sqrt(np.isfinite(W[:, :, c]).sum(0))
+                    ax.plot(zn.OFF, mu, color=col, lw=1.4, label=f"{drv} ({len(rows)} laps)")
+                    ax.fill_between(zn.OFF, mu - 1.96 * se, mu + 1.96 * se, color=col, alpha=0.25, lw=0)
+            cn = corner.get((sid, z.zone_idx), np.nan); where = f"T{int(cn)}" if pd.notna(cn) else f"zone {z.zone_idx}"
+            d = D[(D.pair_season == ps) & (D.session_id == sid) & (D.zone_idx == z.zone_idx)]
+            d = d.loc[d.t.abs().idxmax()] if len(d) else None
+            diff = "" if d is None else (f"\n{d.A} − {d.B}: {d.feature} {d['diff']:+.1f} ± {d.se:.1f} {UNITS[d.feature]} "
+                                         f"(t = {d.t:.1f})")
+            axs[0].set_title(f"{A}–{B} {ps[:4]}, {circ} {where}: {z.share:.0%} of |IG|, zone alone "
+                             f"{ok.single[z.zone_idx]:.2f}" + diff, fontsize=st["tick"])
+            axs[0].legend(fontsize=st["tick"] - 2, loc="lower left")
+            for ax, lab in zip(axs, ["km/h", "thr %", "brake"]):
+                ax.set_ylabel(lab, fontsize=st["tick"]); ax.tick_params(labelsize=st["tick"] - 2)
+            for ax in axs[:2]:
+                ax.tick_params(labelbottom=False)
+            axs[0].yaxis.set_major_locator(plt.MaxNLocator(3, prune="lower"))   # its lowest label sat on the throttle's
+            fig.align_ylabels(axs)
+            if i == len(args.pairs) - 1:
+                axs[2].set_xlabel("metres from the zone's apex (session mean)")
+            picked.append(dict(pair_season=ps, session_id=sid, circuit=circ, zone_idx=z.zone_idx, corner=where,
+                               ig_share=z.share, single=ok.single[z.zone_idx],
+                               diff="" if d is None else sentence(d)))
+    fig.suptitle("Case studies: the two corners where the CNN looks most, per pair (F11's pairs)",
+                 fontsize=st["label"], color=plots.INK, y=0.995)
+    path = plots.save(fig, "F3", args.subset) if not args.quick else out / "F3.png"
+    if args.quick:
+        fig.savefig(path, dpi=72)
+    plt.close(fig)
+    return path, pd.DataFrame(picked)
+
+
+def e22():
+    J, n = e22_cells(); rows = []
+    for (ps, circ), g in J.groupby(["pair_season", "circuit"]):
+        if len(g) >= 5:
+            top = g.loc[g.mass.idxmax()]
+            rows.append(dict(pair_season=ps, circuit=circ, zones=len(g), rho=spearmanr(g.mass, g.single).statistic,
+                             top_zone=int(top.zone_idx), top_single=top.single, median_single=g.single.median()))
+    R = pd.DataFrame(rows); n_nan = int(R.rho.isna().sum()); R = R.dropna(subset=["rho"])
+    q = R.rho.quantile([0.25, 0.5, 0.75]); pos = int((R.rho > 0).sum()); n_sign = int((R.rho != 0).sum())
+    p = binomtest(pos, n_sign).pvalue
+    above = (R.top_single >= R.median_single).mean()
+    (out / "tables").mkdir(parents=True, exist_ok=True)
+    R.to_csv(out / "tables" / "E22.csv", index=False)
+    f12 = plot_f12(R, q, pos, p); f3, picked = plot_f3(J)
+    lines = ["# E22: do the CNN's attributions agree with the hand-built corner features? (Q4)", "",
+             f"{'Pilot subset' if args.subset else 'Full data'}{' (quick)' if args.quick else ''}. Within each (pair-season, "
+             "circuit), the Spearman correlation across its braking zones between E20's zone mass (mean |IG| of E03's "
+             "CNN in the zone window, over the pair's scored R test laps) and E21's single-zone accuracy (C1-LR on that "
+             "zone's 10 features alone). Cells with >= 5 zones.", "",
+             f"- **{len(R)} (pair-season, circuit) cells** from {R.pair_season.nunique()} pair-seasons, median "
+             f"{R.zones.median():.0f} zones each ({n_nan} more had a constant side, so no ρ).",
+             f"- **Spearman ρ: median {q[0.5]:+.3f} (IQR {q[0.25]:+.3f} to {q[0.75]:+.3f}), mean {R.rho.mean():+.3f}; "
+             f"ρ > 0 in {pos} of {len(R)} cells ({pos / len(R):.0%}), sign test p = {p:.2g}.**",
+             f"- The zone with the most mass is at or above its cell's median single-zone accuracy in {above:.0%} of cells.",
+             f"- Exclusions, as E21: {n['mis_rows']} E20 (pair-season, race, zone) rows dropped because a driver's zone "
+             f"windows are misaligned (E21's 16 driver-sessions); {n['merged']} of the {n['joined']:,} joined zones dropped "
+             "as merged braking runs (E21_differences, `merged_run`). "
+             f"{n['e21'] - n['joined']:,} of E21's {n['e21']:,} cells had no E20 mass to join.",
+             "- Per cell: `E22.csv`. Figure F12 is the distribution.", "",
+             "## By circuit (median ρ over its pair-seasons)", "", "| circuit | cells | median ρ | share ρ > 0 |",
+             "|---|---|---|---|"]
+    for circ, g in R.groupby("circuit"):
+        lines.append(f"| {circ} | {len(g)} | {g.rho.median():+.2f} | {(g.rho > 0).mean():.0%} |")
+    lines += ["", "## F3: how the case-study zones were picked", "",
+              f"F11's three pairs ({', '.join(args.pairs)}). For each, the race with the most scored R test laps in E20, "
+              "and its two zones with the most E20 mass among the zones E22 keeps. The zones were chosen by mass alone, "
+              "before their E21 accuracy or differences were looked at; those are printed, not used. The windows are "
+              "each driver's mean over their clean laps of that race at that zone (speed, throttle, brake share), "
+              "± 1.96 standard errors.", "", "| pair-season | race | corner | share of \\|IG\\| | zone alone (E21) | "
+              "largest readable difference (E21) |", "|---|---|---|---|---|---|"]
+    lines += [f"| {r.pair_season} | {r.session_id} | {r.corner} | {r.ig_share:.1%} | {r.single:.3f} | {r['diff'] or '–'} |"
+              for _, r in picked.iterrows()]
+    (out / "tables" / "E22.md").write_text("\n".join(lines) + "\n")
+    log("\n".join(lines[4:8])); log(f"F12: {f12}"); log(f"F3: {f3}")
+
+
 if "E20" in args.exp:
     e20()
 if "E21" in args.exp:
     e21()
+if "E22" in args.exp:
+    e22()
 log(f"done after {(time.time() - t0) / 60:.1f} min{' (quick: output discarded)' if args.quick else ''}")
