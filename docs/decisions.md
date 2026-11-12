@@ -1336,3 +1336,25 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
   unchanged, then `--quick`, then the pilot again (M1 and M4-ft only), then the full run.
   - The first pilot's M1/M4-ft prediction files move to `runs/E12_pilot_v1/` (pilot predictions aren't
     committed). Their summary rows are in this commit.
+
+## 2026-11-12: E12's pilot again, with equal updates
+- Ran 15:14–17:21 at ec41fdf, with T01's fetch running alongside. Only M1 and M4-ft at k < all were rerun.
+  C2, the probe and the k = all points (copies of E03 and E11) are unchanged.
+- R single at k = 10 / 25 / 50 / 100 / 200 / all (first attempt in brackets):
+  - M1: 0.843 / 0.906 / 0.928 / 0.939 / 0.937 / 0.924 (0.758 / 0.767 / 0.823 / 0.851 / 0.896);
+  - M4-ft: 0.805 / 0.881 / 0.910 / 0.921 / 0.932 / 0.927 (0.607 / 0.840 / 0.860 / 0.902 / 0.914).
+- **The rule's two checks, again:**
+  - No run stopped by patience inside one k = all epoch. The fewest steps were 336 (M1, k = 10, fold 1),
+    against 112–132 steps for one epoch.
+  - One run hit the 15-check cap: M4-ft, k = 200, fold 2, whose best check was the 14th of 15. None did at
+    k ≤ 50.
+  - So the step budget no longer decides the small-k points.
+- **M1 at k = 100 and 200 tests above its k = all point** (0.939 and 0.937 against 0.924). Validation reads
+  it as a plateau, not a drop: mean best validation accuracy 0.930 at k = 100, 0.931 at k = 200, 0.929 at
+  all. With one seed, we read the pilot as flat from k ≈ 100 on, not as "less data is better".
+- **M4-ft is below M1 at every k up to 200 on the pilot** (−0.038 at k = 10, −0.005 at k = 200). So on the
+  pilot, pretraining doesn't buy data efficiency. The full run decides it.
+- Cost: small k now trains about as long as k = all. M1 and M4-ft at k < all took 7383 s of training on the
+  pilot.
+- The full run started at 17:21 and should take ~9 h. Its first folds overlap the fetch, so their seconds are
+  a little high.
