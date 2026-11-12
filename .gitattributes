@@ -2,3 +2,5 @@
 results/summary.csv merge=union
 results/summary_inputs.json merge=union
 docs/decisions.md merge=union
+results/pilot/summary.csv merge=union
+results/pilot/summary_inputs.json merge=union

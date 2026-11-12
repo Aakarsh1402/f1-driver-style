@@ -8,7 +8,7 @@ chosen so the two laptops never touch the same code file, and the shared result 
 
 **Claude on machine B: read §0 and the rules first, then do §1 to §4 in order. Don't take any other item from
 `docs/TODO.md` while this file has open work.** About 8 h in all: T16 and T17's part are about 4.5 h, T22
-about 3.5 h, and T24 only if time remains.
+about 3.5 h.
 
 ---
 
@@ -17,7 +17,6 @@ about 3.5 h, and T24 only if time remains.
 1. **Code files machine B may create or edit:**
    - `scripts/50_attribution.py`, `f1style/attribution.py` (T16, T17's E22 and F3);
    - new `f1style/metric.py`, new `scripts/31_metric.py` (T22);
-   - `scripts/20_supervised.py`, only for T24 (`--head team`, under experiment ID E10b);
    - new test files under `tests/`, if you add any.
 
    **Every other file under `f1style/`, `scripts/` and `tests/` belongs to machine A today. Don't edit it.**
@@ -25,12 +24,13 @@ about 3.5 h, and T24 only if time remains.
    it. Write the change under "Requests for machine A" at the bottom of this file, commit, push, and go on with
    the next item.
 2. **Shared files:**
-   - `results/summary.csv`, `results/summary_inputs.json` and `docs/decisions.md` merge by union
-     (`.gitattributes`, 12 Nov), so `git pull --rebase` keeps both laptops' lines.
+   - `results/summary.csv`, `results/summary_inputs.json` (and their `results/pilot/` copies) and
+     `docs/decisions.md` merge by union (`.gitattributes`, 12 Nov), so `git pull --rebase` keeps both laptops'
+     lines.
      - Only append. In decisions.md, add new dated entries at the end, and never edit an older entry.
-     - After every rebase, check that `python -c "import json; json.load(open('results/summary_inputs.json'))"`
-       works and that summary.csv has no duplicate keys
-       (`exp_id, model, variant, seed, split, metric`). Fix it by hand if not.
+     - Union can keep two versions of one line. `tests/test_results_files.py` fails on a duplicate summary key
+       or a duplicate JSON key, and it runs with every test file before each push. If it fails after a
+       rebase, keep the newer line by hand, then rerun the tests.
    - **Don't run `scripts/60_tables.py`.** It rewrites tables shared by every experiment. Machine A runs it
      after pulling your results.
    - **Don't edit `docs/TODO.md`.** Keep the Status table at the bottom of this file up to date instead.
@@ -57,8 +57,8 @@ about 3.5 h, and T24 only if time remains.
 
 ## 0. Check the laptop first (~10 min)
 
-1. `git pull --rebase origin main`, then every test file in `tests/` (three now: `test_evaluate.py`,
-   `test_data_torch.py`, `test_dtw.py`).
+1. `git pull --rebase origin main`, then every test file in `tests/` (four now: `test_evaluate.py`,
+   `test_data_torch.py`, `test_dtw.py`, `test_results_files.py`).
 2. Check that `data/processed/BUILD_INFO.json` matches machine A:
 
    | key | value |
@@ -134,6 +134,15 @@ about 3.5 h, and T24 only if time remains.
   - It also lets T19's part (c) (the M5 view) be done later.
 - **New files:** `f1style/metric.py` and `scripts/31_metric.py --exp E13`. Use `CNN.embed`, which already
   exists in `models.py`; don't edit `models.py`.
+- **The retrieval metrics aren't in `evaluate.py` yet.** PLAN §4.1 lists a `retrieval_metrics`, but it was
+  never written, and `evaluate.py` is machine A's.
+  - So write 10-NN accuracy and mAP (PLAN §3.7's definitions) in `f1style/metric.py`.
+  - Write their rows to `summary.csv` in its row format, through `evaluate._save_rows`: import it, don't
+    edit it.
+  - The prototype scores are ordinary pair scores, so they go through `evaluate.write_preds` and
+    `summarise_exp` as usual.
+  - This is an agreed exception to AGENTS rule 11 (decisions 12 Nov). Machine A may move the two functions
+    into `evaluate.py` later.
   1. `--quick`.
   2. `--subset pilot`, from `runs/E03_pilot`.
   3. The full run: 5 folds, seed 0, lr 5e-4, 5 epochs, `TripletMarginLoss(margin=0.2)` on L2-normalised
@@ -147,13 +156,10 @@ about 3.5 h, and T24 only if time remains.
 - **Done when:** the prototype-score rows for 5 folds, `knn10` and `map` are in `summary.csv`, and F9 exists.
 - **Commit + push:** `Add 7.3 triplet style embedding with teammate hard negatives`.
 
-## 4. Only if time remains: T24, the team-ID CNN (long run, ~1.5 h)
+## Not today: T24
 
-- **Spec:** PLAN P5.5 step 2 and the TODO T24 card.
-  - Add `--head team` to `scripts/20_supervised.py`. Today that file is yours; machine A won't touch it.
-  - Write its files under experiment ID **E10b**, so `summarise_nway` keeps reading E10 as driver heads only
-    (decisions 28 Oct).
-- **Commit + push:** `Add 5.5 team-ID CNN for the car-confound test`.
+The team-ID CNN would need team labels in `data_torch.py` and its own scorer in `evaluate.py`, and both are
+machine A's. If §1–§3 finish early, stop there and tell Neel. Don't start T24.
 
 ---
 
@@ -165,7 +171,6 @@ about 3.5 h, and T24 only if time remains.
 | T16 (E20) | todo | |
 | T17 part: E22, F3 | todo | |
 | T22 (E13) | todo | |
-| T24 (E10b) | optional | |
 
 ## Requests for machine A
 

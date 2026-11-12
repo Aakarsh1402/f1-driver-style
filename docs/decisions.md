@@ -1270,17 +1270,36 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
 - From about 15:00 Neel's laptop (machine B) works from `docs/NEEL_TASKS.md`:
   - T16 (E20);
   - T17's E22 and F3;
-  - T22 (E13);
-  - T24 (E10b) if time remains.
+  - T22 (E13).
+  - T24 was considered and left out: it needs team labels in `data_torch.py` and a scorer in `evaluate.py`,
+    which are machine A's.
 - **Why these.** T16 and T22 start from E03's checkpoints, which exist only on machine B. Every other open
   item above the cut line waits on machine A's data (T01: T08–T10, T13, T18) or its runs (T15, then T21).
 - **No code conflicts.** NEEL_TASKS.md lists the code files machine B may edit:
-  - `50_attribution.py`, `attribution.py`, the new `metric.py` and `31_metric.py`, and `20_supervised.py`
-    for T24 only.
+  - `50_attribution.py`, `attribution.py`, and the new `metric.py` and `31_metric.py`.
   - Machine A edits none of them while that file has open items.
 - **Shared result files.** `.gitattributes` sets `merge=union` on `results/summary.csv`,
   `results/summary_inputs.json` and `docs/decisions.md`, so concurrent appends survive
   `git pull --rebase`. This was tested on a scratch repo: one side's row deletion plus both sides' appends
   merged cleanly.
+  - The same goes for their `results/pilot/` copies.
+  - Union can keep two versions of one line, so the new `tests/test_results_files.py` fails on a duplicate
+    summary key, a duplicate key in summary_inputs.json (which `json.load` would accept silently), or
+    conflict markers. Both laptops run it before every push.
   - Machine B doesn't run `60_tables.py` and doesn't edit TODO.md. Its status lives in NEEL_TASKS.md, and
     machine A copies it over.
+- **One exception to AGENTS rule 11.** E13's 10-NN accuracy and mAP go in machine B's new
+  `f1style/metric.py`, written to summary.csv through `evaluate._save_rows`, because `evaluate.py` has no
+  retrieval metrics yet (PLAN §4.1 lists one, but it was never written). Machine A may move them into
+  `evaluate.py` later.
+
+## 2026-11-12, 14:55: E12's rule gets a second arm, still before the pilot's numbers are read
+- The 14:30 rule only catches a CNN that is stopped by the 15-epoch cap while still improving. At k = 10 an
+  epoch is a handful of batches, so patience 2 can also stop a run after only a few dozen steps. That's the
+  same step-budget problem, only worse, and the 14:30 rule would have filed it under "plan stays".
+- **Second arm: also switch if** at k = 10, 25 or 50, most of the folds of M1, or of M4-ft, stop by patience
+  having taken fewer gradient steps in all than one epoch of the same run's k = all model.
+  - Steps = epochs × ⌈n_train / 256⌉, from `E12_folds.csv`.
+  - One k = all epoch is ~380 steps on the full data, and fewer on the pilot.
+- The equal-updates recipe uses that same yardstick: check validation every (steps of one k = all epoch).
+- The pilot's `E12_folds.csv` hadn't been opened when this was written.
