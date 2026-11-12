@@ -1134,3 +1134,43 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
   - Whether pretraining helps when labels are scarce is E12's question (T15). That code is ready and
     queued in `runs/chain_e12.sh`, after the RNN extras.
 - **Pilot:** fine-tuned 0.927 (the pilot CNN gets 0.924), probe 0.747.
+
+## 2026-11-12: nearest neighbours and DTW windows on T2b (T20, E15), and an exact faster DTW
+- Code 0bde08f (`10_classical.py --exp E15`, `f1style/dtw.py`, `tests/test_dtw.py`). Run on the pilot at 02:55
+  and on full data 02:58–04:31, on one core at low priority beside E11.
+- **A faster DTW, the same to the bit (AGENTS rule 3).**
+  - B8 as printed allocates and fills a whole (pairs × L + 1) array with inf at every step i. At 1024
+    points and ~12k lap pairs per row, that's about 100 GB of memory writes per call: 20 s even at w = 0,
+    60 s at w = 50. The 1024-point sweep alone would have taken about 17 h.
+  - `dtw_all` keeps B8's recurrence, but sweeps the anti-diagonals, whose cells don't depend on each
+    other. Every cell gets the same operands in the same order.
+  - `tests/test_dtw.py` checks it against `dtw_all_b8` (B8 as printed, kept in the file) with
+    `np.array_equal`, for 30, 200 and 1024 points and windows up to and past L. G4's "w = 0 is squared
+    Euclidean" still holds.
+  - The whole sweep now takes about 25 s per row. B8 feeds nothing else, so no other result moves.
+  - `dtw_all_multi` (P4.5 step 4, dependent DTW) is the same recurrence, with step costs summed over
+    channels.
+- **Full data:** 403 of the 450 T2b rows are scored. The other 47 have < 20 laps for a driver on the y + 1
+  side, or a missing side.
+
+  | | w = 0 (Euclidean) | ±25 m | ±50 m | ±125 m | ±250 m |
+  |---|---|---|---|---|---|
+  | speed, 200 points | 0.611 [0.592, 0.630] | 0.604 | 0.593 | 0.572 | 0.562 [0.550, 0.575] |
+  | speed, 1024 points | 0.612 [0.593, 0.630] | 0.610 | 0.596 | 0.573 | 0.561 [0.551, 0.573] |
+  | speed + throttle + brake, 200 points | 0.672 [0.651, 0.695] | | | | 0.649 [0.635, 0.667] |
+
+  - Warping never helps, and every extra metre of window costs accuracy. Where things happen on the lap
+    is part of the signal, so lining laps up throws it away.
+  - The 1024-point grid gives the same curve as 200 points.
+  - A nearest-neighbour probe on raw traces stays far below the trained models, even with throttle and
+    brake added (0.67 against M1's 0.87 on a new season and circuit in E16, which is a harder split).
+- **Pilot against the PLAN's v1 numbers:** speed at 200 points goes 0.617 → 0.571 (159 rows), where v1
+  had 0.572 → 0.549 (157 pair-circuits).
+  - The shape matches; the level is about 4.5 points higher.
+  - A check on the same rows: centring each session on the two drivers' own mean lap (P4.5 step 2, what
+    the code does) gives 0.617; centring on the whole field's mean lap gives 0.601; no centring gives
+    0.587.
+  - So about 1.6 points come from the centring the card asks for. The rest is probably v1's older lap
+    table and pair list (157 rows against 159); the probe's code isn't in the repo.
+  - No tolerance is stated for this reference, and the finding it was quoted for (warping hurts)
+    reproduces, so I ran the full data.
