@@ -1250,6 +1250,12 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
   - These rows were also measured with the T01 fetch running (from 11:16), which used at most one core of
     22.
 
+## 2026-11-12: the GRU on T2a (E16)
+- R single 0.861 [0.845, 0.876], pairs 0.945; Q 0.805. The same GRU with T1's training on the same laps
+  (`all_t1`) gets 0.957. So the gap is 0.096, against 0.082 for the CNN (0.871 against 0.953).
+- The GRU loses a little more than the CNN when both the circuit and the season are new, but it's the same
+  picture. Every caveat of the 11 Nov E16 entry holds: fewer training laps, and some pairs new.
+
 ## 2026-11-12: E12's step budget, decided by the pilot (Aakarsh)
 - Aakarsh chose "let the pilot decide". The rule was fixed at 14:30, before the pilot's numbers existed:
   - **Switch if** at k = 10, 25 or 50, most of the folds of M1, or of M4-ft, run all 15 epochs with the
