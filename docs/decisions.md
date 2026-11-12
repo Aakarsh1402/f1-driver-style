@@ -1106,3 +1106,31 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
     along the lap, which would only add noise to the T1 models.
   - **Open:** check the raw distance alignment for those two sessions (B3b) before T26; nothing else
     has been changed.
+
+## 2026-11-12: masked-reconstruction pretraining (T14, E11)
+- Code 4dcc5b1 (`30_ssl.py --exp E11`). Run in `chain_t11_t14.sh`: the pilot 23:33–01:11; full-data fold 0
+  01:11–02:17; folds 1–4 02:17–08:13, after the chain's check that fold 0's loss had fallen.
+  - Pretraining took 178–267 s per epoch on 123–132k relaxed R/Q/S laps per fold, about 60–90 min per fold.
+    That's more than PLAN's ~2 min per epoch: E15, E21 and E27 ran at 1–2 threads alongside. It was
+    20 epochs, as the PLAN says.
+  - The summary is stamped 05cb656. Nothing E11 runs changed between 4dcc5b1 and 05cb656.
+- **The reconstruction loss falls in every fold** (T14's check): 0.444, 0.449, 0.455, 0.443, 0.434 in the
+  first epoch, down to 0.338, 0.341, 0.346, 0.337, 0.333 in the 20th.
+- **T1, R single [95% CI] / same-lap pairs / Q single:**
+
+  | | R | Q | R clean air |
+  |---|---|---|---|
+  | M4 fine-tuned (pretrained trunk, B13 recipe, lr 5e-4) | 0.915 [0.899, 0.929] / 0.975 | 0.837 | 0.913 |
+  | M4 probe (C2 on the frozen 128-d pooled trunk) | 0.690 [0.674, 0.705] / 0.861 | 0.622 | 0.688 |
+  | M1 from scratch (E03, 3 seeds) | 0.932 ± 0.002 / 0.987 | 0.863 | 0.931 |
+
+  - With every label available, pretraining doesn't help: fine-tuning ends 1.7 points below the CNN
+    trained from scratch, at one seed.
+  - Fold 0's fine-tune stopped after 3 epochs with its best at epoch 1 (validation 0.888, against
+    0.92–0.95 in folds 1–4). That's the same early-stopping rule as every model (patience 2), so it
+    stays, but it pulls the mean down.
+  - The frozen trunk alone carries real driver information without ever seeing a label (0.690, 0.86 on
+    same-lap pairs), but far less than supervised training. λ = 1e-5 in every fold, picked on validation.
+  - Whether pretraining helps when labels are scarce is E12's question (T15). That code is ready and
+    queued in `runs/chain_e12.sh`, after the RNN extras.
+- **Pilot:** fine-tuned 0.927 (the pilot CNN gets 0.924), probe 0.747.

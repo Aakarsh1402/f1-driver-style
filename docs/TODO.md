@@ -102,7 +102,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T11 | Q2: unseen circuit and future season (E16) | light + chain | — | ~1.5 h | done | 11–12 Nov: R single M1 0.871 on T2a against 0.953 for T1 on the same laps, C2 0.751 against 0.826 (15 pair-seasons); the GRU's E16 runs in `chain_rnn_extra` |
 | T12 | Q3: first-time pairings, pair transfer, stayers (E17–E19) | light + chain | — | ~1 h | done | full run 11 Nov (M1 31 min); E17 R single M1 0.750 full / 0.658 car-agnostic, C2 0.694 / 0.664 (T1 bound 0.908); E18 RUS–ANT 0.191; E19 stayers 0.806 vs 0.854; macro-F1 added by `--rescore` (decisions 11 Nov) |
 | T13 | The 2026 lap table, the 2026 reset (E25), and VER–HAD | light + chain | T01, T12 | ~2.5 h | todo | spec: PLAN P1.5, P8.3 |
-| T14 | Q5: masked-reconstruction pretraining (E11) | chain | — | ~5 h | todo | spec: PLAN P7.1 |
+| T14 | Q5: masked-reconstruction pretraining (E11) | chain | — | ~5 h | done | 12 Nov: loss falls in every fold (0.44 → 0.34); R single M4 fine-tuned 0.915, probe 0.690 (CNN from scratch 0.932); pretraining doesn't help at full data |
 | T15 | Q5: learning curves (E12) | chain | T14 | ~7 h | todo | spec: PLAN P7.2 |
 | T16 | Q4: integrated gradients and track maps (E20) | chain | — | ~2–3 h | todo | spec: PLAN P9.1 |
 | T17 | Q4: single-zone accuracy, readable differences, agreement (E21, E22, F3); the zone-feature figure | light | T16 | 3–4 h | doing (A) | E21 done 12 Nov (median single-zone accuracy 0.716; readable differences table); F24 drawn; E22, F3 wait for T16 |
