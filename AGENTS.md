@@ -18,7 +18,7 @@
    in commits; never use --author / --trailer / GIT_AUTHOR_* overrides or --no-verify. If the
    commit-msg hook rejects a commit, fix the message. Subject: imperative, <= 70 chars, names the
    task (e.g. "Add 2.3 braking-zone detection ..."). Body: wrapped at 80 columns, explains why.
-   After every commit, push at once: `git pull --rebase origin main`, both test files,
+   After every commit, push at once: `git pull --rebase origin main`, every test file in `tests/`,
    `git push origin main`. Work on main only: no branches, no pull requests.
 6. Never commit data/, runs/, *.npz, *.npy, *.pt, FastF1 caches or notebook outputs over 1 MB.
    Never keep anything you need in /tmp (it is wiped on reboot).

@@ -8,7 +8,7 @@ row whose Needs are done. Implement it, run it, commit and push.
 Git, from 9 Nov (TA and professor confirmed at the mid-eval that commit history doesn't count):
 - No limit on commits per day, and all work may come from one laptop. The SMAI-wide rule that commits
   should look spread over days applies to the assignments, not to this project.
-- **Every commit is pushed at once:** `git pull --rebase origin main`, both test files, then
+- **Every commit is pushed at once:** `git pull --rebase origin main`, every test file in `tests/`, then
   `git push origin main`. A failed push is fixed before anything else.
 - Work on `main` only: no branches, no pull requests.
 - The authorship rules in AGENTS.md rule 5 are unchanged (no AI trailers of any kind).

@@ -1174,3 +1174,36 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
     table and pair list (157 rows against 159); the probe's code isn't in the repo.
   - No tolerance is stated for this reference, and the finding it was quoted for (warping hurts)
     reproduces, so I ran the full data.
+
+## 2026-11-12: three corrections and one question for the humans (morning check)
+- **E11: no gain, not worse.** Per fold, M4 fine-tuned minus E03 seed 0 is −0.057, −0.001, +0.008, −0.012,
+  +0.002 (R single, from the prediction files).
+  - The whole 1.7-point gap is fold 0, whose fine-tune stopped at epoch 3 with its best at epoch 1.
+  - Folds 1–4 are level with the CNN trained from scratch.
+  - So the report says pretraining brings no gain at full data, not that it hurts.
+- **The misaligned zone windows (E21 entry) aren't just noise.** They shift a whole driver's grid for one
+  race, which is systematic for that pair at that race.
+  - E03 gets 0.971 on HAM–RUS at 2023 Zandvoort, against a median of 0.94 over their other circuits. A
+    shifted RUS may be easier to tell from HAM, so the misalignment could inflate accuracy there.
+  - At 2020_01_R, 15 of about 20 drivers are flagged. That points at that session's zone positions or field
+    median, not the drivers.
+  - Still open: check the raw distance alignment for both sessions (B3b) before T26.
+- **Cost rows measured with other jobs running.** E11's `pre_sec_per_epoch` (178–267 s) and the fine-tunes'
+  `sec_per_epoch` were measured while E15, E21 and E27 ran at 1–2 threads beside them. T21's cost table
+  (E24) should re-time E11's pretraining on a quiet laptop.
+  - From now on nothing runs beside the no-stem LSTM and the GRU, because the no-stem decision rests on
+    their time per epoch.
+- **For Aakarsh and Neel: E12's step budget.**
+  - E12 trains M1 and M4-ft with the same recipe at every k (≤ 15 epochs, patience 2). At k = 10 an epoch
+    is a handful of batches of 256, so the CNN gets at most ~100 gradient steps, against ~380 per epoch on
+    the full set. C2 and the probe are fitted to convergence at every k.
+  - The curves' crossing point could then measure the step budget, not data efficiency.
+  - `runs/chain_e12.sh` now runs only the pilot (after the RNN extras). Its `E12_folds.csv` will show
+    whether the small-k CNNs stop within a few epochs or hit 15 still improving.
+  - **Proposal**, if they do: give every k the same number of gradient steps (e.g. as many epochs as
+    E03's full-data best epoch × 97k / n_train, capped), still with early stopping on the full validation
+    set.
+  - Deciding this changes P7.2's recipe, so it's for the humans (AGENTS rule 1). The full E12 run waits
+    for it.
+- **There are three test files now** (`tests/test_dtw.py` since 0bde08f). AGENTS.md rule 5 and CLAUDE.md
+  said "both test files"; both now say every file in `tests/`.
