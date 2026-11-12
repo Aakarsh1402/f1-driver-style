@@ -96,7 +96,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T05 | RNN tuning on fold 0 | chain | T04 | ~5 h | done | lr 2e-3, h 64 for both; `last` −3 pts; 12 Nov: the GRU is the main RNN (5-fold validation mean); the no-stem LSTM's 5 folds give R single 0.939 (stem-4 0.935, GRU 0.943), validation 0.943 against 0.942, at 3.8× the time (decisions 12 Nov) |
 | T06 | LSTM and GRU on unseen circuits; the Transformer without its 25-lap cap; T03b's two CNN runs | chain | T05, T03b | ~11 h | done | R single GRU 0.943, LSTM 0.935 (CNN 0.932, 3 seeds); uncapped M2 0.912 (capped 0.899); CNN + pace 0.937, + corner features 0.939; E05/E06 and Table 1 list every E04 row (11 Nov) |
 | T07 | The "right type of Transformer" | light (chain if built) | T00 answer, T06 | 1 h (+ ~5 h) | todo | |
-| T08 | Lap weather table, wet-clean laps, the condition label | light | T01 | 2–3 h | todo | |
+| T08 | Lap weather table, wet-clean laps, the condition label | light | T01 | 2–3 h | done | 12 Nov: 5,737 wet-clean wet laps (2,593 clean); 2019 GER, CAN 2024, GBR 2025 R go from 0 to 258 / 355 / 250; condition = compound; tertile edges 30.5 / 38.5 °C (decisions 12 Nov) |
 | T09 | Weather-stratified classifiers, routed by the known condition (E30) | light + chain | T08 | ~4 h | todo | |
 | T10 | Track-temperature strata for dry laps (E31) | chain | T09 | ~2 h | todo | feedback 3 said "rain etc."; dropped only if the TA says rain alone was meant |
 | T11 | Q2: unseen circuit and future season (E16) | light + chain | — | ~1.5 h | done | 11–12 Nov: R single M1 0.871 on T2a against 0.953 for T1 on the same laps, C2 0.751 against 0.826 (15 pair-seasons); GRU 0.861 against 0.957 (12 Nov) |

@@ -1425,3 +1425,46 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
   corners, 11 and 13 calls), and their extras took 6 calls each.
 - The remaining 44 sessions run in `runs/fetch2026_chain.sh` (telemetry, then extras, about 2.5 h), under
   the sign-in that's active until about 16 Nov.
+
+## 2026-11-12: T08, lap weather, wet-clean laps and the condition label
+- Code: `f1style/wet.py`, `scripts/02_weather.py`, `tests/test_wet.py`. The full run took 30 s, 18:48–18:49,
+  with E12 running beside it. It writes only new files in `data/processed/`: `lap_weather.csv.gz`,
+  `wet_laps.csv.gz`, `session_weather.csv`, `zone_features_wet.csv.gz` with `X_zone_wet.npy`, and
+  `WEATHER_INFO.json`. `laps.csv.gz`, the zone files and `BUILD_INFO.json` are untouched.
+- **Gates, checked in the script before anything is written:**
+  - re-deriving §3.3's flags from the raw pkl laps reproduces `clean` on all 181,865 rows;
+  - every clean lap is wet-clean;
+  - in single-tyre-class sessions, `wet_clean == clean` and `push_k_wet == push_k`;
+  - the zone features of 30 clean laps, recomputed by the new path, equal their `zone_features.csv.gz` rows
+    exactly.
+- **The card's checks:**
+  - wet relaxed laps 9,705 (R 6,709, Q 2,418, S 578), as measured before;
+  - wet-clean wet laps 5,737, between 2,593 (clean today) and 9,705. Wet-clean adds 3,144 laps, all on
+    inters or wets. No slick lap is wet-clean without being clean;
+  - 2019 German GP R 0 → 258, Canada 2024 R 0 → 355, Silverstone 2025 R 0 → 250. São Paulo 2024 (652) and
+    Turkey 2020 (325) don't change, since they were wet all race;
+  - rain = True on 35.8% of inter/wet laps and 2.3% of slick laps (3,922 slick laps in the rain);
+  - sessions with no weather: 0. Laps with no weather: 53, all in 2020_01_R, the race whose car-data clock
+    drifts (grid check, same day).
+- **Rules, as decided here:**
+  - **Condition label (TA question 4):** `wet` if the compound is INTERMEDIATE or WET, else `dry`. A slick
+    lap in the rain stays `dry`, because the car is on dry tyres.
+    - The rain flag is a weak proxy for a wet track. Inters run on a wet track after the rain has stopped,
+      which is why only 36% of inter laps see a rain sample.
+    - The clocks do line up: at Canada 2024 the rain samples sit on laps 0–9, which are all on inters, and
+      at Silverstone 2024 every inter lap has rain.
+  - **Missing or UNKNOWN compound** (735 laps): treated as slick, so §3.3 judges them as before. 88 of them
+    are in sessions with wet laps (2022_07_R 32, 2025_13_R 53, and 3 in two Q sessions).
+  - **Weather window:** the samples inside [t_start, t_end]. If none falls inside, which happens on 0.1% of
+    laps (median age 12 s), the last earlier sample is used, but only if it's at most 180 s old; otherwise
+    the lap gets NaN. 15 feeds end before the last lap, by at most 38 s.
+  - **wet_clean's length check:** §3.3 step 5 is left as built. Its median comes from the clean laps, and a
+    wet lap is as long as a dry one, so every relaxed lap already passed it.
+  - **Temperature strata (T10):** each session's median track temperature over the samples inside its laps'
+    span. The tertile edges over all 367 sessions, label-free, are **30.5 °C and 38.5 °C** (cool 122, mid
+    118, hot 127 sessions; the medians run from 12.5 to 59.7 °C).
+- **Why §3.3 throws the rain away:** `best` is the session's fastest lap, which in a drying race is on
+  slicks. 107% of a slick lap is quicker than almost any inter lap, so nearly every wet lap fails `slow`.
+  With `best` per tyre class, an inter lap is compared with the best inter lap.
+- **Why the label isn't leakage:** the compound is in the timing data and the weather feed is the same for
+  every car. Both are known while the lap is driven, at test time too, and neither says who the driver is.
