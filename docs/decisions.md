@@ -1207,3 +1207,28 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
     for it.
 - **There are three test files now** (`tests/test_dtw.py` since 0bde08f). AGENTS.md rule 5 and CLAUDE.md
   said "both test files"; both now say every file in `tests/`.
+
+## 2026-11-12: T01 can run now; its measuring run, and the session results added to it
+- **Sign-in.** Aakarsh signed in with `python -m fastf1 auth f1tv --authenticate --method password`, in
+  his own terminal, so the password never went through an agent. The password method sends it straight to
+  F1's own login (`id.formula1.com`); the browser method goes through a page run by the FastF1 developers,
+  so we don't use it. Only the token is kept, in `~/.local/share/fastf1/f1auth_token.json` (mode 600,
+  outside the repo, about four days). `--status` says the subscription is active.
+- **Measuring run** (`01_download.py --what extra --quick`): 3 of 3 sessions ok, **6 calls each** (the
+  failed tries of 11 Nov cost 10).
+  - All three have `Rainfall` and `TrackTemp`. There's one weather row a minute (111, 72 and 75 rows)
+    and 55, 24 and 53 race-control messages.
+  - So the full fetch is about 369 × 6 ≈ 2,200 calls, about 6.5 h at 350 calls an hour.
+- **Added: the session results.** `Session.load` always fetches them, whatever the flags, and P1.2 didn't
+  keep them. So `fetch_extra` now saves `results` in the same `_wx.pkl`: grid position, finishing
+  position, status (finished, or the retirement reason), Q1–Q3 times and points, 20 rows a session.
+  - The measuring run above already included them and still cost 6 calls each, so they're free.
+  - `wx_manifest.csv` gets an `n_results` column.
+- **For T08: `rained` is loose.** It means any `Rainfall` sample in the session's weather, and the weather
+  covers more than the laps.
+  - 2018_01_R comes out `rained=True` because of 5 samples in minutes 107–111 of the feed, after the
+    race. Every lap was on slicks.
+  - So T08's wet label must use the rain samples inside each lap's time window, not this flag.
+- **Load.** The fetch runs beside the LSTM all_stem1 run (and later the GRU E16 run). It spends most of
+  its time waiting for the call budget, and it uses at most one core of 22, so it shouldn't move their
+  seconds per epoch much. Those cost rows are flagged as measured with the fetch running all the same.

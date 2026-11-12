@@ -87,7 +87,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | # | Item | Kind | Needs | Est. | Status | Note |
 |---|---|---|---|---|---|---|
 | T00 | Send the TA the questions in §2 | human | — | 10 min | todo | |
-| T01 | Fetch weather and race-control messages (2018–25), then the 2026 sessions | fetch | — | ~7 h in background | blocked | F1's API needs an F1TV Access sign-in since Oct 2026 (decisions 11 Nov); Aakarsh signs in ~12 Nov; fetch code written, kept in `git stash` ("T01 fetch code") and `runs/T01_fetch_code.patch` until it has run |
+| T01 | Fetch weather and race-control messages (2018–25), then the 2026 sessions | fetch | — | ~7 h in background | doing | 12 Nov: signed in; measuring run 3/3 ok at 6 calls a session, and the session results now come in the same pass at no extra cost (decisions 12 Nov); the weather/messages fetch of all 369 sessions runs (~6.5 h); the 2026 options are next |
 | T02 | Macro-F1 in the evaluator, for every summary row | light | — | 1–2 h | done | C0 0.501, C1-LR 0.872, M1 0.930; single and pairs unchanged (11 Nov) |
 | T03 | The pace baseline explained: per-pair table, pace gap, two stronger pace baselines | light | T02 | 2 h | done | 11 Nov: `E01_pace.md`, F22; R single C0 pace3 0.540, pace_adj 0.538 (lap time 0.520); the facts reproduce, the gap IQR is 0.06–0.28 s (decisions 11 Nov) |
 | T03b | Fill the blank cells of the controls figure and table (V4, tables.md Table 2): code, quick, pilot | light | T03 | 2–3 h | done | 11 Nov: grid1024 / grid200 C1-LR 0.872 / 0.854, C2 0.839 / 0.820; C2 lap time 0.527; CNN + pace 0.937, + corner features 0.939; V4 and Table 2 rebuilt, every cell a number or n/a |

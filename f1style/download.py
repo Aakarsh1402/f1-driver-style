@@ -78,6 +78,47 @@ def fetch_one(year, rnd, ses, raw_dir):
     print(json.dumps(dict(out, calls=calls[0])))
 
 
+def fetch_extra(year, rnd, ses, raw_dir):
+    """T01: fetch one session's weather and race-control messages into raw_dir as {stem}_wx.pkl and print one
+    JSON status line. P1.2 loaded with weather=False, messages=False, so these are new. The session results (grid,
+    finishing position, status, Q1-Q3 times) are saved too: load() fetches them anyway, so they cost no extra calls,
+    and P1.2 didn't keep them. Same set-up as fetch_one: a fresh cache, its own call counter, IPv4 only."""
+    import fastf1
+    import fastf1.req as req
+    import urllib3.util.connection
+    urllib3.util.connection.HAS_IPV6 = False
+    cache = tempfile.mkdtemp(prefix="ff1_")
+    fastf1.Cache.enable_cache(cache); fastf1.set_log_level("ERROR")
+    calls = [0]; orig = req._SessionWithRateLimiting.send
+    def send(self, r, **kw):
+        calls[0] += 1
+        return orig(self, r, **kw)
+    req._SessionWithRateLimiting.send = send
+    stem = f"{raw_dir}/{year}_{rnd:02d}_{ses}_wx"
+    try:
+        s = fastf1.get_session(year, rnd, ses); s.load(laps=False, telemetry=False, weather=True, messages=True)
+        got = {}
+        for k, attr in (("weather", "weather_data"), ("messages", "race_control_messages"), ("results", "results")):
+            try:
+                got[k] = pd.DataFrame(getattr(s, attr))  # a plain DataFrame, so reading it back needs no fastf1
+            except Exception:                            # DataNotLoadedError when the API has none
+                got[k] = None
+        n_w, n_m = [0 if got[k] is None else len(got[k]) for k in ("weather", "messages")]
+        if n_w == 0 and n_m == 0:
+            raise RuntimeError("no weather and no messages")
+        with open(stem + ".pkl.tmp", "wb") as f:
+            pickle.dump(dict(got, year=year, round=rnd, session=ses), f)
+        os.replace(stem + ".pkl.tmp", stem + ".pkl")
+        w = got["weather"]
+        out = dict(status="ok", n_weather=n_w, n_messages=n_m, n_results=0 if got["results"] is None else len(got["results"]),
+                   has_rain_col=bool(w is not None and "Rainfall" in w), has_track_temp=bool(w is not None and "TrackTemp" in w),
+                   rained=bool(w is not None and "Rainfall" in w and w.Rainfall.astype(bool).any()))
+    except Exception as e:
+        out = dict(status=f"failed:{type(e).__name__}", error=str(e)[:200])
+    shutil.rmtree(cache, ignore_errors=True)
+    print(json.dumps(dict(out, calls=calls[0])))
+
+
 def wait_for_budget(ledger, budget=350, worst_case=22):
     while True:
         led = pd.read_csv(ledger) if os.path.exists(ledger) else pd.DataFrame(columns=["t", "calls"])
@@ -162,6 +203,59 @@ def run(machines=("A",), budget=350, quick=False):
         LOCK.unlink(missing_ok=True)
 
 
-if __name__ == "__main__" and len(sys.argv) == 5 and sys.argv[1] == "one":
+WX_MANIFEST = DATA / "wx_manifest.csv"
+WX_COLUMNS = ["stem", "status", "calls", "n_weather", "n_messages", "n_results", "has_rain_col", "has_track_temp",
+              "rained", "fetched_at", "error"]
+QUICK_EXTRA = ["2018_01_R", "2021_10_S", "2025_01_Q"]   # T01's measuring set: an old race, a sprint, a recent Q
+
+
+def run_extra(budget=350, quick=False):
+    """T01: weather and race-control messages for every `ok` session of data/manifest.csv, one child per session,
+    paced on the same ledger and budget as run(). A stem that already has its _wx.pkl is skipped, so a rerun
+    resumes. Outcomes go to data/wx_manifest.csv; data/manifest.csv is never touched (D1 is part of the contract)."""
+    if budget > MAX_BUDGET:
+        raise ValueError(f"budget must stay at or below {MAX_BUDGET} calls/hour")
+    _take_lock()
+    try:
+        for tmp in RAW.glob("*.tmp"):
+            tmp.unlink()
+        m = mf.load_manifest()
+        m = m[m.status == "ok"]
+        todo = [(int(y), int(r), s) for y, r, s in zip(m.year, m.rnd, m.ses)]
+        if quick:
+            todo = [t for t in todo if f"{t[0]}_{t[1]:02d}_{t[2]}" in QUICK_EXTRA]
+        todo = [t for t in todo if not (RAW / f"{t[0]}_{t[1]:02d}_{t[2]}_wx.pkl").exists()]
+        wx = pd.read_csv(WX_MANIFEST, dtype=str) if WX_MANIFEST.exists() else pd.DataFrame(columns=WX_COLUMNS)
+        print(f"{len(todo)} sessions to fetch (weather + messages), budget {budget} calls/hour", flush=True)
+        t_start = time.time()
+        for n, (y, rnd, ses) in enumerate(todo, 1):
+            while True:
+                wait_for_network()
+                wait_for_budget(LEDGER, budget)
+                t0 = time.time()
+                try:
+                    p = subprocess.run([sys.executable, "-m", "f1style.download", "extra", str(y), str(rnd), ses],
+                                       cwd=ROOT, timeout=900, capture_output=True, text=True)
+                    lines = p.stdout.strip().splitlines()
+                    out = json.loads(lines[-1]) if lines else dict(status="failed:child_crash", calls=22, error=p.stderr[-200:])
+                except subprocess.TimeoutExpired:
+                    out = dict(status="failed:timeout", calls=22)
+                led = pd.DataFrame({"t": [time.time()], "calls": [out.get("calls", 22)]})
+                led.to_csv(LEDGER, mode="a", header=not LEDGER.exists(), index=False)
+                if out["status"] == "ok" or online():
+                    break                                # a real failure; if the network dropped, try again
+            stem = f"{y}_{rnd:02d}_{ses}"
+            row = {c: out.get(c) for c in WX_COLUMNS} | dict(stem=stem, fetched_at=time.strftime("%Y-%m-%d %H:%M:%S"))
+            wx = pd.concat([wx[wx.stem != stem], pd.DataFrame([row])], ignore_index=True)[WX_COLUMNS]
+            mf.save_manifest(wx, WX_MANIFEST)
+            print(f"[{n}/{len(todo)}] {stem} {out['status']} weather={out.get('n_weather')} "
+                  f"messages={out.get('n_messages')} rained={out.get('rained')} calls={out.get('calls')} "
+                  f"{time.time() - t0:.0f}s | elapsed {(time.time() - t_start) / 60:.0f} min {out.get('error', '')[:80]}",
+                  flush=True)
+    finally:
+        LOCK.unlink(missing_ok=True)
+
+
+if __name__ == "__main__" and len(sys.argv) == 5 and sys.argv[1] in ("one", "extra"):
     RAW.mkdir(parents=True, exist_ok=True)
-    fetch_one(int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], str(RAW))
+    (fetch_one if sys.argv[1] == "one" else fetch_extra)(int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], str(RAW))
