@@ -1578,3 +1578,45 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
     (+1.01 s, 0.660) and GAS–VER 2019 (+0.88 s, 0.635) in T1. LAW–VER 2026 (+0.93 s) reaches 0.672, and 0.842
     with pace_adj.
   - The pairs with small gaps sit at 0.47–0.58 for C0, as in T1.
+
+## 2026-11-12: T18 (E29), consistency, pace and a per-lap risk index
+- Code: `f1style/risk.py` and `70_questions.py --exp E29`. The full run takes 94 s and writes
+  `data/processed/lap_risk.csv.gz` (C, K and risk for all 151,100 clean laps), `results/tables/E29.md`,
+  `E29_pole_laps.md` and `E29_team_sessions.csv`, and figures F16 and F17.
+- **Questions 1 and 2** (faster = the lower median clean-air clean lap time in the team-session; ties left
+  out of the shares; sign test over pair-seasons):
+  - **sd_lap:** the faster driver is the steadier one in 45 of 81 pair-seasons (p = 0.37), ρ = 0.02
+    [−0.04, 0.08]. So faster isn't more consistent in lap time.
+  - **sd_corner:** 51 of 85 (p = 0.08), ρ = 0.06 [−0.01, 0.13]. At most a weak lean.
+  - **K:** 35 of 82 (p = 0.22). 1,312 of the 2,780 team-sessions are ties, mostly both drivers at 0, so they
+    were left out of the shares. The first run counted ties as "not lower" and showed a spurious 0.25 share.
+  - **risk and C:** the faster driver has the higher value in 75 of 91 and 82 of 88 pair-seasons (p < 0.001),
+    ρ −0.29 and −0.34. C is partly pace by construction (later braking and more apex speed are faster), as
+    P11.2 says, which is why C, K and risk are all kept and reported.
+- **Validation:**
+  - **Track limits**, from the messages of every session (T18's change):
+    - 2,563 deletion messages; 2,518 matched to a lap by driver and lap time; 2,199 of those laps are in the
+      lap table.
+    - **1,603 of them are clean laps.** §3.3's `deleted` flag reads FastF1's `Deleted` column, which FastF1
+      fills from the race-control messages, and P1.2 loaded sessions with `messages=False`. So the flag
+      rarely fired, and laps deleted for track limits sit in the clean set: 237 of 11,563 clean Q laps
+      (2%), and 1,366 in R and S.
+    - That's a known limitation now. AGENTS rule 1 keeps the lap filters frozen, so it's recorded, not
+      changed. Any future rebuild should load messages, or use these matches.
+  - **The test as specified fails:** within the same driver and Q session, a deleted lap has the higher risk
+    with AUC 0.307 [0.245, 0.372], and 0.396 in R and S.
+    - The reason is that most deleted laps that aren't clean are abandoned: in Q their median lap time is
+      1.18 of the driver's best, since the driver knows the lap is gone, so their C is low.
+    - The deleted laps driven at pace (clean) are no different: AUC of risk 0.497 [0.438, 0.550] in Q,
+      0.437 in R and S. The race ones have a slightly lower C.
+    - So the risk index doesn't pick out track-limit laps. The report says so.
+  - **Pole laps:** the median pole lap ranks 5th of 18 Q3 clean laps by risk (168 sessions). The riskiest is
+    VER at Canada 2023 (a wet Q).
+- **Line margin: dropped**, after the check P11.2 asks for. One driver's lateral scatter along the longest
+  straight was 0.22 m at Bahrain 2024 and 0.03 m at Monza 2023, but 1.08 m at Silverstone 2023 and 4.4 m at
+  Spa 2022.
+  - The 0.03 m is too small to be real driving lines. It suggests the position feed is snapped to a track
+    model, so the data can't resolve a line to about 1 m.
+  - On the curved straights, a straight-line fit can't separate the line from the curvature.
+- F17 (C against K per driver, ≥ 1,000 clean laps): VER is highest on both; LEC and HAM have a high C with
+  few corrections; ALO and GRO have the most corrections.

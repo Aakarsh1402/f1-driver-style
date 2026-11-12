@@ -6,6 +6,7 @@ drift, within a season, across years, and is a driver more like their own other 
     python scripts/70_questions.py --exp E28                 (full data)
     python scripts/70_questions.py --exp E28 --quick         (fold 0, 50 draws, output discarded)
     python scripts/70_questions.py --exp E27 [--subset pilot | --quick]   (Q6, P11.3: style drift; after E28)
+    python scripts/70_questions.py --exp E29 [--subset pilot | --quick]   (Q8, P11.2: consistency, pace, risk)
 
 E28 takes every pair that shares >= 2 seasons and measures each of its pair-seasons three ways:
   1. fixed-budget accuracy: C1-LR on centred STYLE with the T1 folds, but 250 training laps per driver per fold;
@@ -30,7 +31,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt                                               # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from f1style import evaluate as ev, laps as lp, splits                        # noqa: E402
+from f1style import evaluate as ev, laps as lp, risk, splits, wet, zones as zn   # noqa: E402
 from f1style.classical import centre, fit_pair_models                         # noqa: E402
 from f1style.features import STYLE                                            # noqa: E402
 from f1style.paths import proc, results                                       # noqa: E402
@@ -41,7 +42,7 @@ NEW_MATE = [("HAM", "BOT", 2021, "RUS", 2022), ("NOR", "RIC", 2022, "PIA", 2023)
             ("SAI", "LEC", 2024, "ALB", 2025), ("VER", "PER", 2024, "TSU", 2025)]
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--exp", nargs="+", choices=["E27", "E28"], required=True)
+ap.add_argument("--exp", nargs="+", choices=["E27", "E28", "E29"], required=True)
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="fold 0 only, 50 bootstrap draws, output discarded")
 ap.add_argument("--seed", type=int, default=0)
@@ -406,6 +407,216 @@ def e27():
     print(f"wrote {path}, F18-F20 ({time.time() - t0:.0f} s){' (quick: output discarded)' if args.quick else ''}")
 
 
+# ---------------------------------------------------------------- E29: consistency, pace and a per-lap risk index
+
+def lap_risk():
+    """C, K and risk for every clean lap, and for the laps deleted for track limits that aren't clean (they only feed
+    the validation). Their zone features come from the session's own zones (T08's path); the clean laps are the
+    reference for C's percentiles, K's typical lifts and the z-scores."""
+    sessions = laps.session_id.unique()[:3] if args.quick else laps.session_id.unique()
+    L = laps[laps.session_id.isin(sessions)]
+    tl, n_msg, n_hit = risk.track_limit_laps(L)
+    tl = [u for u in tl if u in set(L.lap_uid)]
+    zf = zn.load_zone_features(proc(args.subset)); zf = zf[zf.lap_uid.isin(set(L.lap_uid[L.clean]))]
+    extra = L[L.lap_uid.isin(tl) & ~L.clean]
+    zf_x, _ = wet.zone_features_for(extra, zn.load_zones(proc(args.subset)))
+    C = risk.commitment(pd.concat([zf, zf_x], ignore_index=True), zf, laps)
+    rows = np.flatnonzero((laps.session_id.isin(sessions) & (laps.clean | laps.lap_uid.isin(tl))).to_numpy())
+    K = risk.corrections(laps, lp.load_X(proc(args.subset)), rows)
+    d = laps.iloc[rows][["lap_uid", "session_id", "team_session", "pair_season", "driver", "ses", "clean", "lap_time_s",
+                         "clean_air", "t_end"]].copy()
+    d["C"] = d.lap_uid.map(C).to_numpy(); d["K"] = K.reindex(rows).to_numpy()
+    d = risk.risk_index(d, d.clean.to_numpy())
+    d["track_limits"] = d.lap_uid.isin(tl)
+    return d, dict(messages=n_msg, matched=n_hit, laps=len(tl), clean=int(d.track_limits[d.clean].sum()),
+                   not_clean=len(extra))
+
+
+def pooled_auc(d, n_boot, col="risk", full_pace=False):
+    """Within (session, driver): P(a lap deleted for track limits has a higher `col` than a kept clean lap), ties
+    half, pooled over groups, with a bootstrap CI over sessions. full_pace: only the deleted laps that are clean, i.e.
+    driven to the end at pace (in Q a driver usually abandons a lap once it is deleted)."""
+    W = {}
+    for (sid, _), g in d.groupby(["session_id", "driver"]):
+        dele = g.track_limits & (g.clean if full_pace else True)
+        a, b = g[col][dele].to_numpy(), g[col][g.clean & ~g.track_limits].to_numpy()
+        if len(a) and len(b):
+            w = (a[:, None] > b[None]).sum() + 0.5 * (a[:, None] == b[None]).sum()
+            W.setdefault(sid, [0.0, 0])
+            W[sid][0] += w; W[sid][1] += a.size * b.size
+    if not W:
+        return np.nan, np.nan, np.nan, 0, 0
+    w, n = np.array([v[0] for v in W.values()]), np.array([v[1] for v in W.values()])
+    B = rng.multinomial(len(w), np.ones(len(w)) / len(w), size=n_boot)
+    boot = (B @ w) / (B @ n)
+    return w.sum() / n.sum(), *np.percentile(boot, [2.5, 97.5]), len(w), int(n.sum())
+
+
+def faster_tests(T, col, n_boot):
+    """Per team-session: does the faster driver (lower median clean-air clean lap time) have the lower `col`? The
+    share per pair-season, a sign test over pair-seasons, and Spearman of (A - B pace gap, A - B col gap) over
+    team-sessions with a bootstrap over pair-seasons."""
+    from scipy.stats import spearmanr
+    t = T.dropna(subset=[f"{col}_A", f"{col}_B", "pace_A", "pace_B"])
+    fast_lower = np.where(t.pace_A < t.pace_B, t[f"{col}_A"] < t[f"{col}_B"], t[f"{col}_B"] < t[f"{col}_A"])
+    tie = t[f"{col}_A"].to_numpy() == t[f"{col}_B"].to_numpy()      # K is 0 for both drivers in many team-sessions
+    share = pd.Series(np.where(tie, np.nan, fast_lower), index=t.index).groupby(t.pair_season).mean().dropna()
+    k, n = int((share > 0.5).sum()), int((share != 0.5).sum())
+    gp, gc = (t.pace_A - t.pace_B).to_numpy(), (t[f"{col}_A"] - t[f"{col}_B"]).to_numpy()
+    rho = spearmanr(gp, gc).statistic if len(t) > 2 else np.nan
+    ps = t.pair_season.to_numpy(); u = np.unique(ps); idx = {p: np.flatnonzero(ps == p) for p in u}; boot = []
+    for _ in range(n_boot):
+        r = np.concatenate([idx[p] for p in rng.choice(u, len(u))])
+        boot.append(spearmanr(gp[r], gc[r]).statistic)
+    lo, hi = np.nanpercentile(boot, [2.5, 97.5]) if len(t) > 2 else (np.nan, np.nan)
+    return dict(measure=col, team_sessions=len(t), ties=int(tie.sum()), pair_seasons=len(share), share_mean=float(share.mean()),
+                faster_lower_in=f"{k} of {n}", sign_p=binomtest(k, n, 0.5).pvalue if n else np.nan,
+                spearman=rho, rho_lo=lo, rho_hi=hi)
+
+
+def team_table(d, cons, sessions):
+    """One row per team-session of the given session types with a scorable pair: each driver's pace (median clean-air
+    clean lap time), sd_lap, sd_corner and mean C, K, risk; A = the pair's first name."""
+    c = d[d.clean & d.ses.isin(sessions) & d.pair_season.notna()]
+    per = c.groupby(["team_session", "pair_season", "driver"]).agg(C=("C", "mean"), K=("K", "mean"), risk=("risk", "mean"))
+    per["pace"] = c[c.clean_air.astype(bool)].groupby(["team_session", "pair_season", "driver"]).lap_time_s.median()
+    per = per.reset_index().assign(session_id=lambda x: x.team_session.str.rsplit("_", n=1).str[0])
+    per = per.join(cons, on=["session_id", "driver"])
+    per["side"] = np.where(per.driver == per.pair_season.str.split("_").str[2], "A", "B")
+    W = per.pivot_table(index=["team_session", "pair_season"], columns="side",
+                        values=["pace", "sd_lap", "sd_corner", "C", "K", "risk"])
+    W.columns = [f"{a}_{b}" for a, b in W.columns]
+    return W.reset_index()
+
+
+def plot_f16(T, path):
+    st = plots_style()
+    fig, axes = plt.subplots(1, 2, figsize=(13.33, 6), constrained_layout=True)
+    for ax, col, name in zip(axes, ["sd_lap", "sd_corner"], ["lap-time consistency gap, sd_lap A − B (s)",
+                                                              "corner consistency gap, sd_corner A − B"]):
+        t = T.dropna(subset=[f"{col}_A", f"{col}_B", "pace_A", "pace_B"])
+        ax.plot(t.pace_A - t.pace_B, t[f"{col}_A"] - t[f"{col}_B"], "o", ms=4, alpha=0.5, color="#1baf7a", mec="none")
+        ax.axhline(0, color="#c3c2b7", lw=0.8); ax.axvline(0, color="#c3c2b7", lw=0.8)
+        ax.set_xlabel("pace gap, median clean-air lap time A − B (s)"); ax.set_ylabel(name)
+        ax.set_xlim(-2, 2)
+    fig.suptitle("E29: is the faster teammate also the more consistent one? (one dot per team-session, R and S)")
+    path.parent.mkdir(parents=True, exist_ok=True); fig.savefig(path, dpi=150); plt.close(fig)
+
+
+def plot_f17(d, path):
+    st = plots_style()
+    g = d[d.clean].groupby("driver").agg(C=("C", "mean"), K=("K", "mean"), n=("C", "size"))
+    g = g[g.n >= 1000]
+    fig, ax = plt.subplots(figsize=(13.33, 7.5), constrained_layout=True)
+    ax.scatter(g.C, g.K, s=np.sqrt(g.n) * 1.5, color="#2a78d6", alpha=0.6)
+    for drv, r in g.iterrows():
+        ax.annotate(drv, (r.C, r.K), xytext=(4, 3), textcoords="offset points", fontsize=10, color="#52514e")
+    ax.set_xlabel("commitment C (mean percentile of late braking, apex speed, early throttle vs the field)")
+    ax.set_ylabel("corrections K (atypical lifts per lap)")
+    ax.set_title("E29: who commits without corrections? (drivers with >= 1000 clean laps; dot size = laps)")
+    path.parent.mkdir(parents=True, exist_ok=True); fig.savefig(path, dpi=150); plt.close(fig)
+
+
+def md_table(df, floats=3):
+    fmt = lambda v: f"{v:.{floats}f}" if isinstance(v, (float, np.floating)) and np.isfinite(v) else ("–" if isinstance(v, float) else str(v))
+    return ["| " + " | ".join(df.columns) + " |", "|" + "---|" * len(df.columns)] + \
+           ["| " + " | ".join(fmt(v) for v in r) + " |" for r in df.itertuples(index=False)]
+
+
+def plots_style():
+    from f1style import plots
+    return plots.use_style("slide")
+
+
+def e29():
+    t1 = time.time()
+    d, tl = lap_risk()
+    print(f"E29: C, K, risk for {int(d.clean.sum())} clean laps and {tl['not_clean']} track-limit laps that aren't "
+          f"clean ({time.time() - t1:.0f} s); track-limit messages {tl['messages']}, matched {tl['matched']}")
+    d[d.clean][["lap_uid", "C", "K", "risk"]].to_csv((out if args.quick else proc(args.subset)) / "lap_risk.csv.gz",
+                                                     index=False)
+    lc = risk.lap_consistency(laps[laps.session_id.isin(d.session_id.unique())])
+    cc = risk.corner_consistency(laps, zn.load_zone_features(proc(args.subset)))
+    cons = lc[["sd_lap"]].join(cc[["sd_corner"]], how="outer")
+    T_rs, T_all = team_table(d, cons, ["R", "S"]), team_table(d, cons, ["R", "S", "Q"])
+    tests = [faster_tests(T_rs, "sd_lap", draws), faster_tests(T_rs, "sd_corner", draws),
+             faster_tests(T_all, "K", draws), faster_tests(T_all, "risk", draws), faster_tests(T_all, "C", draws)]
+    S = pd.DataFrame(tests)
+    q = d[d.ses == "Q"]; r = d[d.ses.isin(["R", "S"])]
+    auc_q, auc_r = pooled_auc(q, draws), pooled_auc(r, draws)
+    best = d[d.clean].groupby(["session_id", "driver"]).lap_time_s.min()
+    d["rel_time"] = d.lap_time_s / best.reindex(pd.MultiIndex.from_arrays([d.session_id, d.driver])).to_numpy()
+    V = []
+    for name, x in [("Q", d[d.ses == "Q"]), ("R and S", d[d.ses.isin(["R", "S"])])]:
+        for label, tl_mask in [("kept clean laps", x.clean & ~x.track_limits), ("deleted, abandoned (not clean)",
+                               x.track_limits & ~x.clean), ("deleted, at pace (clean)", x.track_limits & x.clean)]:
+            g = x[tl_mask]
+            V.append(dict(sessions=name, laps=label, n=len(g), C=g.C.mean(), K=g.K.mean(), risk=g.risk.mean(),
+                          lap_time_vs_best=g.rel_time.median()))
+        for col in ["risk", "C", "K"]:
+            a = pooled_auc(x, draws, col, full_pace=True)
+            V.append(dict(sessions=name, laps=f"AUC of {col}, deleted at pace against kept", n=a[4], C=np.nan, K=np.nan,
+                          risk=np.nan, lap_time_vs_best=np.nan, auc=a[0], auc_lo=a[1], auc_hi=a[2]))
+    V = pd.DataFrame(V)
+    seg = risk.q_segments(laps)
+    q3 = d[(d.ses == "Q") & d.clean].assign(seg=lambda x: seg.reindex(laps.index[laps.lap_uid.isin(x.lap_uid)]).to_numpy())
+    poles = []
+    for sid, g in q3[q3.seg == 3].groupby("session_id"):
+        p = g.loc[g.lap_time_s.idxmin()]
+        poles.append(dict(session=sid, driver=p.driver, lap_time_s=p.lap_time_s, C=p.C, K=p.K, risk=p.risk,
+                          rank=int((g.risk > p.risk).sum()) + 1, q3_laps=len(g)))
+    poles = pd.DataFrame(poles).sort_values("risk", ascending=False)
+    top = poles.head(10)
+    lines = ["# E29: consistency, pace and a per-lap risk index (Q8, P11.2)", "",
+             f"{'Pilot subset' if args.subset else 'Full data'}{' (quick)' if args.quick else ''}. Per lap (clean R, Q, S): "
+             "C = the mean over its zones of the percentile of late braking, apex speed and early throttle among the "
+             "session's clean laps at that zone; K = atypical lifts on the 1024 grid (>= 80% -> <= 50% -> >= 80% "
+             "throttle within 100 m, brake off, made by < 20% of the session's clean laps within 25 m); risk = "
+             "(z(C) + z(K)) / 2 within the session. Per driver-session (R and S, >= 8 clean-air clean laps): sd_lap = "
+             "1.4826 x MAD of the lap-time residuals after a per-stint fit on tyre age; sd_corner = the driver's SD of "
+             "brake onset, apex speed and throttle-on per zone over the field's, averaged. The line margin was dropped "
+             "(decisions 12 Nov).", "",
+             f"- Laps: {int(d.clean.sum())} clean laps scored; mean C {d.C[d.clean].mean():.3f}, mean K "
+             f"{d.K[d.clean].mean():.3f}, {(d.K[d.clean] > 0).mean():.1%} of clean laps have an atypical lift.",
+             f"- Driver-sessions with sd_lap: {len(lc)}, with sd_corner: {len(cc)}.", "",
+             "## Questions 1 and 2: is the faster teammate steadier, and does it take more risk?", "",
+             "Faster = the lower median clean-air clean lap time in the team-session. `share_mean` = the mean over "
+             "pair-seasons of the share of team-sessions where the faster driver has the lower value (ties left out); the sign test is "
+             "over pair-seasons (share > 0.5 against < 0.5). Spearman: A − B pace gap against A − B measure gap over "
+             "team-sessions, 95% CI from resampling pair-seasons. sd_lap and sd_corner: R and S; K, risk, C: R, S and Q.",
+             ""]
+    lines += md_table(S)
+    lines += ["", "## Validation", "",
+              f"- **Track limits** (T01's race-control messages, every session): {tl['messages']} deletion messages, "
+              f"{tl['matched']} matched to a lap by driver and lap time, {tl['laps']} laps in the lap table; "
+              f"{tl['clean']} of them are clean laps, because §3.3's `deleted` flag came from a column FastF1 fills "
+              "from the messages, which P1.2 didn't load (decisions 12 Nov).",
+              f"- Within the same driver and Q session, a deleted lap has the higher risk with AUC "
+              f"{auc_q[0]:.3f} [{auc_q[1]:.3f}, {auc_q[2]:.3f}] ({auc_q[3]} sessions, {auc_q[4]} lap pairs); in R and S, "
+              f"{auc_r[0]:.3f} [{auc_r[1]:.3f}, {auc_r[2]:.3f}] ({auc_r[3]} sessions). 0.5 = no relation.",
+              f"- **As specified, the test {'fails' if auc_q[0] <= 0.5 else 'passes'} in Q.** Deleted laps that aren't clean "
+              f"are mostly abandoned (in Q a driver knows the lap is gone): their median lap time is "
+              f"{V.lap_time_vs_best[(V.sessions == 'Q') & (V.laps == 'deleted, abandoned (not clean)')].iloc[0]:.3f} of the "
+              f"driver's best, so their C is low. The table splits the deleted laps into abandoned and at-pace (clean) "
+              f"ones, and gives the AUC of risk, C and K for the at-pace ones. K is 0 on most laps, so its AUC sits near "
+              "0.5 even when its mean differs.", ""] + md_table(V.drop(columns=[c for c in ["auc", "auc_lo", "auc_hi"]
+              if c not in V]).fillna(np.nan)) + ["",
+              f"- **Pole laps:** Q split into Q1/Q2/Q3 at the two longest gaps between lap end times. Median risk rank of "
+              f"the pole lap among its Q3 clean laps: {poles['rank'].median():.0f} of {poles.q3_laps.median():.0f} "
+              f"({len(poles)} sessions). The 10 riskiest pole laps are in `E29_pole_laps.md`.", ""]
+    path = out / "tables" / "E29.md"; path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n")
+    pl = ["# E29: the 10 riskiest pole laps, 2018-25", "",
+          "risk = (z(C) + z(K)) / 2 within the session; rank = among the session's Q3 clean laps (1 = riskiest).", ""]
+    pl += md_table(top[["session", "driver", "lap_time_s", "C", "K", "risk", "rank", "q3_laps"]])
+    (out / "tables" / "E29_pole_laps.md").write_text("\n".join(pl) + "\n")
+    T_rs.to_csv(out / "tables" / "E29_team_sessions.csv", index=False)
+    print("\n".join(lines[lines.index("## Questions 1 and 2: is the faster teammate steadier, and does it take more risk?"):]))
+    if not args.quick:
+        plot_f16(T_rs, out / "figures" / "F16.png"); plot_f17(d, out / "figures" / "F17.png")
+    print(f"wrote {path} and E29_pole_laps.md ({time.time() - t1:.0f} s){' (quick: output discarded)' if args.quick else ''}")
+
+
 if "E28" in args.exp:
     acc = budget_accuracy()
     print(f"measure 1: {len(acc)} eligible pair-seasons ({time.time() - t0:.0f} s)")
@@ -494,3 +705,5 @@ if "E28" in args.exp:
     print(f"wrote {path} ({time.time() - t0:.0f} s){' (quick: output discarded)' if args.quick else ''}")
 if "E27" in args.exp:
     e27()
+if "E29" in args.exp:
+    e29()
