@@ -369,6 +369,53 @@ def summarise_nway(exp_id, laps, scored, subset=None, out=None, n_boot=1000, see
     return new
 
 
+TEAM = {"E10b"}                                      # team identification (P5.5 step 2): scored by summarise_team
+
+
+def summarise_team(exp_id, laps, scored, subset=None, out=None, n_boot=1000, seed=0, min_laps=20):
+    """Summarise a team-ID experiment (P5.5 step 2, E10b) into summary.csv: top1 and top3 among the lineages with laps
+    in the lap's season, and chance_top1 = the mean of 1 / (that season's lineages), on the same race laps as
+    summarise's R rows, with circuit-bootstrap CIs. The prediction files carry logit_<LINEAGE> columns; s isn't used.
+    A team model has nothing to say about which teammate drove, so this is the car-confound side of T4."""
+    root = out or results(subset)
+    files = sorted((root / "preds").glob(f"{exp_id}__*.csv.gz"))
+    if not files:
+        raise FileNotFoundError(f"no prediction files for {exp_id} in {root / 'preds'}")
+    P = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+    want = set(scored.lap_uid[scored.split == "R"])
+    rng = np.random.default_rng(seed); season = laps.groupby("year").lineage.unique()
+    rows, commit, date = [], git_commit(), time.strftime("%Y-%m-%d %H:%M:%S")
+    for (model, variant, s), g in P.groupby(["model", "variant", "seed"]):
+        g = g[g.lap_uid.isin(want)]
+        if want - set(g.lap_uid) or g.lap_uid.duplicated().any():
+            raise ValueError(f"{exp_id} {model}/{variant}/s{s}: scored R laps missing or scored twice")
+        cols = [c for c in g.columns if c.startswith("logit_")]; teams = np.array([c[len("logit_"):] for c in cols])
+        q = g.merge(laps[["lap_uid", "lineage", "year", "driver", "pair_season", "fold_group"]], on="lap_uid")
+        n = pd.crosstab(q.pair_season, q.driver.to_numpy() == q.pair_season.str.split("_").str[2].to_numpy())
+        q = q[q.pair_season.isin(n.index[(n.get(True, 0) >= min_laps) & (n.get(False, 0) >= min_laps)])]
+        L = q[cols].to_numpy(float); years = q.year.to_numpy(); allowed = np.zeros(L.shape, bool)
+        for y in np.unique(years):
+            allowed[years == y] = np.isin(teams, season[y])
+        L[~allowed | np.isnan(L)] = -np.inf
+        true = q.lineage.map({t: i for i, t in enumerate(teams)}).to_numpy()
+        rank = (L > L[np.arange(len(q)), true][:, None]).sum(1)
+        grp, gi = np.unique(q.fold_group, return_inverse=True)
+        C = np.zeros((len(grp), 4))                   # per circuit: laps, top-1, top-3, chance
+        np.add.at(C, gi, np.column_stack([np.ones(len(q)), rank == 0, rank < 3, 1 / allowed.sum(1)]))
+        W = rng.multinomial(len(grp), np.ones(len(grp)) / len(grp), size=n_boot)
+        B = np.vstack([C.sum(0), W @ C])
+        for j, metric in [(1, "top1"), (2, "top3"), (3, "chance_top1")]:
+            v = B[:, j] / B[:, 0]
+            rows.append(dict(exp_id=exp_id, model=model, variant=variant, seed=s, split="R", metric=metric, value=v[0],
+                             ci_lo=np.nanpercentile(v[1:], 2.5), ci_hi=np.nanpercentile(v[1:], 97.5), perm_p=np.nan,
+                             n_pair_seasons=q.pair_season.nunique(), n_laps=len(q), n_pairs=0, git_commit=commit,
+                             date=date))
+    new = pd.DataFrame(rows)
+    _save_rows(root / "summary.csv", new)
+    _record_hash(root, exp_id)
+    return new
+
+
 def _unit(Z):
     return Z / (np.linalg.norm(Z, axis=1, keepdims=True) + 1e-12)
 

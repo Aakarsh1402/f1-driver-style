@@ -17,6 +17,7 @@ training and validation circuits, tested on 2024-25 at its test circuits; all_t1
     python scripts/20_supervised.py --model cnn --exp E07 E23 E05 E06 --resume      (P5.3; E07 all = E03's files)
     python scripts/20_supervised.py --model cnn --exp E03 --seed 1 --resume
     python scripts/20_supervised.py --model cnn --exp E10 --subset pilot            (P5.5; pilot: 26% of errors to the mate)
+    python scripts/20_supervised.py --model cnn --exp E10b --subset pilot           (T24, P5.5 step 2: the team-ID CNN)
     python scripts/20_supervised.py --model transformer --exp E04 --tune            (P5.4: lr grid on fold 0 validation)
     python scripts/20_supervised.py --model lstm --exp E04 --tune                   (T05: lr x hidden on fold 0 validation)
     python scripts/20_supervised.py --model lstm --exp E04 --tune --lr 1e-3 --hidden 64 --pool last   (one check)
@@ -69,14 +70,15 @@ VARIANTS = {"all": {}, "speed": dict(channels=(0,)), "stb": dict(channels=(0, 1,
             "all_stem1": {},                          # T06 extra (decisions 12 Nov): an RNN with no stem, all 1024 steps
             "all_pace": dict(extra=PACE), "all_zf": dict(extra=["zf_" + f for f in zn.ZF])}     # T03b (models.Fused)
 DEFAULT = {"E03": ["all"], "E07": ["speed", "stb", "gear_rpm", "all", "all_uncentred", "team_centred", "all_pace"],
-           "E23": ["grid200"], "E10": ["all"], "E04": ["all", "all_uncapped", "all_stem1"], "E08": ["all_zf"], "E16": ["all"]}
+           "E23": ["grid200"], "E10": ["all"], "E10b": ["all"], "E04": ["all", "all_uncapped", "all_stem1"], "E08": ["all_zf"], "E16": ["all"]}
 # PLAN Appendix G3 (pilot subset): single-lap / same-lap pairs, for R, Q and R clean air; P5.3: stb near v1's 0.79
 G3 = {("E03", "all"): [(.924, .990), (.841, .909), (.918, .990)]}
 PILOT_STB = 0.79
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", choices=list(MODELS), required=True)
-ap.add_argument("--exp", nargs="+", choices=["E03", "E04", "E05", "E06", "E07", "E08", "E10", "E16", "E23"], required=True)
+ap.add_argument("--exp", nargs="+", choices=["E03", "E04", "E05", "E06", "E07", "E08", "E10", "E10b", "E16", "E23"],
+                required=True)
 ap.add_argument("--variant", nargs="+", choices=list(VARIANTS), help="default: every variant of the experiment")
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="fold 0, 3 training sessions, 1 epoch, 50 draws, output discarded")
@@ -125,6 +127,7 @@ t2a = splits.load_split("t2a.json")
 sc16 = ev.scored_laps(laps, folds, t2a=t2a) if "E16" in args.exp else None   # T11: a subset of sc
 row = pd.Series(np.arange(len(laps)), index=laps.lap_uid)
 drivers = sorted(laps.driver.unique())
+LINEAGES = sorted(laps.lineage.unique()); LIN = {t: i for i, t in enumerate(LINEAGES)}   # E10b's classes
 rs = (laps.clean & laps.ses.isin(["R", "S"])).to_numpy()
 split_of = sc.set_index("lap_uid").split
 print(f"{len(laps)} laps, {rs.sum()} clean R+S, {len(drivers)} drivers, scored set {len(sc)} ({time.time() - t0:.0f} s)")
@@ -151,16 +154,27 @@ def season_mask():
     return mask
 
 
-def fit(k, variant, lr, width, tag, nway=False, future=False):
-    """One model on fold k: returns (model, data, history, cost). nway: train and stop early on the season mask."""
+def season_team_mask():
+    """E10b (P5.5 step 2): every lineage with laps in the lap's season."""
+    mask = np.zeros((len(laps), len(LINEAGES)), bool)
+    for y, rows in laps.groupby("year").indices.items():
+        mask[np.ix_(rows, sorted({LIN[t] for t in laps.lineage.to_numpy()[rows]}))] = True
+    return mask
+
+
+def fit(k, variant, lr, width, tag, nway=False, future=False, team=False):
+    """One model on fold k: returns (model, data, history, cost). nway: train and stop early on the season mask.
+    team (E10b): the classes are the lineages, among those of the lap's season."""
     tr, va = train_val(k, future)
     if M["cap"] and variant != "all_uncapped":        # statistics then come from the capped training laps too
         tr = cap_laps(laps, tr, M["cap"], seed=args.seed)
     data = LapData(laps, X, tr, drivers, seed=args.seed, **VARIANTS[variant])
     if nway:
         data.mask = season_mask()                     # the loss and the validation accuracy both use data.mask
+    if team:                                          # the same inputs and trainer; only the target changes
+        data.y = laps.lineage.map(LIN).to_numpy(); data.mask = season_team_mask()
     torch.manual_seed(args.seed)                      # the same initial weights for every fold and config
-    x = data.batch(tr[:1])[0]; n = len(drivers)
+    x = data.batch(tr[:1])[0]; n = len(LINEAGES) if team else len(drivers)
     n_extra = len(VARIANTS[variant].get("extra") or [])
     stem = 1 if variant == "all_stem1" else args.stem
     if n_extra:                                       # T03b: the CNN on the lap's channels, the extras into its head
@@ -293,10 +307,15 @@ def run_exp(exp):
                 log(f"{variant} fold {k}: copied from {src.name}"); continue
             tk = time.time()
             model, data, hist, cost = fit(k, variant, args.lr, args.width, f"{variant} fold {k}", nway=exp in ev.NWAY,
-                                          future=exp == "E16")
+                                          future=exp == "E16", team=exp in ev.TEAM)
             if exp in ev.NWAY:                        # N-way is scored on the R laps only (summarise_nway)
                 te = np.sort(row[sc[(sc.fold == k) & (sc.split == "R")].lap_uid].to_numpy())
                 P = nway_scores(model, data, te, k)
+            elif exp in ev.TEAM:                      # so is the team-ID model (summarise_team)
+                te = np.sort(row[sc[(sc.fold == k) & (sc.split == "R")].lap_uid].to_numpy())
+                L, te = predict(model, data, te)
+                P = pd.concat([pd.DataFrame({"lap_uid": laps.lap_uid.to_numpy()[te], "s": 0.0, "split": "R"}),
+                               pd.DataFrame(L.round(4), columns=[f"logit_{t}" for t in LINEAGES])], axis=1)
             else:
                 s = sc16 if exp == "E16" else sc
                 te = np.sort(row[s[s.fold == k].lap_uid].to_numpy())
@@ -321,6 +340,13 @@ def run_exp(exp):
     missing = [(v, k) for v in variants for k in sorted(set(scored.fold)) if not pred_file(exp, v, k).exists()]
     if missing:
         log(f"{exp}: no predictions yet for {missing}; summary skipped"); return None
+    if exp in ev.TEAM:
+        S = ev.summarise_team(exp, laps, scored, out=out, n_boot=draws)
+        r = S[(S.model == model_name) & (S.seed == args.seed)].set_index("metric")
+        log(f"\n{exp} {model_name} team-ID R: top-1 {r.value.top1:.3f} [{r.ci_lo.top1:.3f}, {r.ci_hi.top1:.3f}], top-3 "
+            f"{r.value.top3:.3f}, chance {r.value.chance_top1:.3f}, n {int(r.n_laps.top1)}"
+            f"{' (quick: output discarded)' if args.quick else ''}")
+        return S
     if exp in ev.NWAY:
         S = ev.summarise_nway(exp, laps, scored, out=out, n_boot=draws)
         log(f"\n{exp} done after {(time.time() - t0) / 60:.1f} min{' (quick: output discarded)' if args.quick else ''}")

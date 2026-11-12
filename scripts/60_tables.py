@@ -158,6 +158,20 @@ def nway_table(summary, exp):
     return "\n".join(lines) + "\n"
 
 
+def team_table(summary, exp):
+    """E10b (P5.5 step 2): the team-ID CNN, identifying the lap's lineage among the season's lineages."""
+    t = summary[summary.exp_id == exp]
+    lines = [f"# {exp}", "", "Team identification among the lineages of the lap's season (P5.5 step 2), on T1's scored race "
+             "laps of unseen circuits, pooled over the test folds; [95% circuit-bootstrap CI]. Chance = 1/(number of "
+             "lineages that season).", "", "| model | variant | seed | top-1 | top-3 | chance | laps |", "|---|---|---|---|---|---|---|"]
+    for (model, variant, seed), g in t.groupby(["model", "variant", "seed"]):
+        by = {r.metric: r for r in g.itertuples()}
+        lines.append(f"| {model} | {variant} | {seed} | " + " | ".join(
+            "–" if m not in by else f"{by[m].value:.3f} [{by[m].ci_lo:.3f}, {by[m].ci_hi:.3f}]" for m in ["top1", "top3"])
+            + f" | {by['chance_top1'].value:.3f} | {int(g.n_laps.iloc[0]):,} |")
+    return "\n".join(lines) + "\n"
+
+
 lookup = ev.summary_row
 
 
@@ -367,7 +381,7 @@ if todo:
         print(f"summarising {e} ...")
         s = sc if e != "E16" else ev.scored_laps(laps, splits.load_split("t1_folds.json"),    # T11: T2a's subset
                                                  t2a=splits.load_split("t2a.json"))
-        (ev.summarise_nway if e in ev.NWAY else ev.summarise_exp)(e, laps, s, out=root)
+        (ev.summarise_nway if e in ev.NWAY else ev.summarise_team if e in ev.TEAM else ev.summarise_exp)(e, laps, s, out=root)
     summary = pd.read_csv(f)
 for e, (split, sources) in RESCORED.items():
     if len(summary) and (set(sources) & set(todo) or not copied(summary, e, split, sources)):
@@ -376,7 +390,7 @@ for e, (split, sources) in RESCORED.items():
         summary = pd.read_csv(f)
 (root / "tables").mkdir(parents=True, exist_ok=True)
 for e in sorted(set(summary.exp_id.unique()) - OWN):
-    (root / "tables" / f"{e}.md").write_text((nway_table if e in ev.NWAY else table)(summary, e))
+    (root / "tables" / f"{e}.md").write_text((nway_table if e in ev.NWAY else team_table if e in ev.TEAM else table)(summary, e))
     print(f"wrote {root / 'tables' / f'{e}.md'}")
 if ((summary.exp_id == "E01") & (summary.variant == "pace_adj")).any():            # T03
     gone = [f"{e} {m} {v}" for _, e, m, v in PACE_COLS if not any((root / "preds").glob(f"{e}__{m}__{v}__f*__s0.csv.gz"))]

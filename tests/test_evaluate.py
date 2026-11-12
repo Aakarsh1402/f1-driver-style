@@ -149,6 +149,20 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (tmp / "summary_inputs.json").exists()
     print(f"nway summary: oracle -> top1 1.0 on {len(R)} scored R laps")
 
+# 8b' (T24, E10b): team-ID prediction files: one-hot on the lap's lineage -> top-1 = 1; chance = 1/(season's lineages)
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp); R = sc[sc.split == "R"]; teams = sorted(laps.lineage.unique())
+    q = laps.set_index("lap_uid").loc[R.lap_uid]
+    onehot = (q.lineage.to_numpy()[:, None] == np.array(teams)[None]).astype(float)
+    for k in range(5):
+        m = (R.fold == k).to_numpy()
+        ev.write_preds(R[m][["lap_uid", "split"]].assign(s=0.0, **{f"logit_{t}": onehot[m, i] for i, t in enumerate(teams)}),
+                       "TESTT", "oracle", "x", k, 0, out=tmp)
+    new = ev.summarise_team("TESTT", laps, sc, out=tmp, n_boot=20).set_index("metric")
+    assert new.loc["top1", "value"] == 1 and new.loc["top3", "value"] == 1
+    assert 0.05 < new.loc["chance_top1", "value"] < 0.2 and new.loc["top1", "n_laps"] == res["perfect"]["n_laps"]
+    print(f"team summary: oracle -> top1 1.0, chance {new.loc['chance_top1', 'value']:.3f} on {int(new.loc['top1', 'n_laps'])} laps")
+
 # 8c: several seeds are reported as their mean ± sd; one seed as itself
 S = pd.DataFrame([dict(exp_id="E", model="M", variant="v", seed=s, split="R", metric="single", value=v, ci_lo=v - .01,
                        ci_hi=v + .01, perm_p=p) for s, v, p in [(0, .90, .001), (1, .92, .002), (2, .94, .001)]])

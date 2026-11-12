@@ -1711,3 +1711,16 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
 - Outputs: summary rows E13/M5/all, prediction files, `results/tables/E13_embedding.md`,
   `results/tables/E13_prototypes.csv` (476 KB, all 5 folds, for T19(c)), F9. The M5 checkpoints and
   `runs/E13/prototypes.csv` stay on machine B.
+## 2026-11-12: T24, the team-ID CNN (E10b), code
+- `20_supervised.py --model cnn --exp E10b`: the same CNN, inputs and B13 trainer as E03. Only the target
+  changes, to the lap's lineage, among the lineages with laps in its season (`data.y` and `data.mask` are
+  replaced, as E10 replaces the mask).
+- Its files are filed under E10b, so `summarise_nway` keeps reading E10 as driver heads only (decisions
+  28 Oct). The files hold one `logit_<LINEAGE>` column per lineage.
+- **Scoring:** new `evaluate.summarise_team` (`TEAM = {"E10b"}`). It gives top-1 and top-3 among the season's
+  lineages, and chance_top1 = mean 1/(lineages that season), on the same race laps as summarise's R rows,
+  with circuit-bootstrap CIs.
+  - `60_tables.py` dispatches to it and writes its own table.
+  - Test: one-hot logits on the lap's lineage give top-1 = 1, with chance 0.100.
+- The quick run (1 epoch, 3 sessions) gives top-1 0.163 against chance 0.100.
+- The pilot and the full 5 folds run after E12, with E30 and E25.
