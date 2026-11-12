@@ -1560,3 +1560,21 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
     before.
   - 504 team-sessions and 13 pair-seasons, VER–HAD (`2026_RBR_HAD_VER`) among them.
   - No NaN in `X_lap`; `lap_uid` is unique.
+- **E25's code** (`40_q3.py --exp E25`):
+  - C2 and M1 train exactly as E17 does, on every clean R+S lap of 2018–25 (M1: E03's median best epoch;
+    C2: λ = 0; full and car-agnostic variants).
+  - They score 2026's clean R and Q laps. M1's 2026 inputs are centred on 2026's own session means
+    (label-free, as m_s always is) and normalised with the training laps' statistics.
+  - Quick run: 11 of the 13 2026 pair-seasons are eligible, 9 continuing and 2 first-time (VER–HAD, BOT–PER).
+    The two Racing Bulls pairs with the rookie LIN have no 2018–25 laps for him.
+  - `60_tables.py` leaves E25 alone, as it does E17.
+- **VER–HAD and the other 2026 pairs (T13 step 3):** `10_classical.py --exp E01 --season 2026` runs E01's C0
+  (lap time, pace3, pace_adj) and C1-LR within 2026, leave-one-circuit-out over the 20 circuits.
+  - That's a different split from T1: the models have seen the same cars and drivers that season. So
+    `E01_pace.md` gets it as a separate block, and F22 draws it with its own marker.
+  - All 13 pair-seasons are eligible.
+  - **HAD–VER 2026: pace gap +0.83 s a lap; C0 lap time 0.653 single-lap, pace3 0.657, pace_adj 0.639;
+    C1-LR 0.762.** It's one of the few pairs where lap time alone does something, as with TSU–VER 2025
+    (+1.01 s, 0.660) and GAS–VER 2019 (+0.88 s, 0.635) in T1. LAW–VER 2026 (+0.93 s) reaches 0.672, and 0.842
+    with pace_adj.
+  - The pairs with small gaps sit at 0.47–0.58 for C0, as in T1.

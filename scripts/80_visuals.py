@@ -175,6 +175,14 @@ def f22_pace():
         for p in ps:
             ax.annotate(f"{a}–{b} {year}", (gap[p], c0.single[p]), xytext=(6, -10), textcoords="offset points",
                         fontsize=sz["note"] - 2, color=plots.INK2)
+    f26 = root / "tables" / "E01_pace_2026.csv"           # T13: the 2026 pairs, within the season (not T1's split)
+    if f26.exists():
+        W = pd.read_csv(f26).set_index("pair_season"); W = W[W["C0 lap time|eligible"].eq(True)]
+        ax.plot(W.gap.abs(), W["C0 lap time|single"], "D", ms=ms, mfc="white", mec=plots.INK3, mew=1.4,
+                label="lap time only, one lap, 2026 within the season")
+        for p in [q for q in W.index if set(q.split("_")[2:]) == {"HAD", "VER"}]:
+            ax.annotate("HAD–VER 2026", (abs(W.gap[p]), W["C0 lap time|single"][p]), xytext=(6, 4),
+                        textcoords="offset points", fontsize=sz["note"] - 2, color=plots.INK2)
     ax.axhline(0.5, color=plots.AXIS, lw=0.8, zorder=0)
     ax.set_xlabel("teammates' pace gap, |median lap-time difference| (s per lap)")
     ax.set_ylabel("accuracy, race laps of unseen circuits"); ax.set_ylim(0.3, 1.02); ax.grid(axis="y")

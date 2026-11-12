@@ -40,11 +40,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt                                               # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from f1style import dtw, evaluate as ev, laps as lp, plots, splits, zones as zn   # noqa: E402
+from f1style import dtw, evaluate as ev, laps as lp, lineups, plots, splits, zones as zn   # noqa: E402
 from f1style.data_torch import resample                                       # noqa: E402
 from f1style.classical import c2_scores, centre, fit_c2, fit_pair_models, teammate_mask   # noqa: E402
 from f1style.features import GEAR_RPM, PACE, PEDAL, STYLE, lap_features                              # noqa: E402
-from f1style.paths import SPLITS, proc, results                               # noqa: E402
+from f1style.paths import RUNS, SPLITS, proc, results                         # noqa: E402
 
 LAMBDAS = (0.0, 1e-5, 1e-4, 1e-3)                    # PLAN §3.8
 # PLAN Appendix G3 (pilot subset): single-lap / same-lap pairs, for R, Q and R clean air
@@ -67,6 +67,8 @@ ap.add_argument("--folds", default="0-4", help="e.g. 0-4 or 0,2")
 ap.add_argument("--e15", nargs="+", choices=["speed200", "speed1024", "stb200"],
                 default=["speed200", "speed1024", "stb200"], help="E15: which distance sets (the pilot check needs speed200)")
 ap.add_argument("--pace", action="store_true", help="E01: only T03's two pace baselines; E01's other files stay as they are")
+ap.add_argument("--season", type=int, help="T13: E01's pace breakdown within a later season (data/processed/<season>/), "
+                "leave-one-circuit-out over its circuits; writes results/tables/E01_pace_<season>.csv")
 args = ap.parse_args()
 torch.set_num_threads(8)
 run_folds = [0] if args.quick else (list(range(int(args.folds[0]), int(args.folds[-1]) + 1)) if "-" in args.folds
@@ -75,7 +77,7 @@ out = Path(tempfile.mkdtemp(prefix="f1q_")) if args.quick else results(args.subs
 draws = 50 if args.quick else 1000                   # bootstrap and permutation draws
 
 t0 = time.time()
-laps = lp.load_laps(proc(args.subset))
+laps = lp.load_laps(proc(str(args.season)) if args.season else proc(args.subset))
 folds = splits.load_split("t1_folds.json")
 sc = ev.scored_laps(laps, folds)
 split_of = sc.set_index("lap_uid").split
@@ -135,6 +137,39 @@ if "E23" in args.exp:
     print(f"E23: lap features from the 1024- and 200-point grids ({time.time() - t0:.0f} s)")
 drivers = sorted(laps.driver.unique()); D = {d: i for i, d in enumerate(drivers)}
 mask = teammate_mask(c, drivers); c["row"] = np.arange(len(c))
+
+
+def pace_within_season(season):
+    """T13: E01's C0 (lap time, pace3, pace_adj) and C1-LR within one later season, leave-one-circuit-out over its
+    circuits: each circuit's clean R and Q laps are scored by models trained on the season's other circuits (clean
+    R+S laps; fit_pair_models skips a pair with < 100 of them). This is not T1's split: the models have seen the
+    same cars and drivers that season, so it is the within-season bound, kept apart from T1's numbers. Per
+    pair-season R accuracies come from evaluate.pair_table."""
+    P = []
+    for g in sorted(c.fold_group.unique()):
+        tr, te = c[c.ses.isin(["R", "S"]) & (c.fold_group != g)], c[(c.fold_group == g) & c.ses.isin(["R", "Q"])]
+        P.append(fit_pair_models(tr, te, STYLE, seed=args.seed, models=["C0", "C1-LR"]).assign(variant="style"))
+        for variant, pcols in PACE_VARIANTS.items():
+            P.append(fit_pair_models(tr, te, STYLE, seed=args.seed, models=["C0"], c0_cols=pcols).assign(variant=variant))
+    P = pd.concat(P, ignore_index=True)
+    runs = RUNS / f"E01_{season}"; runs.mkdir(parents=True, exist_ok=True)
+    P.to_csv(runs / f"scores_s{args.seed}.csv.gz", index=False)
+    T = lineups.pace_gaps(laps)
+    for (model, variant), g in P.groupby(["model", "variant"]):
+        name = {"C1-LR": "C1-LR", "style": "C0 lap time"}.get(model if model == "C1-LR" else variant, f"C0 {variant}")
+        e = ev.join_laps(g[["lap_uid", "s"]], laps)
+        t = ev.pair_table(e[e.ses == "R"]).set_index("pair_season")
+        T = T.join(t[["single", "pairs", "f1", "nA", "nB", "eligible"]].add_prefix(f"{name}|"), how="outer")
+    path = results() / "tables" / f"E01_pace_{season}.csv"
+    T.rename_axis("pair_season").reset_index().to_csv(path, index=False)
+    ok = T[T["C0 lap time|eligible"].eq(True)]
+    print(f"{season}: {len(P)} scores over {c.fold_group.nunique()} circuits; {len(ok)} eligible pair-seasons; wrote {path}")
+    print(ok[["gap"] + [col for col in ok.columns if col.endswith("|single")]].round(3).to_string())
+
+
+if args.season:
+    pace_within_season(args.season)
+    sys.exit()
 print(f"{len(c)} clean laps, {len(drivers)} drivers, scored set {len(sc)} laps ({time.time() - t0:.0f} s)")
 
 

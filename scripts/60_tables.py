@@ -254,6 +254,20 @@ def pace_table(root, S, laps):
     for p, g in T.iterrows():
         cells = [f"{acc[n].single[p]:.3f} / {acc[n].pairs[p]:.3f} / {acc[n].f1[p]:.3f}" for n, *_ in PACE_COLS]
         lines.append(f"| {p} | {g.gap:+.2f} | {g.a_faster:.0%} | " + " | ".join(cells) + " |")
+    f26 = root / "tables" / "E01_pace_2026.csv"           # T13: 10_classical.py --exp E01 --season 2026
+    if f26.exists():
+        W = pd.read_csv(f26).set_index("pair_season")
+        W = W[W["C0 lap time|eligible"].eq(True)].assign(abs_gap=lambda d: d.gap.abs()).sort_values("abs_gap", ascending=False)
+        cols = [n for n, *_ in PACE_COLS if f"{n}|single" in W.columns]
+        lines += ["", "## 2026, within the season (not T1's split)", "",
+                  f"Leave-one-circuit-out over the 2026 circuits: each circuit's laps are scored by C0 and C1-LR trained on "
+                  f"the season's other circuits. Unlike T1, these models have seen the same cars and drivers that season, so "
+                  f"the numbers are a within-season bound and don't compare with the table above. {len(W)} eligible "
+                  "pair-seasons, sorted by |gap|; cells as above.", "",
+                  "| pair-season | gap (s) | A faster | " + " | ".join(cols) + " |", "|---|---|---|" + "---|" * len(cols)]
+        for p, g in W.iterrows():
+            lines.append(f"| {p} | {g.gap:+.2f} | {g.a_faster:.0%} | " + " | ".join(
+                f"{g[f'{c}|single']:.3f} / {g[f'{c}|pairs']:.3f} / {g[f'{c}|f1']:.3f}" for c in cols) + " |")
     path = root / "tables" / "E01_pace.md"; path.write_text("\n".join(lines) + "\n")
     return path
 
