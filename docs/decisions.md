@@ -1468,3 +1468,11 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
   With `best` per tyre class, an inter lap is compared with the best inter lap.
 - **Why the label isn't leakage:** the compound is in the timing data and the weather feed is the same for
   every car. Both are known while the lap is driven, at test time too, and neither says who the driver is.
+
+## 2026-11-12, ~19:00: correction to the two-laptop entry: the retrieval metrics exist
+- The 14:15 entry and `docs/NEEL_TASKS.md` §3 said `evaluate.py` had no retrieval metrics. That was wrong.
+  `evaluate.retrieval_metrics` (10-NN accuracy and mAP, cosine similarity) has been there since 26 Oct, and
+  `tests/test_evaluate.py` checks it.
+- So there's no exception to AGENTS rule 11. Machine B calls `evaluate.retrieval_metrics` and only saves
+  the rows through `evaluate._save_rows`. `metric.py` holds the embedding training only.
+- NEEL_TASKS §3 is corrected. Neel hadn't pushed anything when it was fixed.

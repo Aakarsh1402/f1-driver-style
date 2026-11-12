@@ -134,15 +134,17 @@ about 3.5 h.
   - It also lets T19's part (c) (the M5 view) be done later.
 - **New files:** `f1style/metric.py` and `scripts/31_metric.py --exp E13`. Use `CNN.embed`, which already
   exists in `models.py`; don't edit `models.py`.
-- **The retrieval metrics aren't in `evaluate.py` yet.** PLAN §4.1 lists a `retrieval_metrics`, but it was
-  never written, and `evaluate.py` is machine A's.
-  - So write 10-NN accuracy and mAP (PLAN §3.7's definitions) in `f1style/metric.py`.
-  - Write their rows to `summary.csv` in its row format, through `evaluate._save_rows`: import it, don't
-    edit it.
+- **The retrieval metrics are already in `evaluate.py`** (corrected 12 Nov, ~19:00; the first version of
+  this file said they weren't). `evaluate.retrieval_metrics(Z_train, y_train, Z_test, y_test, ses_test)`
+  returns `knn10` and `map` (PLAN §3.7's definitions, cosine similarity), and `tests/test_evaluate.py`
+  checks it.
+  - Call it; don't write your own copy, and don't edit `evaluate.py`. So rule 11 holds, with no exception.
+  - `metric.py` holds only the embedding training: the triplet loss, the hard negatives, the prototypes.
+  - There's no helper that writes `knn10` and `map` rows to `summary.csv` yet. Build the rows in its format
+    (copy one of `summarise_exp`'s rows, with `split` R and Q, and `metric` knn10 or map) and save them
+    through `evaluate._save_rows`: import it, don't edit it.
   - The prototype scores are ordinary pair scores, so they go through `evaluate.write_preds` and
     `summarise_exp` as usual.
-  - This is an agreed exception to AGENTS rule 11 (decisions 12 Nov). Machine A may move the two functions
-    into `evaluate.py` later.
   1. `--quick`.
   2. `--subset pilot`, from `runs/E03_pilot`.
   3. The full run: 5 folds, seed 0, lr 5e-4, 5 epochs, `TripletMarginLoss(margin=0.2)` on L2-normalised
