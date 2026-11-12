@@ -1303,3 +1303,36 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
   - One k = all epoch is ~380 steps on the full data, and fewer on the pilot.
 - The equal-updates recipe uses that same yardstick: check validation every (steps of one k = all epoch).
 - The pilot's `E12_folds.csv` hadn't been opened when this was written.
+
+## 2026-11-12: E12's pilot under P7.2's recipe, and the rule says switch to equal updates
+- The pilot ran 14:07–15:05 (`results/pilot/tables/E12_curves.md`, `E12_folds.csv`, committed as the
+  first attempt).
+  - R single at k = 10 / 25 / 50 / 100 / 200 / all:
+    - M1: 0.758 / 0.767 / 0.823 / 0.851 / 0.896 / 0.924;
+    - M4-ft: 0.607 / 0.840 / 0.860 / 0.902 / 0.914 / 0.927;
+    - C2: 0.768 / 0.802 / 0.818 / 0.827 / 0.830 / 0.834.
+- **The rule of 14:30 and 14:55, applied as written.** On the pilot one k = all epoch is 112–132 steps (E03
+  pilot folds).
+
+  | model | k | capped and still improving | stopped by patience in < one k = all epoch |
+  |---|---|---|---|
+  | M1 | 10 | 0/5 | **5/5** (24–42 steps) |
+  | M1 | 25 | 0/5 | **5/5** (28–77 steps) |
+  | M1 | 50 | 0/5 | **5/5** (56–130 steps) |
+  | M4-ft | 10 | **4/5** (45 steps, best at epoch 15) | 1/5 |
+  | M4-ft | 25 | **3/5** (105 steps) | 0/5 |
+  | M4-ft | 50 | 0/5 | 0/5 |
+
+  - Both arms fire: M1's first arm at k = 10, 25 and 50, and M4-ft's at k = 10 and 25.
+  - So the small-k CNNs were under-trained in both ways. M1 gave up after a few dozen steps, and M4-ft was
+    still improving when the cap stopped it.
+  - The pilot's M4-ft dip at k = 10 (0.607, below the probe's 0.647) is that cap at work, not a data effect.
+- **So E12 switches to equal updates.** Validation is checked every S steps, where S is one k = all epoch of
+  the same fold (⌈n_train(all) / 256⌉). The cap is 15 checks and the patience 2 checks, for M1 and M4-ft at
+  every k.
+  - At k = all that is exactly P7.2's recipe, so the k = all points (copies of E03 and E11) stand.
+  - C2 and the probe are fitted to convergence and don't change.
+- **Next.** The change goes in `train.py` as an option whose default leaves every other run bitwise
+  unchanged, then `--quick`, then the pilot again (M1 and M4-ft only), then the full run.
+  - The first pilot's M1/M4-ft prediction files move to `runs/E12_pilot_v1/` (pilot predictions aren't
+    committed). Their summary rows are in this commit.
