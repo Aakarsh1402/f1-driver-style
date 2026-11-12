@@ -97,8 +97,10 @@ def val_acc(model, data, tr, va):
 
 
 def files(k):
+    """The fold's prediction file (named as evaluate.write_preds names it), retrieval rows and prototypes."""
     sfx = f"f{k}_s{args.seed}"
-    return (out / "preds" / f"E13__M5__all__{sfx}.csv.gz", runs / f"retrieval_{sfx}.csv", runs / f"prototypes_{sfx}.csv")
+    return (out / "preds" / f"E13__M5__all__f{k}__s{args.seed}.csv.gz", runs / f"retrieval_{sfx}.csv",
+            runs / f"prototypes_{sfx}.csv")
 
 
 def fold(k):
