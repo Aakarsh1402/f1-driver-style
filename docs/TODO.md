@@ -93,7 +93,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T03b | Fill the blank cells of the controls figure and table (V4, tables.md Table 2): code, quick, pilot | light | T03 | 2–3 h | done | 11 Nov: grid1024 / grid200 C1-LR 0.872 / 0.854, C2 0.839 / 0.820; C2 lap time 0.527; CNN + pace 0.937, + corner features 0.939; V4 and Table 2 rebuilt, every cell a number or n/a |
 | T03c | Q7: E28's measure 3 (M1), now that E03 exists | light | — | 15 min | done | M1 agrees: no clear convergence (slope −0.001, 10 of 23 < 0, p = 0.68) |
 | T04 | RNN encoders, bidirectional LSTM and GRU (M7): code, quick, pilot | light | — | 2 h | done | pilot R single: LSTM 0.928, GRU 0.941 (CNN 0.924) |
-| T05 | RNN tuning on fold 0 | chain | T04 | ~5 h | done | lr 2e-3, h 64 for both; `last` −3 pts; 12 Nov: the GRU is the main RNN (5-fold validation mean), and the no-stem LSTM gets its 5-fold run (decisions 12 Nov) |
+| T05 | RNN tuning on fold 0 | chain | T04 | ~5 h | done | lr 2e-3, h 64 for both; `last` −3 pts; 12 Nov: the GRU is the main RNN (5-fold validation mean); the no-stem LSTM's 5 folds give R single 0.939 (stem-4 0.935, GRU 0.943), validation 0.943 against 0.942, at 3.8× the time (decisions 12 Nov) |
 | T06 | LSTM and GRU on unseen circuits; the Transformer without its 25-lap cap; T03b's two CNN runs | chain | T05, T03b | ~11 h | done | R single GRU 0.943, LSTM 0.935 (CNN 0.932, 3 seeds); uncapped M2 0.912 (capped 0.899); CNN + pace 0.937, + corner features 0.939; E05/E06 and Table 1 list every E04 row (11 Nov) |
 | T07 | The "right type of Transformer" | light (chain if built) | T00 answer, T06 | 1 h (+ ~5 h) | todo | |
 | T08 | Lap weather table, wet-clean laps, the condition label | light | T01 | 2–3 h | todo | |
@@ -103,7 +103,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T12 | Q3: first-time pairings, pair transfer, stayers (E17–E19) | light + chain | — | ~1 h | done | full run 11 Nov (M1 31 min); E17 R single M1 0.750 full / 0.658 car-agnostic, C2 0.694 / 0.664 (T1 bound 0.908); E18 RUS–ANT 0.191; E19 stayers 0.806 vs 0.854; macro-F1 added by `--rescore` (decisions 11 Nov) |
 | T13 | The 2026 lap table, the 2026 reset (E25), and VER–HAD | light + chain | T01, T12 | ~2.5 h | todo | spec: PLAN P1.5, P8.3 |
 | T14 | Q5: masked-reconstruction pretraining (E11) | chain | — | ~5 h | done | 12 Nov: loss falls in every fold (0.44 → 0.34); R single M4 fine-tuned 0.915, probe 0.690 (CNN from scratch 0.932); pretraining doesn't help at full data |
-| T15 | Q5: learning curves (E12) | chain | T14 | ~7 h | doing (A) | code on main 12 Nov (2632244); pilot queued after the RNN extras; the full run waits for the step-budget decision (decisions 12 Nov) |
+| T15 | Q5: learning curves (E12) | chain | T14 | ~7 h | doing (A) | code on main 12 Nov (2632244); pilot running (12 Nov); the step budget is decided by the pilot, by a rule fixed beforehand (decisions 12 Nov) |
 | T16 | Q4: integrated gradients and track maps (E20) | chain | — | ~2–3 h | todo | spec: PLAN P9.1 |
 | T17 | Q4: single-zone accuracy, readable differences, agreement (E21, E22, F3); the zone-feature figure | light | T16 | 3–4 h | doing (A) | E21 done 12 Nov (median single-zone accuracy 0.716; readable differences table); F24 drawn; E22, F3 wait for T16 |
 | T18 | Q8: consistency and the per-lap risk index (E29) | light | T01 | 4 h | todo | spec: PLAN P11.2 |

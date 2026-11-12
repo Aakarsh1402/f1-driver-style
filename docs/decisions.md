@@ -1232,3 +1232,30 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
 - **Load.** The fetch runs beside the LSTM all_stem1 run (and later the GRU E16 run). It spends most of
   its time waiting for the call budget, and it uses at most one core of 22, so it shouldn't move their
   seconds per epoch much. Those cost rows are flagged as measured with the fetch running all the same.
+
+## 2026-11-12: the no-stem LSTM (E04 `all_stem1`), 5 folds
+- **Result.** R single 0.939 [0.932, 0.946], pairs 0.984; Q single 0.862. The stem-4 LSTM has 0.935 and
+  0.863, and the GRU 0.943 and 0.872.
+- **"The LSTM" for Table 1 is the no-stem one, by the 12 Nov rule** (the 5-fold validation mean, never
+  test). It has 0.9429, against 0.9415 for the stem-4 LSTM.
+  - The gap is 0.0014, far inside the 0.005 noise band. So the honest reading is that the stem costs the
+    LSTM nothing measurable, while dropping it costs 3.8× the time per epoch (≈ 340 s against 89 s) and
+    4× the inference time (1.1–1.3 ms against 0.27 ms a lap).
+  - The GRU (0.948 validation, stem 4) stays the main RNN.
+  - Table 1 shows both LSTM rows, as decided on 12 Nov. The row is added to `60_tables.py` separately.
+- **Fold 1's time per epoch is wrong in `E04_folds.csv`** (839.9 s). Its epoch 6 includes the 56-minute
+  pause while Aakarsh was unplugged (10:02–10:58, `runs/power_guard.log`).
+  - Taken from the log's per-epoch times without that epoch, fold 1 is about 358 s.
+  - T21's cost table must use those times, not the CSV's mean. Folds 0 and 2–4 are 375, 332, 355 and 337 s.
+  - These rows were also measured with the T01 fetch running (from 11:16), which used at most one core of
+    22.
+
+## 2026-11-12: E12's step budget, decided by the pilot (Aakarsh)
+- Aakarsh chose "let the pilot decide". The rule was fixed at 14:30, before the pilot's numbers existed:
+  - **Switch if** at k = 10, 25 or 50, most of the folds of M1, or of M4-ft, run all 15 epochs with the
+    best epoch in the last two (14 or 15), i.e. stopped by the cap while still improving.
+  - **Equal updates** then means the same number of gradient steps at every k. Validation is checked every
+    380 steps (one full-data epoch of E03), with the same 15-check cap and patience of 2 checks. A small k
+    just cycles through its laps more often.
+  - **Otherwise** P7.2's recipe stays as written.
+- With equal updates, the pilot is rerun under the new recipe before the full run (AGENTS rule 4).
