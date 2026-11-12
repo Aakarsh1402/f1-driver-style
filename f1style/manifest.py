@@ -17,8 +17,9 @@ COLUMNS = ["year", "rnd", "event", "location", "circuit", "fold_group", "ses", "
            "attempts", "laps", "drivers", "has_pos", "has_corners", "calls", "fetched_at", "sha1"]
 
 
-def build_manifest(years=range(2018, 2026)):
-    """List every Race, Qualifying and Sprint session from FastF1's schedules (one API call per season)."""
+def build_manifest(years=range(2018, 2026), before=None):
+    """List every Race, Qualifying and Sprint session from FastF1's schedules (one API call per season).
+    before: a UTC timestamp; P1.5 keeps only the sessions that started before it (the fetch day)."""
     import fastf1                                     # imported here so reading the manifest stays cheap
     cache = DATA / "ff1_cache_schedule"
     cache.mkdir(parents=True, exist_ok=True)
@@ -30,6 +31,8 @@ def build_manifest(years=range(2018, 2026)):
                 ses = SESSION_CODES.get(ev[f"Session{k}"])
                 if ses is None:
                     continue                          # practice, sprint shootout, or an empty slot
+                if before is not None and not (pd.Timestamp(ev[f"Session{k}DateUtc"]) < before):
+                    continue                          # not held yet (a missing date counts as not held)
                 c = circuit_key(ev.Location, ev.EventName)
                 rows.append(dict(year=y, rnd=int(ev.RoundNumber), event=ev.EventName, location=ev.Location,
                                  circuit=c, fold_group=fold_group(c), ses=ses))

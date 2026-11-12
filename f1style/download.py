@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -159,14 +160,16 @@ def _take_lock():
     LOCK.write_text(str(os.getpid()))
 
 
-def run(machines=("A",), budget=350, quick=False):
+def run(machines=("A",), budget=350, quick=False, manifest=mf.PATH):
+    """P1.2: fetch the manifest's `todo` sessions (and failed ones with < 3 attempts), writing each outcome back
+    into it. manifest: P1.5 passes data/manifest_2026.csv, so the 2018-25 manifest is never touched."""
     if budget > MAX_BUDGET:
         raise ValueError(f"budget must stay at or below {MAX_BUDGET} calls/hour")
     _take_lock()
     try:
         for tmp in RAW.glob("*.tmp"):                    # leftovers of a child killed mid-write
             tmp.unlink()
-        m = mf.load_manifest()
+        m = mf.load_manifest(manifest)
         todo = m[m.machine.isin(machines) & ((m.status == "todo") | (m.status.str.startswith("failed") & (m.attempts < 3)))]
         todo = todo.sort_values(["year", "rnd", "ses"], ascending=[False, True, True])   # newest seasons first
         if quick:
@@ -195,7 +198,7 @@ def run(machines=("A",), budget=350, quick=False):
             for k in ("laps", "drivers", "has_pos", "has_corners", "calls"):
                 m.at[i, k] = out.get(k)
             m.at[i, "fetched_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
-            mf.save_manifest(m)
+            mf.save_manifest(m, manifest)
             print(f"[{n}/{len(todo)}] {y} R{rnd:02d} {ses} {out['status']} laps={out.get('laps')} "
                   f"pos={out.get('has_pos')} calls={out.get('calls')} {time.time() - t0:.0f}s | "
                   f"elapsed {(time.time() - t_start) / 60:.0f} min {out.get('error', '')[:80]}", flush=True)
@@ -209,23 +212,25 @@ WX_COLUMNS = ["stem", "status", "calls", "n_weather", "n_messages", "n_results",
 QUICK_EXTRA = ["2018_01_R", "2021_10_S", "2025_01_Q"]   # T01's measuring set: an old race, a sprint, a recent Q
 
 
-def run_extra(budget=350, quick=False):
+def run_extra(budget=350, quick=False, manifest=mf.PATH):
     """T01: weather and race-control messages for every `ok` session of data/manifest.csv, one child per session,
     paced on the same ledger and budget as run(). A stem that already has its _wx.pkl is skipped, so a rerun
-    resumes. Outcomes go to data/wx_manifest.csv; data/manifest.csv is never touched (D1 is part of the contract)."""
+    resumes. Outcomes go to data/wx_manifest.csv; data/manifest.csv is never touched (D1 is part of the contract).
+    manifest: P1.5 passes data/manifest_2026.csv, and the outcomes then go to data/wx_manifest_2026.csv."""
+    wx_path = WX_MANIFEST if Path(manifest) == mf.PATH else Path(manifest).with_name("wx_" + Path(manifest).name)
     if budget > MAX_BUDGET:
         raise ValueError(f"budget must stay at or below {MAX_BUDGET} calls/hour")
     _take_lock()
     try:
         for tmp in RAW.glob("*.tmp"):
             tmp.unlink()
-        m = mf.load_manifest()
+        m = mf.load_manifest(manifest)
         m = m[m.status == "ok"]
         todo = [(int(y), int(r), s) for y, r, s in zip(m.year, m.rnd, m.ses)]
         if quick:
-            todo = [t for t in todo if f"{t[0]}_{t[1]:02d}_{t[2]}" in QUICK_EXTRA]
+            todo = [t for t in todo if f"{t[0]}_{t[1]:02d}_{t[2]}" in QUICK_EXTRA] or todo[:2]
         todo = [t for t in todo if not (RAW / f"{t[0]}_{t[1]:02d}_{t[2]}_wx.pkl").exists()]
-        wx = pd.read_csv(WX_MANIFEST, dtype=str) if WX_MANIFEST.exists() else pd.DataFrame(columns=WX_COLUMNS)
+        wx = pd.read_csv(wx_path, dtype=str) if wx_path.exists() else pd.DataFrame(columns=WX_COLUMNS)
         print(f"{len(todo)} sessions to fetch (weather + messages), budget {budget} calls/hour", flush=True)
         t_start = time.time()
         for n, (y, rnd, ses) in enumerate(todo, 1):
@@ -247,7 +252,7 @@ def run_extra(budget=350, quick=False):
             stem = f"{y}_{rnd:02d}_{ses}"
             row = {c: out.get(c) for c in WX_COLUMNS} | dict(stem=stem, fetched_at=time.strftime("%Y-%m-%d %H:%M:%S"))
             wx = pd.concat([wx[wx.stem != stem], pd.DataFrame([row])], ignore_index=True)[WX_COLUMNS]
-            mf.save_manifest(wx, WX_MANIFEST)
+            mf.save_manifest(wx, wx_path)
             print(f"[{n}/{len(todo)}] {stem} {out['status']} weather={out.get('n_weather')} "
                   f"messages={out.get('n_messages')} rained={out.get('rained')} calls={out.get('calls')} "
                   f"{time.time() - t0:.0f}s | elapsed {(time.time() - t_start) / 60:.0f} min {out.get('error', '')[:80]}",

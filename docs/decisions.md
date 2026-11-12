@@ -1399,3 +1399,29 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
      these 32 driver-sessions left out of scoring. It comes from the existing prediction files through
      `f1style.evaluate`, with no retraining. If a number moves by more than its CI, the report says so.
   3. E22 (machine B) keeps E21's 16 exclusions, so it stays comparable with E21. The longer list is for T26.
+
+## 2026-11-12: T01's weather and messages fetch is complete; the 2026 manifest and fetch options
+- **2018–25 extras:** ran 11:16–18:41 in `runs/fetch_chain.sh` at 350 calls/hour.
+  - All 369 `ok` sessions are `ok` in `data/wx_manifest.csv`, and every one has non-empty weather with
+    `Rainfall` and `TrackTemp`. The card asked for ≥ 95%.
+  - 2,400 calls: 321 sessions took 6, the 47 sessions of 2022 (and one 2025) took 10, and 2 took 7. No
+    failures, so there's no failure list.
+  - It rained at some point in 86 sessions. The session results came in the same pass (19–20 rows per
+    session, at no extra calls).
+- **2026, P1.5 steps 1–2:** `00_manifest.py --season 2026` and `01_download.py --manifest
+  data/manifest_2026.csv` (`--what telemetry` or `extra`).
+  - The manifest holds the R/Q/S sessions that started before today (UTC): 46 sessions over 20 rounds
+    (20 Q, 20 R, 6 S), up to São Paulo. It's written in the D1 schema, with in_pilot False and machine A.
+    No split file is written.
+  - FastF1's schedule has no Saudi Arabian round before 12 Nov. It lists round 16 as "Bahrain Grand Prix"
+    at Kuala Lumpur, which is the Sepang race P11.5 calls the rain-hit race of 4 Oct, so the circuit key
+    is Kuala Lumpur.
+  - Two new circuits: Madrid and Kuala Lumpur, as PLAN P1.5 expected.
+  - The 2026 weather outcomes go to `data/wx_manifest_2026.csv`, so neither 2018–25 manifest is touched;
+    both files' modification times are unchanged.
+  - The extras are fetched for 2026 too, because P11.5's Sepang case study needs the weather and E29's
+    track-limit messages.
+- `--quick` worked on both paths. 2026 R01 Q and R are `ok` (353 and 1,006 laps, 22 drivers, positions and
+  corners, 11 and 13 calls), and their extras took 6 calls each.
+- The remaining 44 sessions run in `runs/fetch2026_chain.sh` (telemetry, then extras, about 2.5 h), under
+  the sign-in that's active until about 16 Nov.
