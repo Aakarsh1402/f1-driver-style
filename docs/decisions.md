@@ -1724,3 +1724,20 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
   - Test: one-hot logits on the lap's lineage give top-1 = 1, with chance 0.100.
 - The quick run (1 epoch, 3 sessions) gives top-1 0.163 against chance 0.100.
 - The pilot and the full 5 folds run after E12, with E30 and E25.
+
+## 2026-11-12: T10, track-temperature strata for dry laps (E31), code
+- `72_wet.py --exp E31`, run after E30, because it starts from E30's dry model of each fold
+  (`runs/E30/model_M1_dry_f<k>_s0.pt`).
+- **Strata:** each session's median track temperature against T08's tertile edges (30.5 and 38.5 °C;
+  label-free).
+- **Arms:** `dry` (E30's dry model) and `temp_routed`. The second is three specialists, each fine-tuned from
+  the dry model on its stratum's dry training laps, with each test lap scored by its stratum's specialist.
+  - M1: lr 5e-4, at most 10 epochs, B13's one pass per epoch. A stratum is a third of the dry pool (about 30k
+    laps, ~120 batches a pass), not a small pool, so E12's equal-updates rule isn't needed.
+  - Early stopping uses the stratum's own validation laps, or the fold's whole dry validation if a stratum has
+    none there; `E31_folds.csv` records which.
+  - C2: W starts at the dry W, with the pull λ‖W − W_dry‖². λ ∈ {1e-4, 1e-3, 1e-2, 1e-1} is chosen once on
+    fold 0's validation laps of all strata.
+- **Scored:** the dry laps of E30's scored set, in summary splits R_cool … Q_hot plus R_all and Q_all.
+  E31.md gives temp_routed − dry per stratum, through `evaluate.paired_diff`.
+- The quick run works; a stratum with no training laps keeps the dry model.

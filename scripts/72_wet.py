@@ -21,6 +21,7 @@ The small arms (wet, dry_small, wet_ft) get E12's equal updates (decisions 12 No
     python scripts/72_wet.py --exp E30 --subset pilot   (runs, and the counts are right; the pilot has few wet laps)
     nohup python scripts/72_wet.py --exp E30 --resume > /dev/null 2>&1 &
     python scripts/72_wet.py --exp E30 --report         (E30.md's questions 1-4 and F23 again, no training)
+    python scripts/72_wet.py --exp E31 [--quick | --subset pilot]   (T10: track-temperature strata; after E30)
 """
 import argparse
 import copy
@@ -52,7 +53,7 @@ DOMAIN = {"pooled": ("dry", "wet"), "dry": ("dry", "wet"), "wet": ("wet",), "wet
 SMALL = ("wet", "dry_small", "wet_ft")               # equal updates: a check every S steps, S from the dry pool
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--exp", nargs="+", choices=["E30"], required=True)
+ap.add_argument("--exp", nargs="+", choices=["E30", "E31"], required=True)
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="fold 0, 3 sessions per pool, 1 epoch, 50 draws, output discarded")
 ap.add_argument("--seed", type=int, default=0)
@@ -67,7 +68,7 @@ torch.set_num_threads(args.threads)
 run_folds = [0] if args.quick else (list(range(int(args.folds[0]), int(args.folds[-1]) + 1)) if "-" in args.folds
                                     else [int(k) for k in args.folds.split(",")])
 out = Path(tempfile.mkdtemp(prefix="f1q_")) if args.quick else results(args.subset)
-runs = out / "runs" if args.quick else RUNS / ("E30" + ("_pilot" if args.subset else ""))
+runs = out / "runs" if args.quick else RUNS / (args.exp[0] + ("_pilot" if args.subset else ""))
 runs.mkdir(parents=True, exist_ok=True)
 draws = 50 if args.quick else 1000
 logf = open(runs / "log.txt", "a")
@@ -549,33 +550,170 @@ def plot_f23(new):
     return d / "F23.png"
 
 
-log(f"{len(laps)} laps: dry {is_dry.sum()}, wet {is_wet.sum()}, wet sessions {len(WET_SESSIONS)} ({time.time() - t0:.0f} s); "
-    f"one-condition sessions checked: {check_centring()}")
-sc = scored_e30()
-sc = sc[sc.fold.isin(run_folds)]
-log(f"E30 scored laps: {sc.groupby(['cond', 'split']).size().to_dict()}")
-if not args.quick:
-    log(f"C2 gate: {gate_c2_e02()}")
-if not args.report:
-    if "C2" in args.models:
-        run_c2(sc)
-    if "C1-LR" in args.models:
-        run_c1(sc)
-    if "M1" in args.models:
-        run_m1(sc)
-cost = pd.read_csv(out / "tables" / "E30_folds.csv")
-lam = cost[(cost.model == "C2") & (cost.fold == run_folds[0])].set_index("variant").lam.to_dict()
-choice = {}
-for m in ("C2", "M1"):                                # the wet arm with the better fold-0 wet validation accuracy
-    f0 = cost[(cost.fold == 0) & (cost.model == m)].set_index("variant").best_val_acc
-    if {"wet", "wet_ft"} <= set(f0.index):
-        choice[m] = "wet" if f0["wet"] >= f0["wet_ft"] else "wet_ft"
-        log(f"routed {m}: {choice[m]} on wet laps (fold-0 wet validation {f0['wet']:.4f} against wet_ft {f0['wet_ft']:.4f})")
-        routed(sc, m, choice[m])
-ties = 0
-if any(preds_file("C1-LR", "dry", k).exists() for k in run_folds):
-    ties = int(sum((pd.read_csv(preds_file("C1-LR", "dry", k)).s == 0).sum() for k in run_folds))
-new = summarise_e30(sc)
-write_table(new, lam, choice, coverage(sc), ties, report(sc, choice))
-log(f"F23: {plot_f23(new)}")
-log(f"done in {time.time() - t0:.0f} s")
+# ---------------------------------------------------------------- E31 (T10): track-temperature strata, dry laps
+
+STRATA = ("cool", "mid", "hot")
+
+
+def e31():
+    """T10 (E31): dry laps only. Each session's median track temperature falls in one of T08's tertiles (30.5 and
+    38.5 C; label-free). Arms: `dry` (E30's dry model) and `temp_routed`, three specialists fine-tuned from it, one per
+    stratum, each lap scored by its stratum's. M1: lr 5e-4, at most 10 epochs, early stopping on the stratum's own
+    validation laps (the fold's whole dry validation if it has none there). C2: W starts at the dry W, with a pull
+    lambda ||W - W_dry||^2 whose lambda is chosen once on fold 0's validation laps."""
+    strat = laps.session_id.map(pd.read_csv(P_ / "session_weather.csv").set_index("session_id").temp_stratum).to_numpy()
+    sc = scored_e30(); sc = sc[sc.fold.isin(run_folds) & (sc.cond == "dry")].copy()
+    sc["stratum"] = strat[row_of[sc.lap_uid].to_numpy()]
+    log(f"E31 scored dry laps by stratum: {sc.groupby(['stratum', 'split']).size().to_dict()}")
+    e30_runs = out / "runs" if args.quick else RUNS / (args.exp[0] + ("_pilot" if args.subset else ""))
+    c30 = out / "tables" / "E30_folds.csv"
+    lam_dry = pd.read_csv(c30).query("model == 'C2' and variant == 'dry'").lam.iloc[0] if c30.exists() else 0.0
+    cost = []
+    if "C2" in args.models:                           # the pull's λ, once, on fold 0's validation laps of every stratum
+        P0, _ = pools(0); ss, W = c2_fit(P0["dry"][0], lam_dry); acc = {}
+        for l in FT_LAMBDAS:
+            hit = n = 0
+            for st in STRATA:
+                tr, va = [r[strat[r] == st] for r in P0["dry"]]
+                if len(tr) and len(va):
+                    hit += c2_acc(ss, c2_fit(tr, l, ss, W)[1], va) * len(va); n += len(va)
+            acc[l] = hit / n
+        lam_ft = max(acc, key=acc.get)
+        log(f"E31 C2 pull λ on fold-0 validation {({k: round(v, 4) for k, v in acc.items()})} -> {lam_ft:g} (dry λ {lam_dry:g})")
+    for k in run_folds:
+        P, S = pools(k); tr_d, va_d = P["dry"]
+        if "C2" in args.models:
+            ss, W = c2_fit(tr_d, lam_dry); parts = []
+            idx, s = test_rows(sc.assign(cond="dry"), k, "dry_small")
+            ev.write_preds(c2_df(ss, W, idx, s), "E31", "C2", "dry", k, args.seed, out=out)
+            for st in STRATA:
+                tr = tr_d[strat[tr_d] == st]; t = s[s.stratum == st]
+                Wst = c2_fit(tr, lam_ft, ss, W)[1] if len(tr) else W
+                parts.append(c2_df(ss, Wst, row_of[t.lap_uid].to_numpy(), t))
+            ev.write_preds(pd.concat(parts), "E31", "C2", "temp_routed", k, args.seed, out=out)
+        if "M1" in args.models:
+            f = e30_runs / f"model_M1_dry_f{k}_s{args.seed}.pt"
+            if f.exists():
+                data = LapData(view, X, tr_d, drivers, centring="condition", seed=args.seed)
+                dry = CNN(c_in=data.batch(tr_d[:1])[0].shape[1], n_drivers=len(drivers), width=WIDTH)
+                dry.load_state_dict(torch.load(f))
+            elif args.quick:
+                dry, data, _ = m1_fit("dry", k, P, S)
+            else:
+                raise SystemExit(f"{f} is missing: run E30 first (its dry model is E31's starting point)")
+            idx, s = test_rows(sc.assign(cond="dry"), k, "dry_small")
+            d = pair_scores(dry, data, idx, laps, drivers).merge(s[["lap_uid", "split"]], on="lap_uid")
+            ev.write_preds(d, "E31", "M1", "dry", k, args.seed, out=out); parts = []
+            for st in STRATA:
+                tr, va = tr_d[strat[tr_d] == st], va_d[strat[va_d] == st]
+                stop = va if len(va) else va_d
+                t = s[s.stratum == st]
+                if len(tr) == 0:                      # no training laps in this stratum (only on --quick's 3 sessions)
+                    log(f"fold {k} M1 {st}: no training laps, the dry model scores its laps")
+                    parts.append(d[d.lap_uid.isin(set(t.lap_uid))]); continue
+                t1 = time.time()
+                m, hist = train_supervised(copy.deepcopy(dry), data, tr, stop, FT_LR, seed=args.seed,
+                                           max_epochs=1 if args.quick else 10,
+                                           log=lambda h: log(f"fold {k} M1 {st} epoch {h['epoch'] + 1} loss {h['loss']:.4f} "
+                                                             f"val {h['val_acc']:.4f} {h['sec']:.0f} s"))
+                b = int(hist.val_acc.idxmax())
+                cost.append(dict(fold=k, seed=args.seed, model="M1", stratum=st, n_train=len(tr), n_val=len(va),
+                                 val_from="stratum" if len(va) else "all dry", best_epoch=b + 1,
+                                 best_val_acc=round(hist.val_acc[b], 4), epochs=len(hist), train_s=round(time.time() - t1)))
+                parts.append(pair_scores(m, data, row_of[t.lap_uid].to_numpy(), laps, drivers).merge(t[["lap_uid", "split"]],
+                                                                                                      on="lap_uid"))
+                log(f"fold {k} M1 {st}: {len(tr)} training laps, best val {cost[-1]['best_val_acc']} at epoch {b + 1}")
+            ev.write_preds(pd.concat(parts), "E31", "M1", "temp_routed", k, args.seed, out=out)
+    if cost:
+        (out / "tables").mkdir(parents=True, exist_ok=True)
+        t = out / "tables" / "E31_folds.csv"
+        new = pd.DataFrame(cost)
+        if t.exists():
+            old = pd.read_csv(t); old = old[~old.fold.isin(new.fold)]; new = pd.concat([old, new], ignore_index=True)
+        new.sort_values(["fold", "stratum"]).to_csv(t, index=False)
+    summarise_e31(sc)
+
+
+def summarise_e31(sc):
+    """E31's summary.csv rows (splits R_cool ... Q_hot and R_all, Q_all) and E31.md with the paired differences."""
+    files = sorted((out / "preds").glob("E31__*.csv.gz"))
+    P = pd.concat([pd.read_csv(f, float_precision="round_trip") for f in files], ignore_index=True)
+    P = P[P.fold.isin(run_folds)]
+    stratum = sc.set_index("lap_uid").stratum
+    rows, commit, date = [], ev.git_commit(), time.strftime("%Y-%m-%d %H:%M:%S")
+    for (model, variant, seed), g in P.groupby(["model", "variant", "seed"]):
+        if set(g.lap_uid) != set(sc.lap_uid) or g.lap_uid.duplicated().any():
+            raise ValueError(f"E31 {model}/{variant}: scores {len(g)} laps, the dry scored set has {len(sc)}")
+        e = with_keys(g); e["stratum"] = e.lap_uid.map(stratum).to_numpy()
+        for split, q in [(f"{ses}_{st}", e[(e.ses == ses) & (e.stratum == st)]) for ses in ("R", "Q") for st in STRATA] + \
+                        [(f"{ses}_all", e[e.ses == ses]) for ses in ("R", "Q")]:
+            r = ev.summarise(q, n_boot=draws, n_perm=draws) if ev._any_eligible(q) else dict.fromkeys(
+                ["single", "single_lo", "single_hi", "pairs", "pairs_lo", "pairs_hi", "perm_p", "f1", "f1_lo", "f1_hi",
+                 "f1_perm_p"], np.nan) | dict(n_pair_seasons=0, n_laps=0, n_pairs=0)
+            base = dict(exp_id="E31", model=model, variant=variant, seed=seed, split=split, perm_p=r["perm_p"],
+                        n_pair_seasons=r["n_pair_seasons"], n_laps=r["n_laps"], n_pairs=r["n_pairs"], git_commit=commit, date=date)
+            rows.append(dict(base, metric="single", value=r["single"], ci_lo=r["single_lo"], ci_hi=r["single_hi"]))
+            rows.append(dict(base, metric="pairs", value=r["pairs"], ci_lo=r["pairs_lo"], ci_hi=r["pairs_hi"]))
+            rows.append(dict(base, metric="f1", value=r["f1"], ci_lo=r["f1_lo"], ci_hi=r["f1_hi"], perm_p=r["f1_perm_p"]))
+    new = pd.DataFrame(rows)[["exp_id", "model", "variant", "seed", "split", "metric", "value", "ci_lo", "ci_hi",
+                              "perm_p", "n_pair_seasons", "n_laps", "n_pairs", "git_commit", "date"]]
+    ev._save_rows(out / "summary.csv", new); ev._record_hash(out, "E31")
+    D = []
+    for model in sorted(P.model.unique()):
+        for st in STRATA + ("all",):
+            sub = sc[(sc.split == "R") & ((sc.stratum == st) if st != "all" else True)]
+            g = lambda v: with_keys(P[(P.model == model) & (P.variant == v) & P.lap_uid.isin(set(sub.lap_uid))])
+            D.append(dict(model=model, stratum=st, **ev.paired_diff(g("temp_routed"), g("dry"), n_boot=draws, seed=args.seed)))
+    D = pd.DataFrame(D)
+    f = lambda x: "–" if pd.isna(x) else f"{x:+.3f}"
+    L = ["# E31: track-temperature strata for dry laps (T10)", "",
+         f"{'Pilot subset' if args.subset else 'Full data'}, seed {args.seed}, folds {run_folds}. Dry laps of E30's scored "
+         "set. Strata: each session's median track temperature against T08's tertile edges (30.5, 38.5 C; label-free). "
+         "`temp_routed` = one specialist per stratum, fine-tuned from E30's dry model, each lap scored by its stratum's; "
+         "`dry` = that dry model. Paired differences on race laps, the same circuit draws for both.", "",
+         "| model | stratum | dry single | temp_routed single | routed − dry [95% CI] | macro-F1 routed − dry | pair-seasons |",
+         "|---|---|---|---|---|---|---|"]
+    L += [f"| {r.model} | {r.stratum} | {r.single_b:.3f} | {r.single_a:.3f} | {f(r.single_diff)} [{f(r.single_lo)}, "
+          f"{f(r.single_hi)}] | {f(r.f1_diff)} | {r.n_pair_seasons} |" for r in D.itertuples()]
+    (out / "tables").mkdir(parents=True, exist_ok=True); (out / "tables" / "E31.md").write_text("\n".join(L) + "\n")
+    log("\n".join(L))
+
+
+def e30():
+    log(f"{len(laps)} laps: dry {is_dry.sum()}, wet {is_wet.sum()}, wet sessions {len(WET_SESSIONS)} ({time.time() - t0:.0f} s); "
+        f"one-condition sessions checked: {check_centring()}")
+    sc = scored_e30()
+    sc = sc[sc.fold.isin(run_folds)]
+    log(f"E30 scored laps: {sc.groupby(['cond', 'split']).size().to_dict()}")
+    if not args.quick:
+        log(f"C2 gate: {gate_c2_e02()}")
+    if not args.report:
+        if "C2" in args.models:
+            run_c2(sc)
+        if "C1-LR" in args.models:
+            run_c1(sc)
+        if "M1" in args.models:
+            run_m1(sc)
+    cost = pd.read_csv(out / "tables" / "E30_folds.csv")
+    lam = cost[(cost.model == "C2") & (cost.fold == run_folds[0])].set_index("variant").lam.to_dict()
+    choice = {}
+    for m in ("C2", "M1"):                                # the wet arm with the better fold-0 wet validation accuracy
+        f0 = cost[(cost.fold == 0) & (cost.model == m)].set_index("variant").best_val_acc
+        if {"wet", "wet_ft"} <= set(f0.index):
+            choice[m] = "wet" if f0["wet"] >= f0["wet_ft"] else "wet_ft"
+            log(f"routed {m}: {choice[m]} on wet laps (fold-0 wet validation {f0['wet']:.4f} against wet_ft {f0['wet_ft']:.4f})")
+            routed(sc, m, choice[m])
+    ties = 0
+    if any(preds_file("C1-LR", "dry", k).exists() for k in run_folds):
+        ties = int(sum((pd.read_csv(preds_file("C1-LR", "dry", k)).s == 0).sum() for k in run_folds))
+    new = summarise_e30(sc)
+    write_table(new, lam, choice, coverage(sc), ties, report(sc, choice))
+    log(f"F23: {plot_f23(new)}")
+    log(f"done in {time.time() - t0:.0f} s")
+
+
+if "E30" in args.exp:
+    e30()
+if "E31" in args.exp:
+    e31()
+
