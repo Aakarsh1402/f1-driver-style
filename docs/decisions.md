@@ -1620,3 +1620,15 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
   - On the curved straights, a straight-line fit can't separate the line from the curvature.
 - F17 (C against K per driver, ≥ 1,000 clean laps): VER is highest on both; LEC and HAM have a high C with
   few corrections; ALO and GRO have the most corrections.
+
+## 2026-11-13: machine B's checks for docs/NEEL_TASKS.md; E03's seed-0 checkpoints are linked, not retrained (Neel)
+- **Checks (§0):** every test file passes after the pull. `BUILD_INFO.json` matches machine A: 367 sessions,
+  181,865 relaxed, 151,100 clean, 1,218,274 zone windows, 151,100 laps with zone features, zones built
+  2026-10-28 19:02 (after the apex fix).
+- **Checkpoints:** E03's seed-0 models are on this laptop as `runs/E03/model_f<k>_s0.pt` and
+  `runs/E03_pilot/model_f<k>_s0.pt`, the names `20_supervised.py` used on 21–22 Oct, before the variant
+  options. `50_attribution.py` reads `model_M1_all_f<k>_s0.pt`, so those names are now symlinks to the old
+  files. Nothing was retrained.
+- **They are E03's models:** loaded into today's `LapData` and scored on each fold's validation circuits,
+  all 10 (5 full, 5 pilot) give E03_folds.csv's `best_val_acc` to 4 decimals (full: 0.9390, 0.9466,
+  0.9286, 0.9508, 0.9372). So T16 and T22 start from the models behind E03's seed-0 predictions.

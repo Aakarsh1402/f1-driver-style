@@ -169,8 +169,8 @@ machine A's. If §1–§3 finish early, stop there and tell Neel. Don't start T2
 
 | item | status | note |
 |---|---|---|
-| §0 checks | todo | |
-| T16 (E20) | todo | |
+| §0 checks | done | 13 Nov: tests pass, BUILD_INFO matches; E03 seed-0 checkpoints were under their 22 Oct names, now symlinked; they reproduce E03's validation accuracy exactly (decisions 13 Nov) |
+| T16 (E20) | doing (B) | |
 | T17 part: E22, F3 | todo | |
 | T22 (E13) | todo | |
 
