@@ -24,24 +24,39 @@ def masked_acc(model, data, idx):
 
 
 def train_supervised(model, data, tr_idx, va_idx, lr, seed=0, max_epochs=15, patience=2, fixed_epochs=None,
-                     warmup=False, log=print, clip=None):
+                     warmup=False, log=print, clip=None, steps_per_epoch=None):
+    """B13. steps_per_epoch (E12's equal updates, decisions 12 Nov): an "epoch" is that many batches of 256, drawn by
+    cycling through fresh permutations of tr_idx, so a small training set gets as many updates and validation checks
+    as the full one. None = one pass over tr_idx, as everywhere else (that path is unchanged)."""
     torch.manual_seed(seed); rng = np.random.default_rng(seed)
     opt = torch.optim.AdamW(model.parameters(), lr, weight_decay=1e-2)
     steps = max(1, len(tr_idx) // 256)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda st: min(1.0, (st + 1) / steps)) if warmup else None
     best, bad, state, hist = -1.0, 0, None, []
+    stream = np.asarray(tr_idx)[:0]
+
+    def next_batch():                                 # steps_per_epoch: one long stream of permutations, 256 at a time
+        nonlocal stream
+        while len(stream) < 256:
+            stream = np.concatenate([stream, rng.permutation(tr_idx)])
+        b, stream = stream[:256], stream[256:]
+        return b
     for ep in range(fixed_epochs or max_epochs):
-        t0 = time.time(); perm = rng.permutation(tr_idx); tot = 0.0
-        for k in range(0, len(perm), 256):
-            x, y, m, _ = data.batch(perm[k:k + 256])
+        t0 = time.time(); tot = 0.0; n = 0
+        if steps_per_epoch is None:
+            perm = rng.permutation(tr_idx); batches = (perm[k:k + 256] for k in range(0, len(perm), 256))
+        else:
+            batches = (next_batch() for _ in range(steps_per_epoch))
+        for b in batches:
+            x, y, m, _ = data.batch(b)
             loss = masked_ce(model(x), y, m); opt.zero_grad(); loss.backward()
             if clip:                                  # RNNs: cap the gradient norm (exploding gradients through time)
                 torch.nn.utils.clip_grad_norm_(model.parameters(), clip)
-            opt.step(); tot += loss.item() * len(y)
+            opt.step(); tot += loss.item() * len(y); n += len(y)
             if sched:
                 sched.step()
         acc = masked_acc(model, data, va_idx) if fixed_epochs is None else np.nan
-        hist.append(dict(epoch=ep, loss=tot / len(perm), val_acc=acc, sec=round(time.time() - t0, 1))); log(hist[-1])
+        hist.append(dict(epoch=ep, loss=tot / n, val_acc=acc, sec=round(time.time() - t0, 1))); log(hist[-1])
         if fixed_epochs is None:
             if acc > best:
                 best, bad, state = acc, 0, copy.deepcopy(model.state_dict())

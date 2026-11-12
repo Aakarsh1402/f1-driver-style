@@ -14,6 +14,9 @@ P7.2 (TODO T15): E12 = learning curves. At most k clean training laps per (drive
 200, all}, drawn once with default_rng(0) so every model sees the same subset; validation stays complete. Models: C2 on
 STYLE (variant k<k>), C2 on STYLE + zone features (zf_k<k>), M1 from scratch, the M4 probe and M4 fine-tuned (E11's
 checkpoints). k = all is E02, E08, E03 and E11 themselves (same laps, settings and seed), so those are copied.
+Equal updates (decisions 12 Nov: the first pilot cut the small-k CNNs short): M1 and M4-ft check validation every S
+steps of 256, S = one k = all epoch of the fold (ceil(n_train(all) / 256)), with B13's cap of 15 checks and patience 2.
+At k = all that is B13 itself.
 
     python scripts/30_ssl.py --exp E12 --quick --threads 2      (fold 0, k = 10 and all, 1 epoch; output discarded)
     python scripts/30_ssl.py --exp E12 --subset pilot
@@ -261,10 +264,14 @@ def e12():
                     torch.manual_seed(args.seed); m = CNN(c_in=10, n_drivers=len(drivers), width=WIDTH)
                     if model == "M4-ft":
                         m.f.load_state_dict(trunk.state_dict())
+                    S = -(-len(tr) // 256)              # equal updates: one k = all epoch of this fold, in steps
                     m, h = train_supervised(m, data, trk, va, LR_FT if model == "M4-ft" else LR_M1, seed=args.seed,
-                                            max_epochs=1 if args.quick else 15, log=lambda r: None)
+                                            max_epochs=1 if args.quick else 15, log=lambda r: None,
+                                            steps_per_epoch=None if kk is None else S)
                     P = pair_scores(m, data, te, laps, drivers); best = int(h.val_acc.idxmax())
-                    cost.update(best_epoch=best + 1, best_val_acc=round(h.val_acc[best], 4), epochs=len(h))
+                    cost.update(best_epoch=best + 1, best_val_acc=round(h.val_acc[best], 4), epochs=len(h),
+                                steps_per_check=S if kk is not None else -(-len(trk) // 256),
+                                steps=len(h) * (S if kk is not None else -(-len(trk) // 256)))
                 ev.write_preds(P.assign(split=P.lap_uid.map(split_of)), "E12", model, pre + v, k, args.seed, out=out)
                 cost["train_s"] = round(time.time() - tk)
                 if not args.quick:
@@ -291,7 +298,8 @@ def e12_report(S, KS, med_all):
              f"{'Pilot subset' if args.subset else 'Full data'}{' (quick)' if args.quick else ''}, seed {args.seed}, T1 "
              f"(5 folds). At most k clean training laps per (driver, season), the same subset for every model "
              f"(default_rng(0)); validation complete. 'all' = every training lap (median {med_all:.0f} per "
-             "driver-season in fold 0). R single-lap accuracy [95% circuit-bootstrap CI].", "",
+             "driver-season in fold 0). R single-lap accuracy [95% circuit-bootstrap CI]. M1 and M4-ft get equal updates at "
+             "every k: validation every one k = all epoch of steps, at most 15 checks, patience 2 (decisions 12 Nov).", "",
              "| model | " + " | ".join(v[1:] for v in vs) + " |", "|---|" + "---|" * len(vs)]
     for lab, model, pre in SERIES:
         cells = [(f"{r.value:.3f} [{r.ci_lo:.3f}, {r.ci_hi:.3f}]" if (r := get(model, pre, v)) is not None else "–")
