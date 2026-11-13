@@ -1672,3 +1672,42 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
 - **F3:** F11's three pairs, at the race with the most scored R laps, the two zones with the most mass, picked by
   mass alone (E22.md lists them). All six have a single-zone accuracy of 0.78–0.95, and five of six have a
   readable difference with |t| > 3 (e.g. HAM brakes 8.2 ± 1.9 m earlier than LEC into Budapest T12, 2025).
+
+## 2026-11-13: E13, the triplet style embedding (T22) (Neel)
+- Code c4aaaea and f423c62 (`f1style/metric.py`, `scripts/31_metric.py`), P7.3 as written: each fold's E03
+  seed-0 CNN trained on for 5 epochs with TripletMarginLoss(0.2) on its unit-length 64-d embedding (AdamW,
+  lr 5e-4, 256 anchors a batch, teammate negative with p = 0.7, no early stopping). Scored by driver-season
+  prototypes from the fold's training laps: s = cos(z, p_A) − cos(z, p_B). About 28 min a fold at 8 threads.
+- **Bug found and fixed (f423c62):** `files()` looked for each fold's prediction file as `..._f{k}_s{seed}`,
+  but `evaluate.write_preds` writes `..._f{k}__s{seed}`. So after training every fold the script stopped
+  with "not every fold has its files yet" and didn't summarise. The models, prediction files and retrieval
+  rows were right; only the check was wrong (`--quick` skips it, so the quick runs didn't show it). Pilot and
+  full data were both summarised with `--resume` after the fix, which skips folds already trained; nothing
+  was retrained.
+- **Full data, seed 0 (E03 M1 at the same seed in brackets):**
+  - R single 0.947 [0.938, 0.955], pairs 0.988 (0.930 [0.921, 0.940], 0.986).
+  - Q single 0.887 [0.877, 0.897], pairs 0.964 (0.861 [0.849, 0.873], 0.955).
+  - R clean air 0.946 / 0.988 (0.929 / 0.984). No test lap needed a fallback prototype.
+  - Pilot: R 0.943 / 0.990 (0.924 / 0.990), Q 0.867 (0.841).
+  - These CIs are separate bootstraps, not a paired test of M5 against M1.
+- **What the gain is from:** M5 is E03 trained 5 more epochs and scored another way (prototypes, not the
+  head). The validation log (log only, nothing chosen from it) separates the two: on the validation
+  circuits, prototype accuracy on E03's own embedding was 0.936, 0.940, 0.915, 0.944, 0.931 (folds 0–4), and
+  0.952, 0.950, 0.938, 0.968, 0.942 after the triplet training. So the triplet loss adds 0.010–0.024 with
+  the scoring held fixed.
+- **Retrieval** (cosine, all drivers, pooled over folds; no CI): R knn10 0.664, mAP 0.359; Q knn10 0.522,
+  mAP 0.307. Folds agree within 0.02 on R knn10 (0.647–0.668).
+  - Lower than the pilot (R 0.730 / 0.457) because the full gallery has 43 drivers over 8 seasons where the
+    pilot has 28 over 3. The pair task (choose between two teammates) is far easier than naming the driver
+    among all of them, which is what knn10 and mAP ask.
+- Training: loss fell from 0.054–0.069 in epoch 1 to 0.024–0.033 in epoch 5, and the share of active
+  triplets (loss > 0) from 26–32% to 13–16%. Both were still falling at epoch 5; P7.3 fixes 5 epochs.
+- n_laps: the knn10 and map rows count every scored test lap (R 126,379), the single and pairs rows only
+  `summarise_exp`'s eligible pair-seasons (R 126,343). The pilot's Q rows have the same kind of gap.
+- **F9** (PCA of fold 0's 172 prototypes, PC1 31%, PC2 16%): a driver's seasons mostly sit together (GAS,
+  ALO and TSU; HAM, RUS, VET and BOT; SAI; STR, PER and HUL), and most of the lines joining teammates are long.
+  So the embedding sets teammates apart rather than grouping by team, which is what the teammate negatives
+  ask for.
+- Outputs: summary rows E13/M5/all, prediction files, `results/tables/E13_embedding.md`,
+  `results/tables/E13_prototypes.csv` (476 KB, all 5 folds, for T19(c)), F9. The M5 checkpoints and
+  `runs/E13/prototypes.csv` stay on machine B.
