@@ -12,7 +12,7 @@ tells Claude "do the next item in docs/TODO.md", and Claude implements it, runs 
 - The mid-eval feedback, and the item that handles each point, is in §3.
 
 **Targets:** experiments frozen by Sun 22 Nov; report and deck drafts to the TA by Wed 25 Nov;
-rehearsals Sat 28 – Mon 30 Nov; final evaluation on or after Tue 1 Dec.
+rehearsals Sat 28 – Mon 30 Nov; final evaluation on Tue 1 Dec (date confirmed 15 Nov).
 
 ---
 
@@ -115,7 +115,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T23 | Wet-race case studies | light | T09, T16, T18 | 4 h | todo | spec: PLAN P11.5 |
 | T24 | Team-ID CNN (E10 step 2) | chain | — | ~1.5 h | todo | spec: PLAN P5.5 step 2 |
 | — | **The final package** | | | | | |
-| T25 | Final seeds and the results tag | chain | T21 | ~8 h | todo | spec: PLAN P10.1; E07 `stb` seeds 1–2 done 11 Nov (R single 0.844 / 0.864 / 0.846 for seeds 0–2) |
+| T25 | Final seeds and the results tag | chain | T21 | ~15 h | doing (B) | spec: PLAN P10.1; E07 `stb` seeds 1–2 done 11 Nov (R single 0.844 / 0.864 / 0.846 for seeds 0–2); E03 has 3 seeds; 15 Nov: seeds 1–2 of E11, the GRU and E17 go to Neel's laptop on 15–16 Nov nights (`docs/NEEL_TASKS.md`), started before T21 because their code and settings are fixed; E30's seeds and the tag stay on machine A. Estimate raised from ~8 h: E11 took ~7 h a seed |
 | T26 | Final tables and figures | light | T25 | 4 h | todo | spec: PLAN P10.2 |
 | T27 | Final report | light | T26 | 2–3 days | todo | spec: PLAN P10.3 |
 | T28 | The final deck, built to explain itself | light | T26 | 2 days | todo | spec: PLAN P10.4 |
