@@ -482,13 +482,19 @@ def report(sc, choice):
         for q, name, a, b, sub, ml in qs:
             d = ev.paired_diff(scores(m, a, sub), scores(m, b, sub), n_boot=draws, seed=args.seed, min_a=ml, min_b=ml)
             rows.append(dict(q=q, model=m, comparison=name, **d))
-        d = ev.paired_diff(scores(m, cw, wetR), scores(m, "dry_small", dryR), n_boot=draws, seed=args.seed, min_a=10, min_b=20)
-        rows.append(dict(q="4", model=m, comparison=f"wet laps ({cw}) − dry laps (dry_small)", **d))
+        # T09's row first. With wet_ft chosen it isn't a same-size comparison (wet_ft starts from the dry model,
+        # fitted on every dry lap), so two like-for-like rows follow: one model on both kinds of lap, and the two
+        # arms that really train on as many laps (16 Nov).
+        for a, b in dict.fromkeys([(cw, "dry_small"), ("dry", "dry"), ("wet", "dry_small")]):
+            d = ev.paired_diff(scores(m, a, wetR), scores(m, b, dryR), n_boot=draws, seed=args.seed, min_a=10, min_b=20)
+            rows.append(dict(q="4", model=m, comparison=f"wet laps ({a}) − dry laps ({b})", **d))
     T = pd.DataFrame(rows); T.to_csv(out / "tables" / "E30_questions.csv", index=False)
     L = ["", "## Questions 1-4: paired differences on race laps", "",
          "a − b over the pair-seasons eligible in both (wet: 10 laps per driver, dry and every lap: 20), with a circuit "
-         "bootstrap that draws the same circuits for both. Q4 compares different laps of the same pair-seasons: wet laps "
-         "scored by the wet arm routed uses against dry laps scored by dry_small, trained on as many laps.", "",
+         "bootstrap that draws the same circuits for both. Q4 compares different laps of the same pair-seasons, wet "
+         "against dry, three ways: the wet arm routed uses against dry_small (T09's row; the two train on as many laps "
+         "only when that arm is `wet`, because wet_ft starts from the dry model, fitted on every dry lap); the dry "
+         "model on both kinds of lap; and wet from scratch against dry_small, which do train on as many laps.", "",
          "| Q | model | comparison | single a | single b | single a − b [95% CI] | macro-F1 a − b [95% CI] | pairs a − b | pair-seasons |",
          "|---|---|---|---|---|---|---|---|---|"]
     f = lambda x: "–" if pd.isna(x) else f"{x:+.3f}"
@@ -505,6 +511,8 @@ def report(sc, choice):
     L += ["", f"## Q4 per pair-season ({m}: wet laps by {choice[m]}, dry laps by dry_small)", "",
           f"Wet beats dry in {int((pt['diff'] > 0).sum())} of {len(pt)} pair-seasons (sign test p = "
           f"{binomtest(int((pt['diff'] > 0).sum()), int((pt['diff'] != 0).sum()), 0.5).pvalue:.3f})." if len(pt) else "No pair-season is eligible in both.",
+          *(["", "wet_ft starts from the dry model, so this table is not a same-size comparison: see the Q4 rows above."]
+            if choice[m] == "wet_ft" else []),
           "", "| pair-season | wet single (laps) | dry single (laps) | wet − dry |", "|---|---|---|---|"]
     L += [f"| {r.pair_season} | {r.single_wet:.3f} ({r.nA_wet + r.nB_wet:.0f}) | {r.single_dry:.3f} ({r.nA_dry + r.nB_dry:.0f}) | "
           f"{r.diff:+.3f} |" for r in pt.sort_values("diff").itertuples()]
