@@ -371,7 +371,8 @@ summary = pd.read_csv(f) if f.exists() else pd.DataFrame()
 # E28 trains on a subsample and skips pair-seasons, and E17 scores first-time pairings in later seasons (T3), so
 # neither scores T1's set: 70_questions.py and 40_q3.py write their own tables from evaluate.pair_table. E30 (T09)
 # scores wet-clean laps per condition: 72_wet.py writes its summary rows and E30.md
-OWN = {"E28", "E17", "E30", "E31", "E25"}     # E31 (T10) scores dry laps by stratum; E25 (T13) 2026 laps
+OWN = {"E28", "E17", "E30", "E31", "E25", "E32"}     # E31 (T10) scores dry laps by stratum; E25 (T13) 2026 laps;
+# E32 (T32) scores T1's laps, but 74_seat.py writes E32.md itself: the seat placebo is in the same file
 exps = sorted({p.name.split("__")[0] for p in (root / "preds").glob("*.csv.gz")} - OWN)
 todo = [e for e in exps if args.force or stale(root, e)]
 if todo:

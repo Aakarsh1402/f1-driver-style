@@ -2103,3 +2103,33 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   same classifier.
 - F25: `results/figures/F25`, one row per seat pair.
 
+## 2026-11-16: E32 (b), the artefact ceiling: the setup, written before the pipeline run (T32)
+
+- **Question.** How far does a classifier get on things that aren't driving at all, only how one car's
+  sensors read? That number is a ceiling on what a per-car sensor constant could be giving T1.
+- **Five features per lap, all from the 1024-point grid and the lap table** (the review's scratch used the
+  raw car feed; the grid is what our models see, so the control is measured there):
+  1. `art_sh100`: of the grid points with throttle >= 95, the share that read 100 (>= 99.95 after
+     interpolation). Some cars' full throttle reads 99.
+  2. `art_plateau`: the mean throttle over the points >= 95.
+  3. `art_rpm_kmh`: the median of RPM / speed over points in 8th gear (|gear − 8| < 0.05) above 150 km/h at
+     full throttle; missing if the lap has fewer than 5 such points. This is the gearing, not the driver.
+  4. `art_len`: the lap's length over the session's median length, minus 1 (the speed sensor's scale).
+  5. `art_shift`: the shift, in grid points, that best lines the lap's speed trace up with the session-mean
+     trace (least squares over −8 to +8 points, refined between points).
+- **Protocol: E01's, unchanged.** Centred on the session's clean laps (a missing value becomes the session
+  mean), C1-LR per pair-season on the clean R+S laps of the fold's training circuits, scored on T1's scored
+  laps, summarised by `evaluate.summarise_exp` into `summary.csv` as E32 / C1-LR / `artefacts`.
+- **Beside it, not in it:** `art_thr0`, the share of points with throttle <= 5 that read 0. Row
+  `artefacts_thr0` is the five plus this one. It's kept apart because a lift to exactly zero can be how a
+  driver uses the pedal. To check that and not assume it, the table gives, for each feature, the Spearman
+  correlation of a driver's season median with his next season's, for drivers who stayed in the team and
+  for drivers who moved: a car artefact should hold for stayers and break for movers.
+- **One more number:** the Spearman correlation over pair-seasons between the CNN's accuracy (E03, mean of
+  its seeds) and the two drivers' difference in `art_sh100`. Near 0 means the CNN's accuracy doesn't track
+  the artefact.
+- **What I've seen already** (scratch, raw feed): the five together about 0.61, with the zero-throttle share
+  about 0.68; `sh100` year to year ρ 0.92 for stayers and −0.27 for movers; CNN accuracy against the `sh100`
+  difference ρ −0.06. The feature list is the one written in TODO T32 this morning, before any pipeline
+  number. Whatever the grid versions give is the result.
+
