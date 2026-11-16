@@ -1835,3 +1835,23 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   - an arm with no test laps in a fold writes an empty prediction file.
 - Checked: `--quick` passes (59 s), and the pilot's C2 arms now run through folds 1 and 2. That check's
   partial pilot rows were discarded; the chain's own pilot writes the real ones.
+
+## 2026-11-16: E30's pilot stopped a second time, on a race with no dry laps (T09)
+
+- The restarted chain (11:46, 5187c96) trained every arm of E30's pilot in 51 min, wrote its prediction files
+  and summary rows, and then stopped in the report: `evaluate.pair_table` was given the dry laps of
+  2024_21_R, and there are none. That race was wet from start to finish (537 scored wet laps, 0 dry), and
+  `evaluate._counts` needs a lap of each driver somewhere in the frame.
+- This race is in the full data too, so the full run would have stopped at the same line after about 4 h of
+  training. The chain skipped E30's full run because its pilot failed, and went on to E25.
+- **Fix** (`scripts/72_wet.py` only, the evaluator is untouched): the per-session table asks for a session's
+  mean only when the frame has laps of both sides, and prints "–" otherwise. Such a frame had no eligible
+  pair-season anyway, so no number changes.
+- Checked with `--subset pilot --report`, which rebuilds the summary rows, E30.md and F23 from the prediction
+  files without training: it finishes (149 s) and the 2024_21_R row reads 537 wet laps, 0 dry, wet single
+  0.855, dry "–".
+- **A thing to know about the C2 gate.** My first `--report` used `--threads 2` so as not to slow E25, and the
+  gate against E02's fold-0 file failed (max |diff| 0.047, against 2.7e-15 in the chain an hour before). C2 is
+  a float32 L-BFGS fit with λ = 1e-5, and where it stops depends on the thread count. At the default 8
+  threads the gate passes again. So `--threads` stays at 8 for anything that is reported; its help text now
+  says so.

@@ -62,7 +62,8 @@ ap.add_argument("--models", nargs="+", choices=["C2", "C1-LR", "M1"], default=["
 ap.add_argument("--resume", action="store_true", help="skip (model, arm, fold) whose prediction file exists")
 ap.add_argument("--report", action="store_true", help="no training: routed, the summary rows, E30.md and F23 from "
                 "the prediction files and E30_folds.csv")
-ap.add_argument("--threads", type=int, default=8)
+ap.add_argument("--threads", type=int, default=8, help="keep 8: C2 is float32 L-BFGS, and its gate against E02 "
+                "passes only at the thread count E02 was fitted with")
 args = ap.parse_args()
 torch.set_num_threads(args.threads)
 run_folds = [0] if args.quick else (list(range(int(args.folds[0]), int(args.folds[-1]) + 1)) if "-" in args.folds
@@ -507,12 +508,21 @@ def report(sc, choice):
           "", "| pair-season | wet single (laps) | dry single (laps) | wet − dry |", "|---|---|---|---|"]
     L += [f"| {r.pair_season} | {r.single_wet:.3f} ({r.nA_wet + r.nB_wet:.0f}) | {r.single_dry:.3f} ({r.nA_dry + r.nB_dry:.0f}) | "
           f"{r.diff:+.3f} |" for r in pt.sort_values("diff").itertuples()]
+    def session_single(p):
+        """Mean single-lap accuracy of one session's laps over the pair-seasons with >= 5 laps per driver, and how
+        many there are. evaluate.pair_table needs laps of both drivers somewhere in the frame, and a race run wet
+        from start to finish has no dry laps at all: such a session has no eligible pair-season."""
+        isA = p.driver == p.pair_season.str.split("_").str[2]
+        if len(p) == 0 or isA.all() or not isA.any():
+            return float("nan"), 0
+        t = ev.pair_table(p, min_laps=5)
+        return t.single[t.eligible].mean(), int(t.eligible.sum())
+
     ses = []
     for sid, g in a[a.session_id.isin(WET_SESSIONS)].groupby("session_id"):
-        t1, t2 = ev.pair_table(g, min_laps=5), ev.pair_table(b[b.session_id == sid], min_laps=5)
+        (w, n), (d, _) = session_single(g), session_single(b[b.session_id == sid])
         ses.append(dict(session_id=sid, wet_laps=len(g), dry_laps=int((b.session_id == sid).sum()),
-                        wet_single=t1.single[t1.eligible].mean(), dry_single=t2.single[t2.eligible].mean(),
-                        pairs=int(t1.eligible.sum())))
+                        wet_single=w, dry_single=d, pairs=n))
     ses = pd.DataFrame(ses)
     L += ["", f"## The wet races at the test circuits ({m}, race laps; pair-seasons with >= 5 laps per driver in the "
           f"session). {len(WET_SESSIONS)} sessions have >= 40 wet relaxed laps (P11.4); these are its races, each "
