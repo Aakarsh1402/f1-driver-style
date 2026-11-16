@@ -270,8 +270,8 @@ the artefact. A clear drop means part of the 0.93 was calibration, and that goes
 | B1 GRU seeds 1, 2 (T25) | done | 16 Nov: R single 0.943 / 0.938 / 0.939 for seeds 0–2 (mean 0.940, sd 0.003), Q 0.872 / 0.867 / 0.865 (mean 0.868); pairs R 0.986 at every seed (decisions 16 Nov) |
 | B2 E17 seeds 1, 2 (T25) | done | 16 Nov: M1 R single full 0.750 / 0.763 / 0.750 (mean 0.754), car_agnostic 0.658 / 0.715 / 0.694 (mean 0.689) for seeds 0–2; C2 identical at every seed; E17 writes tables, not summary rows (decisions 16 Nov) |
 | B3 E16 team-centred (T33) | done | 16 Nov: R single team_centred 0.874 against team_centred_t1 0.957, share kept 0.819 (all: 0.871 / 0.953, 0.821); ladder row 83% (82% against its own T1 model); E16 all rows unchanged (decisions 16 Nov) |
-| B4 gear-only, speed + gear (T35) | doing (B) | |
-| B5 zone share corrected (T36) | todo | |
+| B4 gear-only, speed + gear (T35) | done | 17 Nov: R single gear 0.822, speed_gear 0.888 (speed 0.709, gear_rpm 0.923); gear alone well above speed, so the shift pattern carries identity on its own; speed_gear 0.035 below gear_rpm, so RPM adds something beyond speed and gear (decisions 17 Nov) |
+| B5 zone share corrected (T36) | doing (B) | |
 | B6 team-ID CNN (T24) | todo | |
 | B7 throttle clip (T38) | todo | |
 | E11 seeds 1, 2 | cut | 16 Nov: ~14 h for a negative result that one seed already shows (decisions 16 Nov) |

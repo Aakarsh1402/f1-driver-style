@@ -2408,3 +2408,31 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
 - With E27: E27 asks whether a classifier trained before the 2021-22 change still works after it (mostly
   yes); E34 asks how separable teammates are inside one season. Both can hold at once.
 
+## 2026-11-17: gear-only and speed + gear CNNs (B4, T35, E07 `gear` and `speed_gear`) (Neel)
+- Code d0eec81: two `VARIANTS` entries, channels (3,) and (0, 3), which E07 runs only when `--variant` names
+  them, so a plain E07 run doesn't train them. Same CNN, learning rate, width and early stopping as E07's
+  other inputs. Run on machine B, seed 0, all 5 folds: 128.8 min (gear 52 min, speed_gear 67 min; best epochs
+  2–8 and 5–9). Pilot: R single gear 0.805, speed_gear 0.861 (pilot speed 0.664, gear_rpm 0.921).
+- **M1, seed 0, single lap [95% CI] / same-lap pairs:**
+
+  | input | channels | R | Q | R clean air |
+  |---|---|---|---|---|
+  | speed | speed | 0.709 [0.693, 0.724] / 0.835 | 0.653 / 0.756 | 0.708 |
+  | **gear** | gear | **0.822** [0.808, 0.834] / 0.925 | 0.745 / 0.863 | 0.821 |
+  | **speed_gear** | speed, gear | **0.888** [0.878, 0.898] / 0.969 | 0.797 / 0.915 | 0.884 |
+  | gear_rpm | gear, RPM | 0.923 [0.914, 0.932] / 0.984 | 0.852 / 0.960 | 0.923 |
+  | all | all five | 0.930 [0.921, 0.940] / 0.986 | 0.861 / 0.955 | 0.929 |
+
+- **The readings fixed in NEEL_TASKS B4 before the run:**
+  - *"speed_gear within the CNN's seed spread of gear_rpm: RPM adds nothing beyond speed and gear"* does
+    **not** hold. speed_gear is 0.035 below gear_rpm on R (0.055 on Q); the CNN's seed spread on the full
+    input is 0.003 (0.930 / 0.933 / 0.933), and the two intervals don't overlap. So "RPM in a known gear is
+    just speed" is too simple: RPM carries something the speed trace and the gear don't. This run doesn't
+    say what.
+  - *"gear alone well above speed: the shift pattern carries identity on its own"* **holds.** Gear alone is
+    0.822 against speed's 0.709 (+0.113 on R, +0.092 on Q), with the intervals far apart.
+- So the slide line: the gear trace alone tells teammates apart better than the speed trace (0.82 against
+  0.71), and gear + RPM (0.92) beats speed + gear (0.89), so RPM is not standing in for speed. Clean air
+  matches R for both new inputs, so traffic doesn't explain either.
+- One seed, as for E07's other inputs. `summarise_exp` re-summarised every E07 row; the 1,101 existing rows
+  of summary.csv came out numerically identical, so only the 18 new rows are committed.
