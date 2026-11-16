@@ -1965,3 +1965,43 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   tiers (GRU, triplet and team-centred CNN together at the top; LSTM and CNN inside seed noise; Transformer
   and Inception below). The rule isn't changed after the run, whatever it gives.
 
+## 2026-11-16: the tier table, as the rule gave it (T21 step 0)
+
+- `scripts/61_tiers.py` at a8264a6, full data, 1000 draws, 42 s. Every model scores T1's 86 pair-seasons and
+  reproduces its `summary.csv` row. Output: `results/tables/tiers.md` and `tiers.csv`.
+- **Seed noise floor: 0.0031** (CNN seed 0 − seed 2; the three seed pairs give −0.0029, −0.0031, −0.0002, and
+  every one of their intervals includes 0).
+- **The deep models against the CNN** (0.932, three seeds), mean over the CNN's seeds, widest interval:
+
+  | model | R single | − CNN | by the rule |
+  |---|---|---|---|
+  | M5 triplet | 0.947 | +0.015 [+0.006, +0.023] | above |
+  | M7-GRU | 0.943 | +0.011 [+0.002, +0.019] | above |
+  | M7-LSTM, no stem | 0.939 | +0.007 [−0.001, +0.014] | same |
+  | M7-LSTM, stride-4 stem | 0.935 | +0.003 [−0.006, +0.011] | same |
+  | M4 fine-tuned | 0.915 | −0.017 [−0.033, −0.003] | below |
+  | M1b Inception | 0.915 | −0.018 [−0.032, −0.006] | below |
+  | M2 Transformer, every lap | 0.912 | −0.020 [−0.030, −0.011] | below |
+  | M2 Transformer, capped | 0.899 | −0.033 [−0.042, −0.025] | below |
+
+  The triplet model and the GRU don't differ from each other (−0.004 [−0.010, +0.002]), and neither do M4
+  fine-tuned, Inception and the uncapped Transformer. The GRU has one seed, so its row is provisional until
+  machine B's B1 lands.
+- **The walk gives 13 tiers, and two things about that should be said, not fixed.**
+  - It puts the no-stem LSTM alone in tier 2 and the other LSTM with the CNN in tier 3, because the two
+    LSTMs differ by −0.004 [−0.008, −0.000]: a bound that just clears 0 and a difference just outside the
+    floor. Yet both LSTMs are "same" against the CNN. "Not different" isn't transitive, so a walk that only
+    looks at the tier's first model can split two models that a third one joins.
+  - The classical models fall into seven tiers of one or two, because they share their 12 features and
+    their errors move together, so the paired intervals are very tight (C1-LR − C1-LDA: −0.002
+    [−0.004, −0.000]). Those tiers are real differences of about 0.01, not noise.
+- I'm not changing the rule after seeing this. **Proposal for the two of us to decide:** the deck shows the
+  deep models in three groups relative to the CNN (above: triplet, GRU; same: both LSTMs; below: fine-tuned
+  pretraining, Inception, both Transformers), which is the "− CNN" column and doesn't depend on the walk,
+  and the classical models as one block below, with tiers.md as the backing table.
+- **Inputs:** the team-centred CNN is above the plain CNN (+0.011 [+0.001, +0.019]); adding zone features
+  (+0.007 [−0.001, +0.015]) or pace (+0.004 [−0.004, +0.012]) is not.
+- This agrees with the review's scratch reading (triplet, GRU and team-centred above; LSTM inside noise;
+  Transformer and Inception below), now from the pipeline and against all three CNN seeds.
+- T21 stays open: steps 1 to 3 (cost table, the summary table, the hypothesis scorecard) are still to do.
+
