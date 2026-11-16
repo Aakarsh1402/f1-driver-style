@@ -2320,3 +2320,23 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   0.757, 0.858, 0.811), so the order below the first few isn't stable.
 - F27 (accuracy against n) and F28 (accuracy against |pace gap|, C0 and the CNN).
 
+## 2026-11-16: E17 at seeds 1 and 2 (B2, T25) (Neel)
+- Run on machine B at 8496a80, `40_q3.py --exp E17 --seed 1` and `--seed 2`: the two variants E17 always had
+  (full, car_agnostic), M1 for E03's fixed number of epochs, C2 refitted. About 32 min a seed. Tables in
+  `results/tables/E17_s1.*`, `E17_s2.*`, figures `F10_s1`, `F10_s2`; seed 0's files are untouched.
+- **NEEL_TASKS B2's "Done when" asks for E17 rows in `summary.csv`, but E17 has never written any:** it scores
+  pairings outside T1's scored set, so `40_q3.py` writes per-pairing tables and prediction files only (its
+  docstring says so). B2 is counted done on those.
+- **C2 is the same at every seed,** as it should be (no random part in its fit): single, pairs and macro-F1
+  are equal to the third decimal; only the bootstrap CIs move by up to 0.009.
+- **M1, R single over the 11 eligible pairings** (seed 0 / 1 / 2; mean, sd over seeds):
+  - full: 0.750 / 0.763 / 0.750; mean 0.754 (0.008);
+  - car_agnostic: 0.658 / 0.715 / 0.694; mean 0.689 (0.029).
+  - Q (8 pairings): full 0.766 / 0.776 / 0.699, mean 0.747 (0.042); car_agnostic 0.660 / 0.721 / 0.680, mean
+    0.687 (0.031).
+- **The car-agnostic drop is real but seed 0 shows it at its largest.** Full minus car_agnostic on R is 0.092,
+  0.048 and 0.056 for seeds 0–2 (mean 0.065). The full input wins on 7, 5 and 7 of the 11 pairings, so the
+  gap comes from a few pairings, not all of them. T33's ladder should quote the three-seed means (0.754 and
+  0.689), not seed 0's 0.750 and 0.658.
+- Full M1 is the steadier of the two across seeds (sd 0.008 against 0.029 on R). Both stay well under the
+  same pair-seasons' T1 bound (0.908).
