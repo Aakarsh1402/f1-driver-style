@@ -2133,3 +2133,41 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   difference ρ −0.06. The feature list is the one written in TODO T32 this morning, before any pipeline
   number. Whatever the grid versions give is the result.
 
+## 2026-11-16: E32 (b), the artefact ceiling: the result (T32)
+
+- `scripts/74_seat.py` at 3f408b9, full data, 71 s. 18 new rows in `summary.csv` (E32 / C1-LR / `artefacts`
+  and `artefacts_thr0`); the other 1047 rows are unchanged.
+- **Sensor artefacts alone: 0.601 [0.592, 0.611]** on race laps (86 pair-seasons, permutation p <= 0.001),
+  0.581 on qualifying laps. Beside it: lap time alone 0.520, the 12 style features 0.872, the CNN 0.932.
+  So how a car's sensors read does separate teammates a little, about 8 points above lap time, and it is
+  nowhere near what the style features or the CNN get.
+- **With the zero-throttle share added: 0.691 [0.679, 0.703].** That feature is not a car artefact, and the
+  table shows why it was kept apart:
+
+  | feature | year to year, stayers | year to year, movers |
+  |---|---|---|
+  | full throttle reads 100 | +0.90 | −0.18 |
+  | mean of the full-throttle plateau | +0.90 | −0.18 |
+  | RPM per km/h in 8th gear | +0.54 | +0.03 |
+  | lap length against the session's | +0.70 | −0.04 |
+  | shift against the session-mean trace | +0.81 | +0.35 |
+  | low throttle reads 0 | +0.85 | +0.79 |
+
+  (98 stayer and 26 mover driver-season steps.) The first four hold while a driver stays in the team and
+  vanish when he moves: they belong to the car. The zero-throttle share goes with the driver to the new
+  team, so it is how he uses the pedal.
+- **The shift feature is partly the driver too** (+0.35 for movers): a driver who brakes later sits later
+  against the mean trace. So 0.601 is a little generous as a sensor-only number, which is the safe side for
+  a ceiling.
+- **The CNN's accuracy doesn't track the throttle artefact:** over 86 pair-seasons, ρ = −0.014 (p = 0.90)
+  between the CNN's accuracy and the two drivers' difference in the full-throttle share.
+- **What this does and doesn't show.** A linear model on these five features is a ceiling for *these*
+  artefacts, not for every artefact a CNN could find in the traces. Machine B's T38 (clip the throttle
+  above 95 to 100 and retrain the CNN) is the direct test of the biggest one.
+- The grid versions agree with the review's scratch numbers from the raw feed (0.607 and 0.684 there).
+- 89.8% of clean laps have an 8th-gear full-throttle stretch; the rest take the session mean for that
+  feature, as E01's centring does for any missing value.
+- T32 is done. The controls table and V4 get the "sensor artefacts only" row when the final tables are
+  built (T26); I didn't add it to `60_tables.py`'s mid-eval control rows, which would change the mid-eval
+  table on a rerun.
+
