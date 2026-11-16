@@ -1741,3 +1741,24 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
 - **Scored:** the dry laps of E30's scored set, in summary splits R_cool … Q_hot plus R_all and Q_all.
   E31.md gives temp_routed − dry per stratum, through `evaluate.paired_diff`.
 - The quick run works; a stratum with no training laps keeps the dry model.
+
+## 2026-11-16: E12 on full data, the learning curves (T15)
+- The full run started on 12 Nov at 17:21 (ec41fdf) and was stopped at 22:14, when the laptop came off mains,
+  with folds 0–2 and part of fold 3 written. It was resumed with `--resume` on 15 Nov, 19:09–20:58 (108.9 min,
+  at 19ab96b). `git diff ec41fdf 19ab96b` over `30_ssl.py` and every `f1style` module it imports is empty, so
+  both halves ran the same code. The summary rows were written at the end, so all carry 19ab96b.
+- R single at k = 10 / 25 / 50 / 100 / 200 / all laps per driver-season (`results/tables/E12_curves.md`, F7):
+  - C2, 12 lap features: 0.781 / 0.811 / 0.819 / 0.831 / 0.832 / 0.836;
+  - C2 + zone features: 0.788 / 0.820 / 0.829 / 0.846 / 0.852 / 0.854;
+  - M1, from scratch: 0.844 / 0.900 / 0.920 / 0.922 / 0.926 / 0.930;
+  - M4 probe: 0.598 / 0.639 / 0.659 / 0.672 / 0.682 / 0.690;
+  - M4 fine-tuned: 0.776 / 0.840 / 0.879 / 0.901 / 0.917 / 0.915.
+- **There's no crossing point between the branches.** The CNN is above C2 at every k, by +0.063 at k = 10 and
+  +0.09 to +0.10 from k = 25 on. So the classical model doesn't win even with 10 laps a driver-season.
+- **Pretraining doesn't buy data efficiency.** M4 fine-tuned is below the CNN from scratch at every k (−0.068
+  at k = 10, −0.009 at k = 200, −0.015 at all), and the frozen probe is below C2 everywhere. This is the
+  pilot's reading, now on full data.
+- **The CNN is nearly flat from k = 50** (0.920, against 0.930 with every lap, median 587 a driver-season in
+  fold 0). The pilot's "k = 100 tests above all" didn't repeat: the full curve rises all the way.
+- One seed. The rewrite of `summary.csv` also reprinted the last digits of some E08, E11 and E16 rows (same
+  values, same commits and dates).
