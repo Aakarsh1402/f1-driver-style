@@ -4,6 +4,9 @@
 - Per lap, |IG| summed over channels, then over each zone window (apex -300 m to +195 m); the rest is "straights".
   data/processed/ig_zone_mass.csv.gz: the mean per (pair-season, circuit, zone). data/processed/ig_profiles.npz: each
   (pair-season, session)'s mean |IG| along the lap, which F11 draws on the track (3 pairs x 2 circuits).
+- T36: per lap, the windows' share of three maps by one rule, every grid point counted once (attribution.zone_share):
+  a uniform map (the coverage), the input deviation |x - base| (the null: no model involved) and |IG|. The old share,
+  each window summed on its own, is kept beside them. data/processed/ig_lap_share.csv.gz: the per-lap shares.
 The checkpoints are E03's (runs/E03/model_M1_all_f<k>_s0.pt). --retrain is T16's fallback when they're gone: E03 is
 trained again at seed 0 into runs/E20/, and each fold's best validation accuracy is checked against E03's (0.005).
 
@@ -148,9 +151,16 @@ def plot_f11(profiles):
     return path
 
 
+def summed_share(a, z, length_m):
+    """The windows' share of map a as E20 had it until 17 Nov: each window summed on its own (zone_mass), so a point in
+    two overlapping windows counts twice, in the zones' total and in the lap's."""
+    m = at.zone_mass(a[None], z, length_m)
+    return float(m[:-1].sum() / m.sum())
+
+
 def e20():
-    """E20 (P9.1): IG per scored R test lap, completeness, zone mass, the tables and F11."""
-    masses, profiles, checks, cover = [], {}, [], {}
+    """E20 (P9.1): IG per scored R test lap, completeness, zone mass, the zone shares (T36), the tables and F11."""
+    masses, profiles, checks, shares = [], {}, [], []
     for k in run_folds:
         tk = time.time(); tr, va = train_val(k)
         data = LapData(laps, X, tr, drivers, seed=0)
@@ -171,7 +181,13 @@ def e20():
                                    rel_err=abs(ig.sum() - df) / max(abs(df), 1e-9)))
             z = zone_rel.get(lap.session_id, np.array([]))
             m = at.zone_mass(ig, z, lap.length_m)
-            cover[lap.lap_uid] = at.zone_mask(z, lap.length_m).any(0).mean()     # share of the lap inside a window
+            # T36's null: where the lap differs from its session-mean lap, in the model's units, over every channel of
+            # both input halves. It puts mass in the windows before any model looks, so |IG| is compared with it.
+            dev = (x - base)[0].abs().sum(0).numpy()
+            maps = dict(cover=np.ones_like(dev), dev=dev, ig=np.abs(ig).sum(0))
+            shares.append(dict(lap_uid=lap.lap_uid, circuit=lap.circuit, n_zones=len(z),
+                               **{f"{s}_one": at.zone_share(v, z, lap.length_m) for s, v in maps.items()},
+                               **{f"{s}_summed": summed_share(v, z, lap.length_m) for s, v in maps.items()}))
             masses.append(pd.DataFrame(dict(lap_uid=lap.lap_uid, fold=k, pair_season=lap.pair_season, circuit=lap.circuit,
                                             session_id=lap.session_id, zone_idx=np.append(np.arange(len(m) - 1), -1),
                                             mass=m, share=m / m.sum())))
@@ -190,26 +206,40 @@ def e20():
            .agg(mass=("mass", "mean"), share=("share", "mean"), n_laps=("lap_uid", "nunique")).reset_index())
     T.to_csv(data_out / "ig_zone_mass.csv.gz", index=False)
     np.savez_compressed(data_out / "ig_profiles.npz", **{key: s / c for key, (s, c) in profiles.items()})
-    lap_share = Mz[Mz.zone_idx >= 0].groupby("lap_uid").share.sum()
-    win = pd.Series(cover).reindex(lap_share.index)
+    S = pd.DataFrame(shares)
+    S.to_csv(data_out / "ig_lap_share.csv.gz", index=False)
+    log(f"{(S.n_zones == 0).sum()} scored laps have no zone window; the shares leave them out, as E20 always has")
+    S = S[S.n_zones > 0]
+    one, summed = S.filter(like="_one").mean(), S.filter(like="_summed").mean()
     lines = ["# E20: integrated gradients of the CNN (Q4)", "",
              f"{'Pilot subset' if args.subset else 'Full data'}{' (quick)' if args.quick else ''}. E03's seed-0 CNN per fold"
              f"{' (retrained, --retrain)' if args.retrain else ''}, B9 with the session-mean lap as baseline, {args.steps} "
-             f"steps, s = logit_A - logit_B, on {len(lap_share):,} scored R test laps.", "",
+             f"steps, s = logit_A - logit_B, on {len(S):,} scored R test laps.", "",
              f"- **Completeness** (20 laps of fold {run_folds[0]}): {ok} of {len(C)} within 5% of f(x) - f(base); median "
              f"relative error {C.rel_err.median():.4f}, largest {C.rel_err.max():.4f}.",
-             f"- **Where the attribution goes:** the braking-zone windows (apex -300 m to +195 m) cover "
-             f"{win.mean():.1%} of the lap on average and get {lap_share.mean():.1%} of each lap's |IG| "
-             f"(median lap {lap_share.median():.1%}).",
+             f"- **Where the attribution goes, every grid point counted once** (`attribution.zone_share`): the braking-zone "
+             f"windows (apex -300 m to +195 m) cover {one.cover_one:.1%} of the lap; the input deviation |x - base| (the "
+             f"lap's difference from its session-mean lap, in the model's units, summed over the channels of both input "
+             f"halves) has {one.dev_one:.1%} of its mass in them; |IG| has {one.ig_one:.1%}. Means over laps; median lap "
+             f"{S.cover_one.median():.1%}, {S.dev_one.median():.1%} and {S.ig_one.median():.1%}.",
+             f"- **|IG| against the input deviation: {100 * (one.ig_one - one.dev_one):+.1f} points**, and |IG|'s share is "
+             f"the higher of the two on {(S.ig_one > S.dev_one).mean():.1%} of laps. The input deviation is the null, not "
+             f"the coverage: it is the share the windows hold before any model looks.",
+             f"- **Windows summed one by one** (`zone_mass`; E20's figure until 17 Nov set this rule's |IG| share against "
+             f"the coverage counted once): a point in two overlapping windows counts twice, so every share is higher: "
+             f"coverage {summed.cover_summed:.1%}, input deviation {summed.dev_summed:.1%}, |IG| {summed.ig_summed:.1%} "
+             f"(median lap {S.ig_summed.median():.1%}).",
              "- Per (pair-season, circuit, zone) means: `data/processed/ig_zone_mass.csv.gz`; zone_idx -1 = the rest of "
-             "the lap.", "", "## Zone share against window length, by circuit (mean over laps)", "",
-             "| circuit | laps | windows' share of the lap | zones' share of \\|IG\\| |", "|---|---|---|---|"]
-    for circ, g in pd.DataFrame(dict(share=lap_share, win=win, circuit=laps.set_index("lap_uid").circuit.reindex(
-            lap_share.index))).groupby("circuit"):
-        lines.append(f"| {circ} | {len(g):,} | {g.win.mean():.1%} | {g.share.mean():.1%} |")
+             "the lap. Per-lap shares: `data/processed/ig_lap_share.csv.gz`.", "",
+             "## The windows' share of each map, by circuit (mean over laps, every grid point counted once)", "",
+             "| circuit | laps | coverage | input deviation | \\|IG\\| | \\|IG\\|, windows summed one by one |",
+             "|---|---|---|---|---|---|"]
+    for circ, g in S.groupby("circuit"):
+        lines.append(f"| {circ} | {len(g):,} | {g.cover_one.mean():.1%} | {g.dev_one.mean():.1%} | {g.ig_one.mean():.1%} "
+                     f"| {g.ig_summed.mean():.1%} |")
     (out / "tables").mkdir(parents=True, exist_ok=True)
     (out / "tables" / "E20.md").write_text("\n".join(lines) + "\n")
-    log("\n".join(lines[3:6]))
+    log("\n".join(lines[3:8]))
     log(f"F11: {plot_f11(profiles)}")
 
 

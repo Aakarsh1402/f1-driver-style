@@ -36,3 +36,12 @@ def zone_mass(ig, zone_rel, length_m):
     a = np.abs(ig).sum(0)
     M = zone_mask(zone_rel, length_m, len(a))
     return np.append(M @ a, a[~M.any(0)].sum())
+# zone_mass is right per zone (E22, F11), but its zones add up to more than the lap where two windows overlap, so a
+# share built from their sum counts those points twice. Shares of the lap use zone_share.
+
+
+def zone_share(a, zone_rel, length_m):
+    """The share of a per-point map a (T,), a >= 0, that lies inside the union of the zone windows: each grid point
+    counted once, however many windows hold it (T36). A uniform map gives the windows' coverage of the lap."""
+    inside = zone_mask(zone_rel, length_m, len(a)).any(0)
+    return float(a[inside].sum() / a.sum())
