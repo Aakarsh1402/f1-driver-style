@@ -2171,3 +2171,21 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   built (T26); I didn't add it to `60_tables.py`'s mid-eval control rows, which would change the mid-eval
   table on a rerun.
 
+## 2026-11-16: E17 with the team-centred input: the setup (T33 step 2)
+
+- E17's "car-agnostic" input dropped gear and RPM and lost accuracy on first-time pairings (0.658 against
+  0.750), so it removed the wrong thing. The team-centred input keeps all five channels and subtracts the
+  team-session's mean lap, which is what the two cars share. On T1 it is above the plain CNN (tiers.md).
+- `scripts/40_q3.py` gets a third variant, `team_centred` (M1 only: the 12 lap features have no team-centred
+  version), with the same recipe as the other two: every clean R+S lap of the seasons before s, 4 epochs,
+  lr 0.002, width 32, seed 0.
+- **A `--variant` option, default `full car_agnostic`.** A plain `--exp E17` run trains exactly what it did
+  before, so machine B's seed runs (NEEL_TASKS B2) are unchanged whether or not it has pulled this. A run of
+  `--variant team_centred` trains only that and scores the other variants again from their saved files, so
+  E17.md keeps all three and the seed-0 files of `full` and `car_agnostic` aren't touched.
+- E25 keeps its two variants (P8.3). The ladder's 2026 cell for the team-centred input will say "not run".
+- TODO T33 says the result should be "in `summary.csv`". E17 never wrote summary rows (it reports through
+  E17.md and E17.csv from `evaluate.pair_table`, decisions 11 Nov), so that is where this goes too.
+- **No prediction** for whether the team-centred input keeps more than the full one. The comparison is the
+  11 pairings' R single, and with 11 pairings a difference of a few points won't be distinguishable.
+

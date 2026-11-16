@@ -56,7 +56,10 @@ from f1style.train import pair_scores, train_supervised                       # 
 LR, WIDTH = 2e-3, 32         # M1's B13 recipe (decisions 2026-10-22)
 LAM = 0.0                    # C2's λ: Q3 has no validation circuits, so T1's fold-0 choice stays (0 for STYLE and PEDAL)
 VARIANTS = {"full": dict(channels=(0, 1, 2, 3, 4), feats=STYLE),            # channels: speed, throttle, brake,
-            "car_agnostic": dict(channels=(0, 1, 2), feats=PEDAL)}          # gear, rpm (§3.4)
+            "car_agnostic": dict(channels=(0, 1, 2), feats=PEDAL),          # gear, rpm (§3.4)
+            # T33: every channel, each lap minus its team-session's mean lap (what the two cars share). M1 only: the
+            # 12 lap features have no team-centred version. E17 only, and only when --variant asks for it.
+            "team_centred": dict(channels=(0, 1, 2, 3, 4), feats=None, centring="team")}
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--exp", nargs="+", choices=["E17", "E18", "E19", "E25"], required=True)
@@ -65,6 +68,9 @@ ap.add_argument("--quick", action="store_true", help="E17: first season, 3 train
 ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--gap", type=int, default=1, help="E19: seasons between training and test (P11.3 uses 2 and 3)")
 ap.add_argument("--threads", type=int, default=8, help="torch threads (2 while another run uses the CPU)")
+ap.add_argument("--variant", nargs="+", choices=list(VARIANTS), default=["full", "car_agnostic"],
+                help="E17: the variants to train; the others are scored again from their saved prediction files, so "
+                     "a run of one variant leaves the others' files alone and E17.md keeps every variant (T33)")
 ap.add_argument("--rescore", action="store_true",
                 help="E17: score its saved prediction files again instead of training (T02 added macro-F1)")
 args = ap.parse_args()
@@ -157,7 +163,8 @@ def train_rows(s):
 
 def m1_preds(s, variant, te, epochs):
     tr = train_rows(s)
-    data = LapData(laps, X, tr, drivers, seed=args.seed, channels=VARIANTS[variant]["channels"])
+    data = LapData(laps, X, tr, drivers, seed=args.seed, channels=VARIANTS[variant]["channels"],
+                   centring=VARIANTS[variant].get("centring", "session"))
     torch.manual_seed(args.seed)
     model = CNN(c_in=data.batch(tr[:1])[0].shape[1], n_drivers=len(drivers), width=WIDTH)
     tk = time.time()
@@ -206,8 +213,13 @@ def e17():
         te = np.flatnonzero((laps.clean & laps.ses.isin(["R", "Q"]) & laps.pair_season.isin(qs.pair_season)).to_numpy())
         for variant in VARIANTS:
             for model, make in [("C2", lambda: c2_preds(s, variant, te)), ("M1", lambda: m1_preds(s, variant, te, epochs))]:
-                P = (saved_preds(model, variant, s) if args.rescore else make()).assign(split=lambda p: p.lap_uid.map(ses_of))
-                if not args.rescore:
+                if model == "C2" and VARIANTS[variant]["feats"] is None:
+                    continue                           # team_centred is an input of the CNN only
+                saved = args.rescore or variant not in args.variant
+                if saved and not (out / "preds" / f"E17__{model}__{variant}__f{s}__s{args.seed}.csv.gz").exists():
+                    continue                           # a variant this seed never ran: left out of the tables
+                P = (saved_preds(model, variant, s) if saved else make()).assign(split=lambda p: p.lap_uid.map(ses_of))
+                if not saved:
                     ev.write_preds(P, "E17", model, variant, s, args.seed, out=out)
                 e = ev.join_laps(P[["lap_uid", "s"]], laps)
                 for sp in ["R", "Q"]:
@@ -221,7 +233,7 @@ def e17():
                                          nA=int(t.nA[r.pair_season]), nB=int(t.nB[r.pair_season]),
                                          eligible=bool(t.eligible[r.pair_season]), movers=r.movers if isinstance(r.movers, str) else "",
                                          graph_distance=int(r.graph_distance), t1_e03=u))
-                log("E17", f"{s} {model} {variant} done ({time.time() - t0:.0f} s)")
+                log("E17", f"{s} {model} {variant} {'scored again from its file' if saved else 'done'} ({time.time() - t0:.0f} s)")
     R = pd.DataFrame(rows)
     R.to_csv(out / "tables" / f"E17{sfx}.csv", index=False)
     summary = []
@@ -239,7 +251,8 @@ def e17():
              f"and score the season's predictable first-time pairings (clean R and Q laps). M1: {epochs} epochs "
              f"(§3.8: the median best epoch of E03's folds at seed 0), lr {LR:g}, width {WIDTH}. C2: λ = {LAM:g} "
              "(T1's fold-0 choice; Q3 has no validation circuits). Variants: full = 5 channels / 12 STYLE; "
-             "car_agnostic = speed, throttle, brake / the 9 PEDAL aggregates.",
+             "car_agnostic = speed, throttle, brake / the 9 PEDAL aggregates; team_centred (M1 only, T33) = 5 channels, each "
+             "lap minus its team-session's mean lap, where the other two subtract the session's.",
              "", "Means over eligible pairings (>= 20 laps per driver), 95% CI from resampling pairings, two-sided "
              "exact sign-flip test of (accuracy - 0.5); `f1` = macro-F1, the mean of the per-pairing values. `t1_e03` = the same pair-seasons' T1 accuracy in E03 (M1, "
              "unseen circuits but seen drivers and pairing): the upper bound.", "", "## Summary", ""]
@@ -442,7 +455,7 @@ def e25():
                f"{len(ok)} eligible ({ok.group.value_counts().to_dict()}), {len(te)} test laps; M1 {epochs} epochs; C2 λ = {LAM}")
     upper = t1_tables("E03", "M1", "all")
     rows = []
-    for variant in VARIANTS:
+    for variant in [v for v in VARIANTS if VARIANTS[v]["feats"] is not None]:      # full and car_agnostic, as P8.3 says
         for model, make in [("C2", lambda: e25_c2(variant, c26, laps26.lap_uid.to_numpy()[te])),
                             ("M1", lambda: e25_m1(variant, laps26, X26, te, epochs))]:
             P = make().assign(split=lambda p: p.lap_uid.map(ses26))
