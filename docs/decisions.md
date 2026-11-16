@@ -2340,3 +2340,17 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   0.689), not seed 0's 0.750 and 0.658.
 - Full M1 is the steadier of the two across seeds (sd 0.008 against 0.029 on R). Both stay well under the
   same pair-seasons' T1 bound (0.908).
+
+## 2026-11-16: the wet-race case study, one race (T23)
+- The race is picked by a rule, before any model is looked at: the race where a teammate pair has the most
+  wet-clean laps (the smaller of the two counts, ties by the pair's total). That is the 2021 Turkish Grand
+  Prix, PER / VER (50 and 51 laps; the whole race was on intermediates). `scripts/73_wet_case.py`, its own
+  file and not `72_wet.py --cases` as P11.5 said: it trains nothing.
+- On the 49 laps both drove wet-clean VER was 0.19 s a lap faster (mean; median 0.34 s, faster on 67%).
+  From the speed traces that is 0.22 s, all of it inside the braking-zone windows (+0.23 s; the rest of the
+  lap -0.01 s): T14 +0.15 s, T7 +0.09 s, T9 +0.08 s, against T4 and T8 at -0.08 s each.
+- E30's models on these 101 laps (seed 0): M1 `dry` 0.950, `pooled` 0.970, `wet_ft` 0.665, `wet` 0.459;
+  C1-LR `dry` 0.930; C2 `dry` 0.790. So in this race the model that never saw a wet lap still tells the two
+  apart, and the wet-only one doesn't. It is one race and one pair: an example for the slide, not a result.
+- Out: `results/tables/E30_case.md`, F21 (position by lap, and the time gain on the track map).
+
