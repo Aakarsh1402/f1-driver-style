@@ -1855,3 +1855,32 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   a float32 L-BFGS fit with λ = 1e-5, and where it stops depends on the thread count. At the default 8
   threads the gate passes again. So `--threads` stays at 8 for anything that is reported; its help text now
   says so.
+
+## 2026-11-16: E25 on full data, the 2026 regulation reset (T13)
+
+- Run in the 16 Nov chain on machine A, `scripts/40_q3.py --exp E25` as it stood at 5187c96 (pilot 4 min, full
+  run 12 min; M1 6.2 and 5.4 min for the two variants on 139,537 training laps). Like E17 to E19 it reports
+  through `E25.md` and `E25.csv`, built from its prediction files, and has no `summary.csv` rows.
+- 13 pair-seasons in the 2026 table, 11 eligible (9 continuing, 2 first-time), 14,226 test laps. The two
+  that are not eligible are the Racing Bulls pairs with LIN, who has no lap in 2018-25.
+- **Continuing pairs, race laps, single-lap accuracy** (mean over 9 pairs, CI from resampling pairs):
+
+  | model | full | car-agnostic |
+  |---|---|---|
+  | M1 | 0.746 [0.645, 0.840] | 0.683 [0.610, 0.760] |
+  | C2 | 0.667 [0.583, 0.747] | 0.621 [0.586, 0.655] |
+
+  All 9 pairs are above 0.5 with M1 full (sign-flip p = 0.004), from 0.505 (LAW/VER) to 0.952 (BEA/OCO). The
+  same pairs' 2025 T1 accuracy in E03 is 0.912, and 8 of the 9 score lower in 2026 than they did in 2025. So
+  a classifier trained before the reset still works on the new cars, with a clear loss.
+- The 0.746 is close to E17's 0.750 for first-time pairings inside the old rules. They are different pairs,
+  so this is a thing to look at in T33's ladder, not a result on its own.
+- **Car-agnostic is lower again**, as in E17: 0.683 against 0.746 for M1 (full is the better input in 6 of the
+  9 pairs), 0.621 against 0.667 for C2. Dropping gear and RPM doesn't make a model more portable across a
+  change of car.
+- **First-time pairs: nothing to conclude.** Two pairs only (BOT/PER 0.954, HAD/VER 0.600 with M1 full), so
+  the sign-flip test can't go below p = 0.5. E25.md prints them, the slides shouldn't lean on them.
+- Qualifying has 6 continuing pairs with >= 20 laps per driver: M1 full 0.768 [0.671, 0.870].
+- Done-when check of P8.3: each of the 11 eligible pairs has a row for both models and both variants.
+- T13 is done: its lap table and the 2026 pace block were finished on 12 Nov.
+
