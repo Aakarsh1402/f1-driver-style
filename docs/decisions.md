@@ -2294,3 +2294,29 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   the interval only just supports it; E18 is also confounded by who the new teammate is (E18.md).
 - F26 shows the classical rung and the CNN's full and team-centred inputs, with the intervals over pairs.
 
+## 2026-11-16: E33, laps to identify a driver and what makes a pair hard (T34)
+
+- `scripts/78_laps_needed.py` with `evaluate.block_accuracy` (4250dff); no training, 86 pair-seasons at every n.
+
+  | R single, seed 0 | n = 1 | n = 5 | n = 10 | n = 20 |
+  |---|---|---|---|---|
+  | C0 lap time | 0.520 | 0.524 | 0.521 | 0.523 |
+  | C1-LR | 0.872 | 0.910 | 0.921 | 0.934 |
+  | CNN | 0.930 | 0.950 | 0.954 | 0.961 |
+  | GRU | 0.943 | 0.966 | 0.970 | 0.971 |
+  | CNN, scores shuffled within the pair's season | 0.930 | 0.991 | 0.996 | 0.998 |
+
+- **Averaging saturates.** Ten independent votes at 0.930 would be right 0.9998 of the time; ten consecutive
+  laps of the CNN give 0.954.
+- **The errors belong to races, not only to pairs.** This corrects the item's guess. With each driver's scores
+  shuffled within his pair-season, ten laps give 0.996, so a pair's errors aren't spread evenly over its
+  season: they sit in particular races, where averaging more laps of the same race doesn't help. The shuffled
+  row is my addition to the spec (one seed).
+- **Difficulty doesn't follow pace.** Spearman between a pair-season's accuracy and its |pace gap|: C0 +0.71
+  (as T03), CNN −0.21 (p = 0.052), GRU −0.20, C1-LR −0.16. The CNN's error rate is flat across lap-time
+  deciles within a driver's race (0.060 to 0.068; fastest tenth 0.068, slowest 0.068).
+- The ten hardest pair-seasons are in `E33.md`. Five are the Toro Rosso / AlphaTauri seat of 2019–22
+  (GAS/KVY twice, GAS/TSU twice, ALB/KVY), the weakest at 0.749. Some move a lot between seeds (PER/STR 2020:
+  0.757, 0.858, 0.811), so the order below the first few isn't stable.
+- F27 (accuracy against n) and F28 (accuracy against |pace gap|, C0 and the CNN).
+
