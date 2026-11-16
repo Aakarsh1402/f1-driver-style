@@ -2069,3 +2069,37 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   script's, kept as they were so that I'm not choosing them after seeing the result. If the pipeline run
   differs from the scratch, the pipeline run is the result. A weak seat is shown as the weak case.
 
+## 2026-11-16: E32 (a), the seat placebo: the result (T32)
+
+- `scripts/74_seat.py`, full data, 3 s. 13 seat pairs exist; 8 are testable, in 6 team-years. The other 5
+  have a driver with 2 race sessions (FIT 2020, KUB 2021, HUL 2022, BEA 2024, and the 2025 LAW/TSU swap seen
+  from both teams).
+- **Real 0.825 against placebo 0.585**, means over the 8 seat pairs. Real − placebo, mean over team-years:
+  **+0.283 [+0.186, +0.378]**, positive in 6 of 6. The sign test gives p = 0.031, which is the lowest it can
+  give with six team-years, so the interval is the better summary.
+
+  | seat | stayer | real | placebo | gap |
+  |---|---|---|---|---|
+  | 2019 RBR, ALB/GAS | VER | 0.936 | 0.485 | +0.451 |
+  | 2019 RB2, ALB/GAS | KVY | 0.995 | 0.619 | +0.377 |
+  | 2024 WIL, COL/SAR | ALB | 0.984 | 0.632 | +0.351 |
+  | 2025 ALP, COL/DOO | GAS | 0.766 | 0.505 | +0.261 |
+  | 2023 RB2, DEV/RIC | TSU | 0.768 | 0.596 | +0.172 |
+  | 2024 RB2, LAW/RIC | TSU | 0.732 | 0.581 | +0.151 |
+  | 2023 RB2, DEV/LAW | TSU | 0.764 | 0.669 | +0.095 |
+  | 2023 RB2, LAW/RIC | TSU | 0.655 | 0.596 | +0.059 |
+
+- **Reading.** Two drivers in the same seat are told apart far better than the stayer's laps from the same
+  two periods, so there is a driver signal that the seat can't explain. The placebo is above 0.5 in 6 of 8
+  (up to 0.669): the period itself is partly recognisable, which is what the placebo is for.
+- **The weak case is the 2023 AlphaTauri seat** (three drivers, gaps +0.06 to +0.17), and the 2024 Racing
+  Bulls seat is next. They go on the slide as the weak case, not in a footnote. The LAW stints there are
+  short (5 and 6 sessions), so fewer training laps is one plain reason; I haven't tested that.
+- **Limits to say out loud.** Six team-years, and the 2019 Red Bull and Toro Rosso seats are the same two
+  drivers swapped. This is a classical model on lap features, so it shows a driver signal exists within a
+  seat; it doesn't show the CNN isn't also reading the seat. The artefact ceiling (part b) and machine B's
+  T38 are aimed at that.
+- The pipeline numbers equal the review's scratch numbers for every seat pair, as they should: same laps,
+  same classifier.
+- F25: `results/figures/F25`, one row per seat pair.
+

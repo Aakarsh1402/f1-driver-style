@@ -157,7 +157,8 @@ def plot_f25(R):
     ax.set_yticks(range(len(ok)), [f"{r.year} {r.lineage}: {r.d1}/{r.d2} (stayer {r.stayer})" for r in ok.itertuples()])
     ax.plot([], [], "o", color=plots.CLASSICAL, label="real: the two drivers of the seat")
     ax.plot([], [], "o", mfc="white", mec=plots.CLASSICAL, mew=2, label="placebo: the stayer, split by the same races")
-    ax.set_xlabel("single-lap accuracy, leave one circuit out"); ax.grid(axis="x"); ax.legend(loc="lower right")
+    ax.set_xlabel("single-lap accuracy, leave one circuit out"); ax.grid(axis="x")
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), frameon=False)      # above the plot: every corner has a point
     d = root / "figures"; d.mkdir(parents=True, exist_ok=True)
     fig.savefig(d / "F25.png", dpi=200); fig.savefig(d / "F25.pdf", metadata={"CreationDate": None}); plt.close(fig)
     return d / "F25.png"
