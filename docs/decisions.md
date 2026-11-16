@@ -2213,3 +2213,30 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   took up to 313 s, cause not logged. Machine B's timings don't go into T21's cost table.
 - `summarise_exp` re-summarised every E04 row. The 54 existing rows came out numerically identical, so only
   the 18 new rows (seeds 1 and 2) are committed and seed 0's rows keep their old commit stamp.
+
+## 2026-11-16: E17 with the team-centred input: the result (T33 step 2)
+
+- `scripts/40_q3.py --exp E17 --variant team_centred` at bff2141, full data, seed 0, 14.6 min (4 epochs a
+  season, 2.8 to 5.8 min of training each). Only the four `E17__M1__team_centred` prediction files are new.
+- **The other variants didn't move.** The 88 rows of `E17.csv` that existed before (C2 and M1, `full` and
+  `car_agnostic`, R and Q) are identical after the run (largest difference in single, pairs and f1: 0), and
+  git shows no change to their prediction files. E17 has no rows in `summary.csv`, so there was nothing to
+  check there.
+
+  | M1 input | R single [95% CI], 11 pairings | R pairs | Q single [95% CI], 8 pairings |
+  |---|---|---|---|
+  | full | 0.750 [0.628, 0.858] | 0.811 | 0.766 [0.621, 0.882] |
+  | car_agnostic | 0.658 [0.586, 0.738] | 0.816 | 0.660 [0.589, 0.720] |
+  | team_centred | 0.779 [0.673, 0.882] | 0.861 | 0.813 [0.700, 0.915] |
+
+- **Team-centred minus full, over the same pairings:** R +0.030 [−0.008, +0.075], higher in 8 of 11; Q +0.047
+  [−0.006, +0.108], higher in 6 of 8 (bootstrap over pairings, 10,000 draws). Both intervals include zero.
+  As the setup entry said, 11 pairings can't separate a difference of three points, and this is one seed.
+- What can be said: the team-centred input is not worse than the full one on first-time pairings, and unlike
+  the car-agnostic input it doesn't cost accuracy (R +0.122 [−0.025, +0.264] against car_agnostic).
+- The per-pairing picture is mixed. The largest gains are RIC/TSU 2023 (0.536 to 0.747) and PER/VER 2021
+  (0.798 to 0.882); the largest loss is NOR/RIC 2021 (0.748 to 0.673). LAW/VER 2025 stays below chance for
+  both (0.406, 0.377), as it does for E03 itself (0.417).
+- Machine B's E17 seeds 1 and 2 (NEEL_TASKS B2) run the default two variants, so the team-centred row will
+  have one seed unless B2 is extended.
+
