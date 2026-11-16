@@ -2040,3 +2040,32 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
 - **To rerun:** `61_tiers.py` and then `62_compare.py` after machine B's GRU seeds (B1) and the IG baseline
   (T36) land. Table 1 showing tiers waits on the proposal in the entry above being accepted.
 
+## 2026-11-16: E32 (a), the seat placebo: the setup, written before the pipeline run (T32)
+
+- **Question.** T1 says "same team, so the difference is the driver". Each driver still has his own chassis,
+  engine allocation and sensors. Does a classifier tell two drivers apart when they sat in the *same* seat?
+- **Seat pair.** In one (year, lineage): two drivers D1 and D2 who each have clean race laps in at least 3
+  race sessions of that team-year and never share a race session in it (one replaced the other). The stayer
+  T is a third driver of the team-year with clean race laps in sessions of both D1's and D2's periods; if
+  there are several, the one with the most such sessions. A seat pair without a stayer, or with a driver
+  under 3 sessions, is listed as not testable.
+- **Two arms, one classifier.**
+  - Real: D1's laps against D2's laps.
+  - Placebo: T's laps in D1's sessions against T's laps in D2's sessions.
+  - Both: E01's C1-LR (standardise, logistic regression with C = 0.3) on the 12 `STYLE` features, centred on
+    the session's clean laps as everywhere else, clean R laps only, leave one circuit (`fold_group`) out.
+  - Scored by `evaluate.pair_table` as single-lap balanced accuracy, >= 20 test laps per class.
+- **What the placebo holds.** Everything that changes between the two periods and isn't the driver in that
+  seat: the car's development, the circuits, the weather. Real − placebo is what the driver adds.
+- **Not T1.** A circuit holds one class only (D1 and D2 never raced there together), so the classifier can
+  also use anything that differs between the two periods. That's why the placebo exists, and why neither
+  number is comparable with E01's. The table says so.
+- **Summary.** Every seat pair is reported. The mean gap is taken over team-years (seat pairs in one
+  team-year share a stayer, so they are averaged first), with a bootstrap interval over team-years and a
+  two-sided sign test. With about six team-years the sign test can't go below p = 0.03, and I'll say that.
+- **What I've seen already.** The review's scratch run of the same idea (`review_pilots_2026-11-15/confound/
+  a3_seats.py`): 8 testable seat pairs in 6 team-years, real about 0.83, placebo about 0.59, the 2023
+  AlphaTauri seat much weaker than the rest. The 3-session minimum and the stayer rule are the scratch
+  script's, kept as they were so that I'm not choosing them after seeing the result. If the pipeline run
+  differs from the scratch, the pipeline run is the result. A weak seat is shown as the weak case.
+
