@@ -2361,3 +2361,29 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   0.955, 62% kept (seed 0: 62%); speed + throttle + brake 0.693 of 0.955, 42% kept (seed 0: 35%). So the
   car-agnostic row was low at seed 0; the first-time-pairing rung itself doesn't move.
 - The team-centred row has seed 0 only.
+## 2026-11-16: the team-centred CNN on later seasons (B3, T33, E16 `team_centred`) (Neel)
+- Code d79f041: E16 runs `team_centred` when `--variant` names it, and its other side, `team_centred_t1`, is
+  E07's team-centred T1 model on the same laps (as `all_t1` is E03's). A plain E16 run is unchanged. Run on
+  machine B: trained and stopped early on 2018–23 laps of each fold's training and validation circuits,
+  tested on 2024–25 at its test circuits; 15 pair-seasons, 28,682 R laps; 24.6 min. Pilot: R single 0.855
+  against 0.939 for `team_centred_t1` (no eligible Q pairs on the pilot, as for E16 `all`).
+- **Single-lap accuracy, and the share of the above-chance signal kept, (score − 0.5) / (T1 on the same laps
+  − 0.5):**
+
+  | split | team_centred | team_centred_t1 | share kept | all | all_t1 | share kept |
+  |---|---|---|---|---|---|---|
+  | R | 0.874 [0.859, 0.888] | 0.957 | 0.819 | 0.871 | 0.953 | 0.821 |
+  | Q | 0.791 [0.773, 0.807] | 0.857 | 0.814 | 0.789 | 0.844 | 0.840 |
+  | R clean air | 0.878 | 0.959 | 0.825 | 0.865 | 0.952 | 0.808 |
+
+- **Reading: on later seasons the two inputs keep the same share (82% on R).** Taking out what the two cars
+  share neither helps nor hurts the move to new seasons at new circuits: the team-centred CNN scores 0.003
+  higher, and its T1 model 0.004 higher, so the share doesn't move. Q and clean air differ by 0.02–0.03 in
+  opposite directions, within what 15 pair-seasons can tell apart.
+- The portability ladder (`77_portability.py`, machine A's script, run as B3 asks) now has the row: 83%
+  [73%, 92%] against the plain CNN's bound, 82% [72%, 91%] against the team-centred T1 model.
+  - On the first-time-pairing rung the ladder has team-centred above full (68% against 62%), from E17 at seed
+    0 only. B2 showed E17's M1 moving by up to 0.06 between seeds, so that gap needs E17 team-centred's own
+    seeds before it is read as a difference.
+- `summarise_exp` re-summarised every E16 row; the 54 existing rows came out numerically identical, so only
+  the 18 new rows are committed.
