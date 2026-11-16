@@ -2436,3 +2436,49 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   matches R for both new inputs, so traffic doesn't explain either.
 - One seed, as for E07's other inputs. `summarise_exp` re-summarised every E07 row; the 1,101 existing rows
   of summary.csv came out numerically identical, so only the 18 new rows are committed.
+
+## 2026-11-17: E20's zone share by one counting rule, with the input-deviation null (B5, T36) (Neel)
+- Code 6aba58c: `attribution.zone_share`, the share of a per-point map inside the union of the zone windows,
+  every grid point counted once. `50_attribution.py --exp E20` applies it per lap to three maps (a uniform map,
+  the input deviation |x − base| over the channels of both input halves, and |IG| over channels), and keeps
+  the old summed share beside each. `zone_mass` is unchanged (E22 and F11 use its per-zone masses). Per-lap
+  maps weren't kept on 13 Nov, so E20 was rerun on machine B from E03's seed-0 checkpoints: 32.8 min at 8
+  threads on the same 126,379 scored R test laps, then E22 (0.1 min). Pilot: 10.9 min.
+- **Where the double count was.** The 64.8% coverage was already counted once per grid point
+  (`zone_mask(...).any(0).mean()`), so it has none. The 95.3% came from `zone_mass`, which sums each window
+  on its own, so a point in two overlapping windows counted twice, in the zones' total and in the lap's. The
+  old headline set a share by one rule against a coverage by the other.
+- **The old numbers reproduce exactly** before anything new is read: coverage 64.8%, |IG| 95.3% by the
+  summed rule (median lap 96.3%), completeness 20 of 20 (median error 1.9%, largest 2.4%). The zone masses
+  and profiles are numerically identical to the 13 Nov files (and to `results/tables/E20_zone_mass.csv.gz`),
+  and F11 is byte-identical. Pilot: 64.4% and 94.5%, as on 13 Nov.
+- **The windows' share of each map, mean over laps:**
+
+  | map | every grid point once | windows summed one by one |
+  |---|---|---|
+  | uniform (the coverage) | 64.8% | 69.0% |
+  | input deviation \|x − base\| | 79.0% | 81.9% |
+  | \|IG\| | **94.4%** | 95.3% |
+
+  Pilot, every point once: 64.4%, 78.6%, 93.5%.
+- **Reading.**
+  - The input deviation already puts 79.0% of itself in the windows, before any model looks: a lap differs
+    from its session-mean lap mostly in the braking zones.
+  - |IG| puts 94.4% there: **15.4 points above that null** (median lap +15.1). It is the higher of the two on
+    99.9% of laps (159 of 126,379 are not).
+  - The old comparison (95.3% against 64.8%, 30.5 points) mixed the two rules and had no null, so it showed
+    about twice the concentration that survives. The sentence to keep: the CNN's attribution sits in the
+    braking zones 15 points more than the laps' own differences do, at every circuit.
+- **Per circuit** (32 circuits; E20.md has the table): |IG| minus the input deviation is positive at every
+  circuit.
+  - It is smallest where the windows already cover most of the lap: Monaco +4.8 (coverage 87.5%, deviation
+    92.6%, |IG| 97.4%), Singapore +6.1, Budapest +6.8.
+  - It is largest at the long-straight circuits: Las Vegas +25.0 (45.5%, 69.6%, 94.6%), Monza +24.8,
+    Silverstone +24.4.
+- **E21 and E22 don't move.** E22 rereads the same zone masses: median ρ +0.184 (IQR −0.143 to +0.478),
+  ρ > 0 in 900 of 1,396 cells. E22.md, E22.csv, F12 and F3 came out byte-identical; the pilot E22 too
+  (+0.167, 283 of 456).
+- Outputs: `results/tables/E20.md` (the three shares overall and per circuit, and the old figure labelled
+  "windows summed one by one"); `data/processed/ig_lap_share.csv.gz`, the per-lap shares (not committed).
+- Machine A's tables still quote 95.3% (`hypotheses.md` H4, and the TODO T16 row); request under NEEL_TASKS
+  "Requests for machine A".

@@ -271,8 +271,8 @@ the artefact. A clear drop means part of the 0.93 was calibration, and that goes
 | B2 E17 seeds 1, 2 (T25) | done | 16 Nov: M1 R single full 0.750 / 0.763 / 0.750 (mean 0.754), car_agnostic 0.658 / 0.715 / 0.694 (mean 0.689) for seeds 0–2; C2 identical at every seed; E17 writes tables, not summary rows (decisions 16 Nov) |
 | B3 E16 team-centred (T33) | done | 16 Nov: R single team_centred 0.874 against team_centred_t1 0.957, share kept 0.819 (all: 0.871 / 0.953, 0.821); ladder row 83% (82% against its own T1 model); E16 all rows unchanged (decisions 16 Nov) |
 | B4 gear-only, speed + gear (T35) | done | 17 Nov: R single gear 0.822, speed_gear 0.888 (speed 0.709, gear_rpm 0.923); gear alone well above speed, so the shift pattern carries identity on its own; speed_gear 0.035 below gear_rpm, so RPM adds something beyond speed and gear (decisions 17 Nov) |
-| B5 zone share corrected (T36) | doing (B) | |
-| B6 team-ID CNN (T24) | todo | |
+| B5 zone share corrected (T36) | done | 17 Nov: every grid point counted once: coverage 64.8%, input deviation 79.0%, \|IG\| 94.4%, so \|IG\| is 15.4 points above the null, higher on 99.9% of laps and at all 32 circuits; the old 95.3% (windows summed one by one) reproduces exactly; E22 median ρ +0.184 unchanged (decisions 17 Nov) |
+| B6 team-ID CNN (T24) | doing (B) | |
 | B7 throttle clip (T38) | todo | |
 | E11 seeds 1, 2 | cut | 16 Nov: ~14 h for a negative result that one seed already shows (decisions 16 Nov) |
 | §0 checks (12 Nov list) | done | 13 Nov: tests pass, BUILD_INFO matches; E03 seed-0 checkpoints were under their 22 Oct names, now symlinked; they reproduce E03's validation accuracy exactly (decisions 13 Nov) |
@@ -282,4 +282,7 @@ the artefact. A clear drop means part of the 0.93 was calibration, and that goes
 
 ## Requests for machine A
 
-(none yet)
+- 17 Nov (B5): E20's headline is now coverage 64.8%, input deviation 79.0%, |IG| 94.4% (every grid point
+  counted once; decisions 17 Nov). `results/tables/hypotheses.md` H4 and the TODO T16 row still say "64.8% of
+  the lap gets 95.3%", which sets two counting rules side by side. Please quote the three shares, or |IG| against
+  the input deviation (+15.4 points), wherever the slides or viva notes use it.
