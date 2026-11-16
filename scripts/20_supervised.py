@@ -9,6 +9,7 @@ TODO T03b: the CNN with lap-level features fused into its head (models.Fused): E
 E08 all_zf (the 10 lap-mean zone features).
 TODO T11 (P8.1): E16 = M1 on T2a, unseen circuit and future season: trained and stopped early on 2018-23 laps of T1's
 training and validation circuits, tested on 2024-25 at its test circuits; all_t1 is E03 on the same laps.
+TODO T33: E16 team_centred (when named), whose other side is team_centred_t1, E07's team-centred T1 model.
 
     python scripts/20_supervised.py --model cnn --exp E03 --subset pilot --quick    (fold 0, 3 sessions, 1 epoch)
     python scripts/20_supervised.py --model cnn --exp E03 --subset pilot            (compare with PLAN Appendix G3)
@@ -23,6 +24,7 @@ training and validation circuits, tested on 2024-25 at its test circuits; all_t1
     python scripts/20_supervised.py --model lstm --exp E04 --tune --lr 1e-3 --hidden 64 --pool last   (one check)
     python scripts/20_supervised.py --model transformer --exp E04 --variant all_uncapped --resume      (T06)
     python scripts/20_supervised.py --model cnn --exp E16 --resume                  (T11: T2a, after E03)
+    python scripts/20_supervised.py --model cnn --exp E16 --variant team_centred --resume   (T33: after E07)
 
 Each fold writes its prediction file (R and Q scored laps), runs/<exp>/hist_<variant>_f<k>_s<seed>.csv and the
 model weights; results/tables/<exp>_folds.csv keeps the best epoch and the cost per fold (E17 and E24 need them).
@@ -70,7 +72,8 @@ VARIANTS = {"all": {}, "speed": dict(channels=(0,)), "stb": dict(channels=(0, 1,
             "all_stem1": {},                          # T06 extra (decisions 12 Nov): an RNN with no stem, all 1024 steps
             "all_pace": dict(extra=PACE), "all_zf": dict(extra=["zf_" + f for f in zn.ZF])}     # T03b (models.Fused)
 DEFAULT = {"E03": ["all"], "E07": ["speed", "stb", "gear_rpm", "all", "all_uncentred", "team_centred", "all_pace"],
-           "E23": ["grid200"], "E10": ["all"], "E10b": ["all"], "E04": ["all", "all_uncapped", "all_stem1"], "E08": ["all_zf"], "E16": ["all"]}
+           "E23": ["grid200"], "E10": ["all"], "E10b": ["all"], "E04": ["all", "all_uncapped", "all_stem1"], "E08": ["all_zf"],
+           "E16": ["all", "team_centred"]}
 # PLAN Appendix G3 (pilot subset): single-lap / same-lap pairs, for R, Q and R clean air; P5.3: stb near v1's 0.79
 G3 = {("E03", "all"): [(.924, .990), (.841, .909), (.918, .990)]}
 PILOT_STB = 0.79
@@ -292,7 +295,8 @@ def run_exp(exp):
     json.dump(dict(vars(args), drivers=drivers, git_commit=ev.git_commit()), open(runs / "config.json", "w"), indent=1)
     # E04's all_uncapped exists for M2 only (the other models were never capped), so it runs only when named
     default = [v for v in DEFAULT[exp] if not (v == "all_uncapped" and (args.model != "transformer" or not args.variant))
-               and not (v == "all_stem1" and (args.model not in RNNS or not args.variant))]   # all_stem1: RNNs, when named
+               and not (v == "all_stem1" and (args.model not in RNNS or not args.variant))   # all_stem1: RNNs, when named
+               and not (v == "team_centred" and exp == "E16" and not args.variant)]       # T33: E16 runs it when named
     variants = [v for v in default if v in (args.variant or default)]
     for variant in variants:
         for k in run_folds:
@@ -329,14 +333,15 @@ def run_exp(exp):
                 f"{cost['sec_per_epoch']} s/epoch, {len(te)} test laps, {(time.time() - tk) / 60:.1f} min")
     scored = sc16 if exp == "E16" else sc
     scored = scored[scored.fold.isin(run_folds)] if args.quick else scored
-    if exp == "E16":                                  # T11: E03's T1 scores of the same laps, the other side of the drop
-        for k in sorted(set(scored.fold)):
-            t1_exp = "E03" if args.model == "cnn" else "E04"       # where this model's T1 files are (the RNNs: E04)
-            src = results(args.subset) / "preds" / f"{t1_exp}__{model_name}__all__f{k}__s{args.seed}.csv.gz"
-            if not src.exists():
-                log(f"E16: no {src.name} on this laptop, so no all_t1 row for fold {k}"); continue
-            t1 = pd.read_csv(src)
-            ev.write_preds(t1[t1.lap_uid.isin(scored.lap_uid)], exp, model_name, "all_t1", k, args.seed, out=out)
+    if exp == "E16":                                  # T11: the T1 scores of the same laps, the other side of the drop
+        for v in variants:                            # all: E03's (the RNNs: E04's); team_centred: E07's (T33)
+            t1_exp = "E07" if v == "team_centred" else "E03" if args.model == "cnn" else "E04"
+            for k in sorted(set(scored.fold)):
+                src = results(args.subset) / "preds" / f"{t1_exp}__{model_name}__{v}__f{k}__s{args.seed}.csv.gz"
+                if not src.exists():
+                    log(f"E16: no {src.name} on this laptop, so no {v}_t1 row for fold {k}"); continue
+                t1 = pd.read_csv(src)
+                ev.write_preds(t1[t1.lap_uid.isin(scored.lap_uid)], exp, model_name, f"{v}_t1", k, args.seed, out=out)
     missing = [(v, k) for v in variants for k in sorted(set(scored.fold)) if not pred_file(exp, v, k).exists()]
     if missing:
         log(f"{exp}: no predictions yet for {missing}; summary skipped"); return None
@@ -360,7 +365,7 @@ def run_exp(exp):
         return S
     S = ev.summarise_exp(exp, laps, scored, out=out, n_boot=draws, n_perm=draws)
     log(f"\n{exp} done after {(time.time() - t0) / 60:.1f} min{' (quick: output discarded)' if args.quick else ''}")
-    shown = variants + (["all_t1"] if exp == "E16" and (S.variant == "all_t1").any() else [])
+    shown = variants + [f"{v}_t1" for v in variants if exp == "E16" and (S.variant == f"{v}_t1").any()]
     for variant in shown:
         for i, split in enumerate(["R", "Q", "R_clean_air"]):
             # S also holds the experiment's classical rows (E07 has C1-LR and C2 variants of the same names)
