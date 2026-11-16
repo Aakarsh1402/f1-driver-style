@@ -143,6 +143,31 @@ def paired_diff(pa, pb, n_boot=1000, seed=0, min_a=20, min_b=20):
     return out
 
 
+def block_accuracy(p, n, n_boot=1000, seed=0, min_laps=20):
+    """T34: single-lap accuracy when n laps vote as one. Within each (team-session, driver) the scored laps are put
+    in order of `key` and cut into consecutive blocks of n; a block's score is the mean of its laps' s, and it is
+    right or wrong as one lap is. A last block with fewer than n laps is dropped.
+
+    The pair-seasons are summarise's (>= min_laps laps per driver, counted in laps, so the set is the same for
+    every n); one with no complete block for a driver has no accuracy at that n and is left out of the macro mean.
+    The bootstrap draws circuits with summarise's own weights, so n = 1 returns summarise's single, lo and hi."""
+    st = _counts(p); tot = st.groupby("pair_season").sum()
+    keep = tot.index[(tot.nA >= min_laps) & (tot.nB >= min_laps)]
+    grp = st[st.index.get_level_values("pair_season").isin(keep)].index.get_level_values("fold_group").unique()
+    q = p[p.pair_season.isin(keep)].sort_values(["team_session", "driver", "key"])
+    q = q.assign(block=q.groupby(["team_session", "driver"]).cumcount() // n)
+    b = q.groupby(["pair_season", "team_session", "fold_group", "driver", "block"]).s.agg(["mean", "size"]).reset_index()
+    b = b[b["size"] == n].rename(columns={"mean": "s", "block": "key"})
+    sb = _counts(b)
+    T = np.zeros((len(grp), len(keep), 6))
+    T[grp.get_indexer(sb.index.get_level_values("fold_group")), keep.get_indexer(sb.index.get_level_values("pair_season"))] = \
+        sb[["nA", "cA", "nB", "cB", "nP", "cP"]].to_numpy()
+    W = np.random.default_rng(seed).multinomial(len(grp), np.ones(len(grp)) / len(grp), size=n_boot)
+    tot = T.sum(0); bs = _macro(np.einsum("bc,cpk->bpk", W, T))[0]
+    return dict(n=n, single=_macro(tot)[0], single_lo=np.nanpercentile(bs, 2.5), single_hi=np.nanpercentile(bs, 97.5),
+                n_pair_seasons=int(((tot[:, 0] > 0) & (tot[:, 2] > 0)).sum()), n_blocks=int(tot[:, [0, 2]].sum()))
+
+
 def join_laps(pred, laps):
     """What summarise needs: the prediction joined to the lap table, key = lap for R/S and push_k for Q."""
     p = pred.merge(laps[["lap_uid", "pair_season", "team_session", "fold_group", "driver", "ses", "lap", "push_k",

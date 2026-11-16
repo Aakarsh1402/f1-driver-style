@@ -80,6 +80,25 @@ assert 0 < res["ties30"]["f1"] < 1 and abs(res["ties30"]["f1"] - res["ties30"]["
 print(f"macro-F1: perfect 1, flipped 0, random {res['random']['f1']:.4f} = sklearn, all-A per pair-season "
       f"= nA/(2nA+nB), hand cases and ties exact")
 
+# 5c (T34): blocks of n consecutive laps voting as one lap
+q = base.assign(s=cases[2][1]); r1 = ev.block_accuracy(q, 1); r = res["random"]
+assert abs(r1["single"] - r["single"]) < 1e-12 and abs(r1["single_lo"] - r["single_lo"]) < 1e-12 \
+    and abs(r1["single_hi"] - r["single_hi"]) < 1e-12, "n = 1 must be summarise's single and its interval"
+assert r1["n_blocks"] == r["n_laps"] and r1["n_pair_seasons"] == r["n_pair_seasons"]
+r5 = ev.block_accuracy(q, 5, n_boot=20)                                        # the same thing, done slowly
+keep = eligible_ref(q).index; ref = {}
+for (ps, ts, d), g in q[q.pair_season.isin(keep)].sort_values("key").groupby(["pair_season", "team_session", "driver"]):
+    m = g.s.to_numpy()[:len(g) // 5 * 5].reshape(-1, 5).mean(1)
+    ref.setdefault((ps, d == ps.split("_")[2]), []).extend(ev.hit(m if d == ps.split("_")[2] else -m))
+per = [0.5 * (np.mean(ref[(ps, True)]) + np.mean(ref[(ps, False)])) for ps in keep if (ps, True) in ref and (ps, False) in ref]
+assert abs(r5["single"] - np.mean(per)) < 1e-12 and r5["n_blocks"] == sum(len(v) for v in ref.values())
+sig = base.assign(s=np.where(A, 1.0, -1.0) * 0.3 + rng.normal(size=len(base)))   # weak signal, independent noise
+acc = [ev.block_accuracy(sig, n, n_boot=20)["single"] for n in (1, 5, 20)]
+assert acc[0] < acc[1] < acc[2] and acc[2] > 0.85, acc                          # independent errors average away
+assert ev.block_accuracy(base.assign(s=np.where(A, -1.0, 1.0)), 10, n_boot=20)["single"] == 0   # a constant error doesn't
+print(f"block accuracy: n = 1 is summarise's row, n = 5 = the slow reference; independent noise {acc[0]:.3f} -> "
+      f"{acc[1]:.3f} -> {acc[2]:.3f} at n = 1, 5, 20")
+
 # 6: a lap whose teammate has no lap with the same key is left out of the pairs, not paired with anything
 q = base.assign(s=np.where(A, 1.0, -1.0))
 q = q[A | (np.random.default_rng(2).random(len(q)) > 0.3)]                     # drop ~30% of B's laps
