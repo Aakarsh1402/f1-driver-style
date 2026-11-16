@@ -1,0 +1,21 @@
+fold,seed,model,stratum,n_train,n_val,val_from,best_epoch,best_val_acc,epochs,train_s
+0,0,M1,all (dry_ft),94951,12302,all dry,5,0.9558,7,441
+0,0,M1,cool,28890,232,stratum,1,0.9698,3,58
+0,0,M1,hot,40560,3725,stratum,2,0.9522,4,116
+0,0,M1,mid,25501,8345,stratum,3,0.9575,5,101
+1,0,M1,all (dry_ft),95636,16470,all dry,4,0.9685,6,401
+1,0,M1,cool,28300,2815,stratum,1,0.9769,3,61
+1,0,M1,hot,36522,8872,stratum,1,0.9583,3,83
+1,0,M1,mid,30814,4783,stratum,1,0.9699,3,68
+2,0,M1,all (dry_ft),96035,12695,all dry,1,0.9329,3,199
+2,0,M1,cool,18941,4892,stratum,2,0.9227,4,58
+2,0,M1,hot,41504,3000,stratum,1,0.9367,3,84
+2,0,M1,mid,35590,4803,stratum,2,0.934,4,96
+3,0,M1,all (dry_ft),96085,13404,all dry,3,0.9579,5,343
+3,0,M1,cool,23613,4432,stratum,1,0.958,3,49
+3,0,M1,hot,39459,3409,stratum,1,0.9792,3,73
+3,0,M1,mid,33013,5563,stratum,3,0.9436,5,107
+4,0,M1,all (dry_ft),99631,11671,all dry,1,0.9533,3,209
+4,0,M1,cool,24362,1531,stratum,1,0.9719,3,45
+4,0,M1,hot,41804,3733,stratum,1,0.9529,3,78
+4,0,M1,mid,33465,6407,stratum,1,0.9522,3,65

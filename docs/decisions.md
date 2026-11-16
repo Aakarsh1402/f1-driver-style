@@ -2511,3 +2511,17 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   a lap, not which task is harder.
 - Outputs: the E10b rows in `results/summary.csv` (top-1, top-3, chance) and its pilot copy, the prediction
   files, `results/tables/E10b_folds.csv`.
+## 2026-11-17: E31, track-temperature strata for dry laps (T10)
+- Ran with no answer from the TA, as T10's default allows (laptop idle overnight). Full data, seed 0, 5 folds,
+  race laps; strata = session-median track temperature against T08's tertiles (30.5, 38.5 C).
+- Two fixes on the way: E31 looked for E30's dry models under `runs/E31*` (now `runs/E30*`), and the 12 pilot
+  sessions without weather have no stratum, so their laps are left out of E31 (none in full data).
+- Added a control arm, M1 `dry_ft`: the same fine-tune (lr 5e-4, up to 10 epochs, early stopping) on every
+  dry training lap, no strata. Without it the specialists' gain can't be told apart from the extra epochs.
+- M1, all strata: dry 0.937, dry_ft 0.952, temp_routed 0.952. Routed − dry +0.015 [+0.009, +0.023], but
+  routed − dry_ft +0.000 [-0.002, +0.002] (cool -0.003, mid -0.001, hot +0.001, all inside 0). C2: routed −
+  dry -0.001 [-0.002, +0.000]. So **track temperature adds nothing**; the whole gain is the extra fine-tune.
+- Side finding, not acted on: a short low-lr fine-tune adds +0.015 to E30's dry CNN on dry laps, so E03's
+  recipe stops a little early. E30's `wet_ft` gain over `dry` on wet laps may carry part of the same effect;
+  the clean comparison there would be against a `dry_ft` scored on wet laps. Noted for the report's limits.
+

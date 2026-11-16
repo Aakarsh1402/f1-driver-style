@@ -590,8 +590,11 @@ def e31():
     strat = laps.session_id.map(pd.read_csv(P_ / "session_weather.csv").set_index("session_id").temp_stratum).to_numpy()
     sc = scored_e30(); sc = sc[sc.fold.isin(run_folds) & (sc.cond == "dry")].copy()
     sc["stratum"] = strat[row_of[sc.lap_uid].to_numpy()]
+    if sc.stratum.isna().any():                       # a session without weather has no stratum (12 pilot sessions; 0 in full)
+        log(f"E31: {sc.stratum.isna().sum()} scored dry laps have no temperature stratum and are left out of E31")
+        sc = sc[sc.stratum.notna()]
     log(f"E31 scored dry laps by stratum: {sc.groupby(['stratum', 'split']).size().to_dict()}")
-    e30_runs = out / "runs" if args.quick else RUNS / (args.exp[0] + ("_pilot" if args.subset else ""))
+    e30_runs = out / "runs" if args.quick else RUNS / ("E30" + ("_pilot" if args.subset else ""))   # E30's dry models, whatever --exp says
     c30 = out / "tables" / "E30_folds.csv"
     lam_dry = pd.read_csv(c30).query("model == 'C2' and variant == 'dry'").lam.iloc[0] if c30.exists() else 0.0
     cost = []
@@ -630,6 +633,24 @@ def e31():
             idx, s = test_rows(sc.assign(cond="dry"), k, "dry_small")
             d = pair_scores(dry, data, idx, laps, drivers).merge(s[["lap_uid", "split"]], on="lap_uid")
             ev.write_preds(d, "E31", "M1", "dry", k, args.seed, out=out); parts = []
+            # Control (17 Nov): the same fine-tune on every dry training lap. temp_routed's gain over dry_ft is the
+            # strata's; its gain over dry alone could be just the extra epochs at the lower lr.
+            fc = out / "preds" / f"E31__M1__dry_ft__f{k}__s{args.seed}.csv.gz"
+            if not (args.resume and fc.exists()):
+                t1 = time.time()
+                m, hist = train_supervised(copy.deepcopy(dry), data, tr_d, va_d, FT_LR, seed=args.seed,
+                                           max_epochs=1 if args.quick else 10,
+                                           log=lambda h: log(f"fold {k} M1 dry_ft epoch {h['epoch'] + 1} loss {h['loss']:.4f} "
+                                                             f"val {h['val_acc']:.4f} {h['sec']:.0f} s"))
+                b = int(hist.val_acc.idxmax())
+                cost.append(dict(fold=k, seed=args.seed, model="M1", stratum="all (dry_ft)", n_train=len(tr_d), n_val=len(va_d),
+                                 val_from="all dry", best_epoch=b + 1, best_val_acc=round(hist.val_acc[b], 4),
+                                 epochs=len(hist), train_s=round(time.time() - t1)))
+                ev.write_preds(pair_scores(m, data, idx, laps, drivers).merge(s[["lap_uid", "split"]], on="lap_uid"),
+                               "E31", "M1", "dry_ft", k, args.seed, out=out)
+                log(f"fold {k} M1 dry_ft: {len(tr_d)} training laps, best val {cost[-1]['best_val_acc']} at epoch {b + 1}")
+            if args.resume and (out / "preds" / f"E31__M1__temp_routed__f{k}__s{args.seed}.csv.gz").exists():
+                continue                              # the specialists of this fold are on disk
             for st in STRATA:
                 tr, va = tr_d[strat[tr_d] == st], va_d[strat[va_d] == st]
                 stop = va if len(va) else va_d
@@ -655,7 +676,8 @@ def e31():
         t = out / "tables" / "E31_folds.csv"
         new = pd.DataFrame(cost)
         if t.exists():
-            old = pd.read_csv(t); old = old[~old.fold.isin(new.fold)]; new = pd.concat([old, new], ignore_index=True)
+            old = pd.read_csv(t); key = lambda d: d.fold.astype(str) + "/" + d.stratum.astype(str)
+            old = old[~key(old).isin(key(new))]; new = pd.concat([old, new], ignore_index=True)
         new.sort_values(["fold", "stratum"]).to_csv(t, index=False)
     summarise_e31(sc)
 
@@ -689,18 +711,25 @@ def summarise_e31(sc):
         for st in STRATA + ("all",):
             sub = sc[(sc.split == "R") & ((sc.stratum == st) if st != "all" else True)]
             g = lambda v: with_keys(P[(P.model == model) & (P.variant == v) & P.lap_uid.isin(set(sub.lap_uid))])
-            D.append(dict(model=model, stratum=st, **ev.paired_diff(g("temp_routed"), g("dry"), n_boot=draws, seed=args.seed)))
+            r = ev.paired_diff(g("temp_routed"), g("dry"), n_boot=draws, seed=args.seed)
+            c = ev.paired_diff(g("temp_routed"), g("dry_ft"), n_boot=draws, seed=args.seed) \
+                if ((P.model == model) & (P.variant == "dry_ft")).any() else {}
+            D.append(dict(model=model, stratum=st, **r, ft=c.get("single_b", np.nan), vs_ft=c.get("single_diff", np.nan),
+                          vs_ft_lo=c.get("single_lo", np.nan), vs_ft_hi=c.get("single_hi", np.nan)))
     D = pd.DataFrame(D)
     f = lambda x: "–" if pd.isna(x) else f"{x:+.3f}"
     L = ["# E31: track-temperature strata for dry laps (T10)", "",
          f"{'Pilot subset' if args.subset else 'Full data'}, seed {args.seed}, folds {run_folds}. Dry laps of E30's scored "
          "set. Strata: each session's median track temperature against T08's tertile edges (30.5, 38.5 C; label-free). "
          "`temp_routed` = one specialist per stratum, fine-tuned from E30's dry model, each lap scored by its stratum's; "
-         "`dry` = that dry model. Paired differences on race laps, the same circuit draws for both.", "",
-         "| model | stratum | dry single | temp_routed single | routed − dry [95% CI] | macro-F1 routed − dry | pair-seasons |",
-         "|---|---|---|---|---|---|---|"]
-    L += [f"| {r.model} | {r.stratum} | {r.single_b:.3f} | {r.single_a:.3f} | {f(r.single_diff)} [{f(r.single_lo)}, "
-          f"{f(r.single_hi)}] | {f(r.f1_diff)} | {r.n_pair_seasons} |" for r in D.itertuples()]
+         "`dry` = that dry model; `dry_ft` (M1, the control) = the same fine-tune on every dry training lap, so "
+         "routed − dry_ft is what the strata add beyond the extra epochs. Paired differences on race laps, the same "
+         "circuit draws for both.", "",
+         "| model | stratum | dry | dry_ft | temp_routed | routed − dry [95% CI] | routed − dry_ft [95% CI] | macro-F1 routed − dry "
+         "| pair-seasons |", "|---|---|---|---|---|---|---|---|---|"]
+    L += [f"| {r.model} | {r.stratum} | {r.single_b:.3f} | {'–' if pd.isna(r.ft) else f'{r.ft:.3f}'} | {r.single_a:.3f} | "
+          f"{f(r.single_diff)} [{f(r.single_lo)}, {f(r.single_hi)}] | {f(r.vs_ft)} [{f(r.vs_ft_lo)}, {f(r.vs_ft_hi)}] | "
+          f"{f(r.f1_diff)} | {r.n_pair_seasons} |" for r in D.itertuples()]
     (out / "tables").mkdir(parents=True, exist_ok=True); (out / "tables" / "E31.md").write_text("\n".join(L) + "\n")
     log("\n".join(L))
 
