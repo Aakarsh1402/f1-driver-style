@@ -178,11 +178,18 @@ def c2_fit(tr, lam, ss=None, W0=None):
 
 
 def c2_acc(ss, W, va):
+    if len(va) == 0:                                  # the pilot's fold 1 has no wet validation laps
+        return float("nan")
     L = ss.transform(F.iloc[va]) @ W; L[~mask_c2[va]] = -np.inf
     return float((L.argmax(1) == y[va]).mean())
 
 
+NO_LAPS = pd.DataFrame({"lap_uid": pd.Series(dtype=str), "s": pd.Series(dtype=float), "split": pd.Series(dtype=str)})
+
+
 def c2_df(ss, W, idx, s):
+    if len(idx) == 0:                                 # the pilot's fold 2 has no wet test laps: an empty file
+        return NO_LAPS
     a, b = ab(idx)
     return pd.DataFrame({"lap_uid": laps.lap_uid.to_numpy()[idx], "s": c2_scores(ss.transform(F.iloc[idx]), W, a, b),
                          "split": s.split.to_numpy()})
@@ -267,6 +274,7 @@ def m1_fit(arm, k, P, S, dry=None):
     """One M1 arm on fold k. dry = (model, data) of the dry arm, which wet_ft starts from (its weights and its
     normalisation). Returns (model, data, cost row)."""
     tr, va = P[arm]
+    stop = va if len(va) else P["dry"][1]             # no validation laps of its own (pilot fold 1, wet): as E31 does
     if arm == "wet_ft":
         model, data = copy.deepcopy(dry[0]), dry[1]; lr, max_ep = FT_LR, 10
     else:
@@ -275,14 +283,14 @@ def m1_fit(arm, k, P, S, dry=None):
         model = CNN(c_in=data.batch(tr[:1])[0].shape[1], n_drivers=len(drivers), width=WIDTH); lr, max_ep = LR, 15
     spe = (min(S, 20) if args.quick else S) if arm in SMALL else None
     t1 = time.time()
-    model, hist = train_supervised(model, data, tr, va, lr, seed=args.seed, max_epochs=1 if args.quick else max_ep,
+    model, hist = train_supervised(model, data, tr, stop, lr, seed=args.seed, max_epochs=1 if args.quick else max_ep,
                                    steps_per_epoch=spe,
                                    log=lambda h: log(f"fold {k} M1 {arm} check {h['epoch'] + 1} loss {h['loss']:.4f} "
                                                      f"val {h['val_acc']:.4f} {h['sec']:.0f} s"))
     best = int(hist.val_acc.idxmax())
     steps = spe if spe else -(-len(tr) // 256)
     cost = dict(fold=k, seed=args.seed, model="M1", variant=arm, lr=lr, n_train=len(tr), n_val=len(va),
-                best_epoch=best + 1, best_val_acc=round(hist.val_acc[best], 4), epochs=len(hist),
+                val_from="arm" if len(va) else "all dry", best_epoch=best + 1, best_val_acc=round(hist.val_acc[best], 4), epochs=len(hist),
                 steps_per_check=steps, steps=steps * len(hist), train_s=round(time.time() - t1))
     return model, data, cost
 
@@ -316,8 +324,8 @@ def run_m1(sc):
             if arm == "dry":
                 dry = (model, data); torch.save(model.state_dict(), runs / f"model_M1_dry_f{k}_s{args.seed}.pt")
             idx, s = test_rows(sc, k, arm)
-            d = pair_scores(model, data, idx, laps, drivers)
-            ev.write_preds(d.merge(s[["lap_uid", "split"]], on="lap_uid"), "E30", "M1", arm, k, args.seed, out=out)
+            d = pair_scores(model, data, idx, laps, drivers).merge(s[["lap_uid", "split"]], on="lap_uid") if len(idx) else NO_LAPS
+            ev.write_preds(d, "E30", "M1", arm, k, args.seed, out=out)
             save_cost([cost])
             log(f"fold {k} M1 {arm}: {cost['n_train']} training laps, {cost['train_s']} s, best val {cost['best_val_acc']} "
                 f"at check {cost['best_epoch']} of {cost['epochs']}")

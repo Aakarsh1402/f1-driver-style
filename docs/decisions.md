@@ -1811,3 +1811,27 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   seeds, E16 team-centred, T35, T36, E10b (T24) and T38. It may edit `20_supervised.py`, `attribution.py`,
   `50_attribution.py` and, for T38, `data_torch.py`. Machine A stays out of those.
 - **The TA.** T00 is in progress on WhatsApp. The export and his answers come here as their own entry.
+
+## 2026-11-16: E30's pilot stopped on the pilot subset's empty wet cells; the fix (T09)
+- The chain started at 11:41 (2aa6c97). E30's pilot stopped after 10 s in `run_c2`, fold 1: `StandardScaler`
+  was given 0 laps. E25's pilot had started; the chain was stopped by hand two minutes in, so no result exists
+  from it.
+- **Cause.** The 12 Nov dry run covered fold 0 of the pilot only. On the pilot subset, fold 1 has no wet
+  validation laps and fold 2 has no wet test laps (wet R+S training / validation, and wet R/Q test laps):
+
+  | fold | pilot: train / val / test | full data: train / val / test |
+  |---|---|---|
+  | 0 | 1044 / 361 / 375 | 3469 / 804 / 780 |
+  | 1 | 1249 / 0 / 511 | 2530 / 308 / 2363 |
+  | 2 | 1626 / 134 / 0 | 4794 / 134 / 326 |
+  | 3 | 866 / 108 / 823 | 3879 / 571 / 884 |
+  | 4 | 1297 / 355 / 131 | 4075 / 380 / 842 |
+
+  The full data has laps in every cell, so none of this touches the full run.
+- **Fix** (`scripts/72_wet.py`), the same rule E31 already has for a stratum without validation laps:
+  - an arm with no validation laps of its own stops early on the fold's dry validation laps, and
+    `E30_folds.csv` says so in a new `val_from` column (`arm` or `all dry`);
+  - C2's logged validation accuracy is NaN there;
+  - an arm with no test laps in a fold writes an empty prediction file.
+- Checked: `--quick` passes (59 s), and the pilot's C2 arms now run through folds 1 and 2. That check's
+  partial pilot rows were discarded; the chain's own pilot writes the real ones.
