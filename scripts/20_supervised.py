@@ -25,6 +25,7 @@ TODO T33: E16 team_centred (when named), whose other side is team_centred_t1, E0
     python scripts/20_supervised.py --model transformer --exp E04 --variant all_uncapped --resume      (T06)
     python scripts/20_supervised.py --model cnn --exp E16 --resume                  (T11: T2a, after E03)
     python scripts/20_supervised.py --model cnn --exp E16 --variant team_centred --resume   (T33: after E07)
+    python scripts/20_supervised.py --model cnn --exp E07 --variant gear speed_gear --resume   (T35)
 
 Each fold writes its prediction file (R and Q scored laps), runs/<exp>/hist_<variant>_f<k>_s<seed>.csv and the
 model weights; results/tables/<exp>_folds.csv keeps the best epoch and the cost per fold (E17 and E24 need them).
@@ -70,10 +71,13 @@ VARIANTS = {"all": {}, "speed": dict(channels=(0,)), "stb": dict(channels=(0, 1,
             "all_uncentred": dict(centring="none"), "team_centred": dict(centring="team"), "grid200": dict(grid=200),
             "all_uncapped": {},                       # T06: M2 on every training lap (no 25-lap cap)
             "all_stem1": {},                          # T06 extra (decisions 12 Nov): an RNN with no stem, all 1024 steps
-            "all_pace": dict(extra=PACE), "all_zf": dict(extra=["zf_" + f for f in zn.ZF])}     # T03b (models.Fused)
+            "all_pace": dict(extra=PACE), "all_zf": dict(extra=["zf_" + f for f in zn.ZF]),     # T03b (models.Fused)
+            "gear": dict(channels=(3,)), "speed_gear": dict(channels=(0, 3))}                  # T35
 DEFAULT = {"E03": ["all"], "E07": ["speed", "stb", "gear_rpm", "all", "all_uncentred", "team_centred", "all_pace"],
            "E23": ["grid200"], "E10": ["all"], "E10b": ["all"], "E04": ["all", "all_uncapped", "all_stem1"], "E08": ["all_zf"],
-           "E16": ["all", "team_centred"]}
+           "E16": ["all"]}
+# Variants an experiment runs only when --variant names them, so a plain run never trains them again by accident
+WHEN_NAMED = {"E07": ["gear", "speed_gear"], "E16": ["team_centred"]}                            # T35, T33
 # PLAN Appendix G3 (pilot subset): single-lap / same-lap pairs, for R, Q and R clean air; P5.3: stb near v1's 0.79
 G3 = {("E03", "all"): [(.924, .990), (.841, .909), (.918, .990)]}
 PILOT_STB = 0.79
@@ -295,9 +299,8 @@ def run_exp(exp):
     json.dump(dict(vars(args), drivers=drivers, git_commit=ev.git_commit()), open(runs / "config.json", "w"), indent=1)
     # E04's all_uncapped exists for M2 only (the other models were never capped), so it runs only when named
     default = [v for v in DEFAULT[exp] if not (v == "all_uncapped" and (args.model != "transformer" or not args.variant))
-               and not (v == "all_stem1" and (args.model not in RNNS or not args.variant))   # all_stem1: RNNs, when named
-               and not (v == "team_centred" and exp == "E16" and not args.variant)]       # T33: E16 runs it when named
-    variants = [v for v in default if v in (args.variant or default)]
+               and not (v == "all_stem1" and (args.model not in RNNS or not args.variant))]   # all_stem1: RNNs, when named
+    variants = [v for v in default + WHEN_NAMED.get(exp, []) if v in (args.variant or default)]
     for variant in variants:
         for k in run_folds:
             f = pred_file(exp, variant, k)
