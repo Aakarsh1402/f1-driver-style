@@ -2387,3 +2387,24 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
     seeds before it is read as a difference.
 - `summarise_exp` re-summarised every E16 row; the 54 existing rows came out numerically identical, so only
   the 18 new rows are committed.
+
+## 2026-11-16: E34, 2026 against 2018-25 (T37)
+- C1-LR within each season, leave one circuit out, clean race laps, budget matched to 2026 (rounds <= 20,
+  <= 609 laps per driver, seed 0), mean over pair-seasons ± SE over pairs: 2018 0.914, 2019 0.857, 2020
+  0.825, 2021 0.878, 2022 0.846, 2023 0.852, 2024 0.839, 2025 0.872, 2026 0.765 ± 0.033. 2026 is the lowest,
+  but only 1.1 SE of the difference below 2020 (0.825 ± 0.042), so by the rule fixed before the run the
+  slide says **"no clear change yet"**, not "lowest of nine seasons".
+- The 9 pairs that drove together in 2025 and 2026: change -0.075 ± 0.065 (median -0.079), lower in 8 of 9.
+- Clipping (threshold = 99th percentile on 2025 race laps, 4.48 km/h per 100 m), share of full-throttle
+  distance at the 18 circuits both seasons raced: races 0.87% -> 4.46% (5.1x, higher at 17 of 18),
+  qualifying 1.02% -> 9.74% (9.5x, 18 of 18). As a teammate classifier within 2026 it is at chance
+  (0.502 ± 0.013), and adding it to the 12 features leaves 0.767 unchanged: the car clips, not the driver.
+- Step 4, the CNN within one season (`79_season_cnn.py`; 5 folds over the season's circuits, E03's M1
+  recipe, a check every 380 batches, seed 0): 2025 0.977 ± 0.006, 2026 0.879 ± 0.017; C1-LR on the same
+  folds 0.907 and 0.759. The 2025 -> 2026 drop is 0.098 ± 0.018 for the CNN and 0.148 ± 0.039 for C1-LR,
+  so it isn't only a feature problem. Deviation: the spec ran the CNN on 2026 alone; I ran 2025 too,
+  because a 2026 number by itself has nothing to compare with. Whether the CNN puts 2026 below every
+  season waits for 2018-24 and seeds 1-2 (overnight, `runs/chain_overnight.sh`); same two-SE rule.
+- With E27: E27 asks whether a classifier trained before the 2021-22 change still works after it (mostly
+  yes); E34 asks how separable teammates are inside one season. Both can hold at once.
+
