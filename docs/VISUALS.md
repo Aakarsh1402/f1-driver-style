@@ -7,6 +7,18 @@ where its data come from, how to compute it, how to draw it and how to check it,
 a matter of following the steps. Owners and weeks follow `docs/PLAN.md` §5. The final figure
 numbers F1–F21 are in PLAN §9.2. Each visual here (V1–V14) either upgrades one of them or is new.
 
+**16 Nov: the final set follows `docs/TODO.md` §3.2,** the four-part story from the 15 Nov review (can
+you tell teammates apart; is it really the driver; how portable is it; which approach). §2 below still
+says how each visual is built, with these changes:
+- V11 (drift and convergence) and V12 (risk) are backup slides only. V13 (the rain) is one race, not
+  several.
+- V14 uses E12's finished curves (F7): they don't cross.
+- V8 doesn't quote "65% of the lap gets 95% of the attribution" until T36 has redone that comparison.
+- New figures, each drawn by its own item's script and sized like the others (§0.2): F25 the seat
+  placebo (T32), F26 the portability ladder (T33, with V10), F27 laps-to-identify and F28 pair difficulty
+  against the pace gap (T34), F29 teammate separability by season (T37).
+- The model comparison (V6's successor) shows tiers with paired intervals (T21), not a ranking.
+
 **What the evals ask for.** The mid-eval and the final are about our results and findings, not
 our code. So every visual answers one question from §1, in one sentence: the figure's title. The
 title is the finding, not a description ("Teammates stay far above chance with pace, traffic and

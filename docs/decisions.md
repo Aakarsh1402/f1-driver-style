@@ -1762,3 +1762,52 @@ Two questions left open on 10 Nov, decided by Aakarsh at 02:10 on 12 Nov.
   fold 0). The pilot's "k = 100 tests above all" didn't repeat: the full curve rises all the way.
 - One seed. The rewrite of `summary.csv` also reprinted the last digits of some E08, E11 and E16 rows (same
   values, same commits and dates).
+
+## 2026-11-16: the 15 Nov design review, and what it changes in the plan (Aakarsh)
+On 15 Nov evening the whole design was reviewed against the final evaluation (Tue 1 Dec), which is about what
+we did, why, what we found and why it's surprising, not about the repo. The review ran read-only checks on the
+prediction files and the lap data. Its write-up and scripts are on machine A, outside the repo
+(`../review_pilots_2026-11-15/`). **Every number it produced is a scratch estimate that never went through
+`f1style.evaluate`.** They're quoted below only as the reason for an item, never as a result.
+
+- **Verdict.** The design holds: the teammate control, one evaluator, folds by circuit, the pace baseline, the
+  controls. The weak point is the story. "A CNN gets 93%" is the least surprising number we have, because
+  every deep model lands between 0.90 and 0.95, and the better findings are spread over nine questions.
+- **What didn't run on 15 Nov night.** Machine A's chain (E30, E31, E25, E10b) never started, and machine B
+  didn't start its list. E12 did finish (entry above). So T09 and T13 are still the first things to run.
+- **The story (TODO §3.2).** Four parts: can you tell teammates apart; is it really the driver; how portable is
+  it; which approach. T27 and T28 follow it. Q7, Q8 and E09 become backup slides.
+- **New items, T32–T38,** in the review's order, each with its setup fixed before its first number:
+  - T32 (E32), the seat placebo and the artefact ceiling. "Same team, so it's the driver" was never tested
+    against "it's that car or seat". Scratch: two successive drivers of one seat separate at about 0.83, a
+    placebo split of the stayer at about 0.59; sensor artefacts alone reach about 0.61.
+  - T33, the portability ladder, with the team-centred input on E16 (machine B) and E17.
+  - T34 (E33), laps-to-identify and pair difficulty, from the prediction files.
+  - T35, gear-only and speed + gear CNNs (machine B), because gear + RPM alone gives 0.923.
+  - T36, E20's zone share by one counting rule, with the input-deviation null (machine B). Until then we
+    don't quote "64.8% of the lap gets 95.3% of the attribution".
+  - T37 (E34), 2026 against 2018–25: teammate separability by season, and clipping.
+  - T38, full throttle clipped to 100, one CNN rerun (machine B).
+  - The review asked for a stop on Thu 19 Nov for anything new. We don't take that: experiments may run as
+    late as Sat 28 Nov, and 29–30 Nov and part of 1 Dec are for presentation prep (Aakarsh, 16 Nov). The
+    order above is the priority if time runs short.
+- **Cut or moved down, to pay for them:**
+  - **E11's seeds 1 and 2 are cut.** PLAN P10.1 lists E11 among the experiments whose seeds are never cut,
+    so this goes against the plan and is written here on purpose. They cost about 7 h each, and the result
+    they'd confirm is negative and already agreed by E11 at full data and by all six k of E12. The report
+    says "one seed" next to E11 and E12.
+  - **E31 (T10) moves below the cut line.** The TA's answer to question 4 decides: wanted, then it runs
+    straight after T09; rain alone was meant, then it's cut; no answer, then only if the laptop is idle.
+  - **The wet case studies (T23) become one race.**
+  - **No second Transformer** unless the TA names one (T07's step 4 already said this).
+- **T21 changes:** the models are reported in tiers decided by `evaluate.paired_diff`, not as a ranking.
+- **Things we stop saying:** "car-bound" (E18's own table has 0.739 after a move to a new team against 0.605
+  with a new teammate in the same team, so we say "partly portable"); a model ladder by third decimal.
+- **A research question that's ruled out:** style predicting tyre degradation. On the scratch check the
+  degradation difference between teammates wasn't a stable trait, so there's nothing to predict.
+- **After 1 Dec (TODO §6):** which habits pay (T39), unseen-driver enrolment as the GPU request (T40), and the
+  prior work to read before calling anything new.
+- **Machine B's list** (`docs/NEEL_TASKS.md`) is now one ordered list, B0–B7, with no dates: the GRU and E17
+  seeds, E16 team-centred, T35, T36, E10b (T24) and T38. It may edit `20_supervised.py`, `attribution.py`,
+  `50_attribution.py` and, for T38, `data_torch.py`. Machine A stays out of those.
+- **The TA.** T00 is in progress on WhatsApp. The export and his answers come here as their own entry.

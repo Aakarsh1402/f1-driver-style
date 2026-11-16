@@ -11,15 +11,25 @@ tells Claude "do the next item in docs/TODO.md", and Claude implements it, runs 
   file and a card disagree, this file wins.
 - The mid-eval feedback, and the item that handles each point, is in §3.
 
-**Targets:** experiments frozen by Sun 22 Nov; report and deck drafts to the TA by Wed 25 Nov;
-rehearsals Sat 28 – Mon 30 Nov; final evaluation on Tue 1 Dec (date confirmed 15 Nov).
+**Targets:** experiments may run as late as Sat 28 Nov (there's no earlier freeze: Aakarsh, 16 Nov); Sun 29,
+Mon 30 Nov and part of Tue 1 Dec are for presentation prep and rehearsals; final evaluation on Tue 1 Dec
+(date confirmed 15 Nov). The report and deck are drafted beside the runs, and go to the TA when he can
+look at them (T29).
+
+**Changed on Mon 16 Nov,** after a review of the whole design on 15 Nov. The final evaluation is about what
+we did, why, what we found and why it's surprising, not about the repo, so the list is now ordered by what
+gives the talk a finding. §3.2 has the story, §1 has seven new items (T32–T38) and what was cut for them,
+and `docs/decisions.md` (16 Nov) has the reasons.
 
 ---
 
 ## 0. How to work through the list
 
-1. `git pull --rebase origin main`, then `python tests/test_evaluate.py && python tests/test_data_torch.py`.
-2. Take the **first** row of §1 whose status is `todo` and whose Needs are all `done`.
+1. `git pull --rebase origin main`, then every test file in `tests/`.
+2. Take the **first** row of §1 whose status is exactly `todo` and whose Needs are all `done`.
+   - Rows marked `(B)` are on machine B's list (`docs/NEEL_TASKS.md`), and `later` rows wait until after
+     the evaluation. Machine A skips both, and doesn't edit the code files NEEL_TASKS rule 1 gives to
+     machine B.
    - **Kinds:**
      - `light`: coding, plus runs under ~30 min;
      - `chain`: a long CPU run (§0.2);
@@ -31,7 +41,10 @@ rehearsals Sat 28 – Mon 30 Nov; final evaluation on Tue 1 Dec (date confirmed 
      always fine.
    - **Items that edit one of those files,** so they wait until no chain is running: T02 (`evaluate.py`),
      T03b steps 2–3 (`data_torch.py`, `models.py`, `20_supervised.py`), T07 if M2b is built (`models.py`),
-     T09 (`data_torch.py`) and T11 (`20_supervised.py`). Everything else may be coded during a chain.
+     T09 (`data_torch.py`), T11 (`20_supervised.py`) and **T34 step 1** (`evaluate.py`: write and test
+     `block_accuracy` between chains, the rest of T34 may run beside one). T21's step 0 only calls
+     `paired_diff`. T32, T33 and T37 keep their code in their own scripts and `40_q3.py` and don't touch
+     `evaluate.py`. Everything else may be coded during a chain.
    - At most one chain and one downloader per laptop at a time (AGENTS rule 13). A downloader and a chain
      may run together.
    - **Only if both laptops are working at once:** set the row to `doing (A)` or `doing (B)`, then commit
@@ -53,7 +66,7 @@ rehearsals Sat 28 – Mon 30 Nov; final evaluation on Tue 1 Dec (date confirmed 
 - **Every commit is pushed straight away,** in this order:
   ```
   git pull --rebase origin main
-  python tests/test_evaluate.py && python tests/test_data_torch.py
+  for t in tests/test_*.py; do python $t || break; done     # every test file, five on 16 Nov
   git push origin main
   ```
   If the push fails, fix that before doing anything else.
@@ -86,7 +99,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 
 | # | Item | Kind | Needs | Est. | Status | Note |
 |---|---|---|---|---|---|---|
-| T00 | Send the TA the questions in §2 | human | — | 10 min | todo | |
+| T00 | Send the TA the questions in §2 | human | — | 10 min | doing | 16 Nov: Aakarsh is talking to him on WhatsApp; the chat export goes into decisions.md once he answers the latest message. Until then every item keeps its written default |
 | T01 | Fetch weather and race-control messages (2018–25), then the 2026 sessions | fetch | — | ~7 h in background | done | 12 Nov: all 369 sessions' weather, messages and results (2,400 calls, 100% with weather); 2026: 46 sessions, telemetry and extras all `ok` (one retry) (decisions 12 Nov) |
 | T02 | Macro-F1 in the evaluator, for every summary row | light | — | 1–2 h | done | C0 0.501, C1-LR 0.872, M1 0.930; single and pairs unchanged (11 Nov) |
 | T03 | The pace baseline explained: per-pair table, pace gap, two stronger pace baselines | light | T02 | 2 h | done | 11 Nov: `E01_pace.md`, F22; R single C0 pace3 0.540, pace_adj 0.538 (lap time 0.520); the facts reproduce, the gap IQR is 0.06–0.28 s (decisions 11 Nov) |
@@ -95,39 +108,55 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T04 | RNN encoders, bidirectional LSTM and GRU (M7): code, quick, pilot | light | — | 2 h | done | pilot R single: LSTM 0.928, GRU 0.941 (CNN 0.924) |
 | T05 | RNN tuning on fold 0 | chain | T04 | ~5 h | done | lr 2e-3, h 64 for both; `last` −3 pts; 12 Nov: the GRU is the main RNN (5-fold validation mean); the no-stem LSTM's 5 folds give R single 0.939 (stem-4 0.935, GRU 0.943), validation 0.943 against 0.942, at 3.8× the time (decisions 12 Nov) |
 | T06 | LSTM and GRU on unseen circuits; the Transformer without its 25-lap cap; T03b's two CNN runs | chain | T05, T03b | ~11 h | done | R single GRU 0.943, LSTM 0.935 (CNN 0.932, 3 seeds); uncapped M2 0.912 (capped 0.899); CNN + pace 0.937, + corner features 0.939; E05/E06 and Table 1 list every E04 row (11 Nov) |
-| T07 | The "right type of Transformer" | light (chain if built) | T00 answer, T06 | 1 h (+ ~5 h) | todo | |
+| T07 | The "right type of Transformer" | light (chain if built) | T00 answer, T06 | 1 h (+ ~5 h) | todo | waits for the TA's answer (T00). 16 Nov: nothing is built unless he names a type; the explanation slide goes into T28 either way |
 | T08 | Lap weather table, wet-clean laps, the condition label | light | T01 | 2–3 h | done | 12 Nov: 5,737 wet-clean wet laps (2,593 clean); 2019 GER, CAN 2024, GBR 2025 R go from 0 to 258 / 355 / 250; condition = compound; tertile edges 30.5 / 38.5 °C (decisions 12 Nov) |
-| T09 | Weather-stratified classifiers, routed by the known condition (E30) | light + chain | T08 | ~4 h | todo | |
-| T10 | Track-temperature strata for dry laps (E31) | chain | T09 | ~2 h | todo | feedback 3 said "rain etc."; dropped only if the TA says rain alone was meant |
+| T09 | Weather-stratified classifiers, routed by the known condition (E30) | light + chain | T08 | ~4 h | todo | code on main since 12 Nov (493fcf9, `scripts/72_wet.py`); the 15 Nov night chain never started. **The first chain on machine A:** `runs/chain_night.sh` (E30 and E25, pilots first) |
 | T11 | Q2: unseen circuit and future season (E16) | light + chain | — | ~1.5 h | done | 11–12 Nov: R single M1 0.871 on T2a against 0.953 for T1 on the same laps, C2 0.751 against 0.826 (15 pair-seasons); GRU 0.861 against 0.957 (12 Nov) |
 | T12 | Q3: first-time pairings, pair transfer, stayers (E17–E19) | light + chain | — | ~1 h | done | full run 11 Nov (M1 31 min); E17 R single M1 0.750 full / 0.658 car-agnostic, C2 0.694 / 0.664 (T1 bound 0.908); E18 RUS–ANT 0.191; E19 stayers 0.806 vs 0.854; macro-F1 added by `--rescore` (decisions 11 Nov) |
-| T13 | The 2026 lap table, the 2026 reset (E25), and VER–HAD | light + chain | T01, T12 | ~2.5 h | doing (A) | 12 Nov: 2026 lap table built (`data/processed/2026/`, 46 sessions, R01 778 clean laps); 2026 pace block in E01_pace.md and F22 (HAD–VER: gap +0.83 s, C0 0.653, C1-LR 0.762); E25 code ready, runs after E12 (decisions 12 Nov) |
+| T13 | The 2026 lap table, the 2026 reset (E25), and VER–HAD | light + chain | T01, T12 | ~2.5 h | doing (A) | 12 Nov: 2026 lap table built (`data/processed/2026/`, 46 sessions, R01 778 clean laps); 2026 pace block in E01_pace.md and F22 (HAD–VER: gap +0.83 s, C0 0.653, C1-LR 0.762); E25 code on main (7a8fbd8), still to run: it goes in T09's chain (decisions 12 Nov) |
 | T14 | Q5: masked-reconstruction pretraining (E11) | chain | — | ~5 h | done | 12 Nov: loss falls in every fold (0.44 → 0.34); R single M4 fine-tuned 0.915, probe 0.690 (CNN from scratch 0.932); pretraining doesn't help at full data |
 | T15 | Q5: learning curves (E12) | chain | T14 | ~7 h | done | 16 Nov: R single at k = 10 / 50 / all: C2 0.781 / 0.819 / 0.836, M1 0.844 / 0.920 / 0.930, M4 fine-tuned 0.776 / 0.879 / 0.915; no crossing: the CNN is above C2 at every k, and pretraining is below from scratch at every k; F7 (equal updates since the 12 Nov pilot; stopped 12 Nov night, resumed 15 Nov; decisions 16 Nov) |
-| T16 | Q4: integrated gradients and track maps (E20) | chain | — | ~2–3 h | doing (B) | spec: PLAN P9.1; on Neel's laptop, which has E03's checkpoints (`docs/NEEL_TASKS.md`, 12 Nov) |
-| T17 | Q4: single-zone accuracy, readable differences, agreement (E21, E22, F3); the zone-feature figure | light | T16 | 3–4 h | doing (A, B) | E21 done 12 Nov (median single-zone accuracy 0.716; readable differences table); F24 drawn; E22, F3 go to Neel's laptop after T16 (`docs/NEEL_TASKS.md`) |
+| T16 | Q4: integrated gradients and track maps (E20) | chain | — | ~2–3 h | done | 13 Nov, machine B: completeness 20 of 20 laps within 5% (largest 2.4%); the zone windows cover 64.8% of the lap and get 95.3% of \|IG\|; F11 (decisions 13 Nov). That comparison is too generous as it stands: T36 redoes it |
+| T17 | Q4: single-zone accuracy, readable differences, agreement (E21, E22, F3); the zone-feature figure | light | T16 | 3–4 h | done | E21 12 Nov (median single-zone accuracy 0.716; readable differences table); F24; E22 13 Nov, machine B: median Spearman ρ +0.184 (IQR −0.143 to +0.478), ρ > 0 in 900 of 1,396 cells; F12, F3 (decisions 12 and 13 Nov) |
 | T18 | Q8: consistency and the per-lap risk index (E29) | light | T01 | 4 h | done | 12 Nov: faster teammate not steadier (sd_lap 45 of 81 pair-seasons, p 0.37); higher C and risk (82 and 75 of ~90); track-limit validation fails (AUC 0.31: deleted laps are abandoned; at pace 0.50); line margin dropped; §3.3's deleted flag rarely fired (decisions 12 Nov) |
 | T19 | Q6: style drift (E27) | light | T12 | 3 h | done | 12 Nov: within a season drift +0.026 [+0.017, +0.035] (63 of 81, p < 0.001); across years retention 0.93 / 0.91 / 0.93 for k = 1–3; self − teammate profile correlation +0.12 (20 of 29, p = 0.061); (c)'s M5 view waits for T22 |
 | T20 | Q5: DTW nearest-neighbour probe (E15) | light | — | ~2 h | done | 12 Nov: speed 1-NN 0.611 at w = 0 falling to 0.562 at ±256 m (403 T2b rows); speed + throttle + brake 0.672 → 0.649; pilot 0.617 → 0.571 against v1's 0.572 → 0.549 (decisions) |
-| T21 | Q5: the five-axis comparison (E24 cost table + summary) | light | T06, T15, T16 | 2 h | todo | |
-| — | **Cut line.** T22–T24 only if T00–T21 are done by Thu 19 Nov. (E14 and E26, the PLAN's optional extras, were dropped on 20 Oct: decisions.md.) | | | | | |
-| T22 | Triplet style embedding (E13) | chain | — | ~3 h | doing (B) | spec: PLAN P7.3; taken early on Neel's laptop because it starts from E03's checkpoints (`docs/NEEL_TASKS.md`) |
-| T23 | Wet-race case studies | light | T09, T16, T18 | 4 h | todo | spec: PLAN P11.5 |
-| T24 | Team-ID CNN (E10 step 2) | chain | — | ~1.5 h | todo | spec: PLAN P5.5 step 2 |
+| T21 | Q5: the five-axis comparison (E24 cost table + summary), **with the models in tiers** | light | T06, T09, T13, T15, T16 | 2–3 h | todo | 16 Nov: the accuracy axis becomes tiers with paired intervals (§4 T21 step 0); its tier table can be built before T09 and T13 end, the weather and transfer cells are filled after |
+| — | **From the 15 Nov design review** (§3.2, decisions 16 Nov). In this order. On machine A the first one starts while T09's chain runs. There's no stop date: runs may go on until Sat 28 Nov. Rows marked (B) are machine B's (`docs/NEEL_TASKS.md`); machine A skips them. | | | | | |
+| T32 | Is it the driver or the seat? The seat placebo and the artefact ceiling (E32) | light | — | 3–4 h | todo | |
+| T33 | The portability ladder: E19, E16, E17, E25 as the share of signal kept; team-centred E16 and E17; F26 | light + chain | T13 | ~1.5 h + 2 h | todo | E16 `team_centred` runs on machine B (NEEL_TASKS B3); E17 `team_centred` and the figure here |
+| T34 | How many laps to identify a driver, and what makes a pair hard (E33) | light | — | 1–2 h | todo | from the prediction files on disk, no training |
+| T35 | Gear-only and speed + gear CNNs (E07 `gear`, `speed_gear`) | chain | — | ~2 h | todo (B) | spec: `docs/NEEL_TASKS.md` B4 |
+| T36 | E20's zone share compared fairly: one counting rule, and the input-deviation null | light | T16 | 30 min – 3 h | todo (B) | spec: `docs/NEEL_TASKS.md` B5; machine B has E03's checkpoints |
+| T37 | 2026 against 2018–25: are teammates harder to tell apart, and is it the car that clips? (E34) | light + chain | T13 | 3–4 h | todo | |
+| T38 | Full throttle clipped to 100, one CNN rerun (E07 `all_thrclip`) | chain | — | ~1 h | todo (B) | spec: `docs/NEEL_TASKS.md` B7; last on machine B's list |
+| — | **Cut line** (moved 16 Nov). Below it only once everything above is done or running, and there's still time before Sat 28 Nov. T22 ran early on machine B; T24 is on machine B's list. (E14 and E26, the PLAN's optional extras, were dropped on 20 Oct: decisions.md.) | | | | | |
+| T10 | Track-temperature strata for dry laps (E31) | chain | T09 | ~2 h | todo | code on main since 12 Nov (a2e5076). **Moved down on 16 Nov:** it runs after the review items, or straight after T09 if the TA says he wants it (T00); cut if he says rain alone was meant |
+| T22 | Triplet style embedding (E13) | chain | — | ~3 h | done | 13 Nov, machine B: R single 0.947 / pairs 0.988 against E03's 0.930 / 0.986, Q 0.887 against 0.861; knn10 R 0.664, Q 0.522; F9; prototypes in `results/tables/E13_prototypes.csv` (decisions 13 Nov) |
+| T23 | Wet-race case study (**one race**, since 16 Nov) | light | T09, T16, T18 | 1–2 h | todo | spec: PLAN P11.5, cut down to one example for the rain slide |
+| T24 | Team-ID CNN (E10 step 2) | chain | — | ~1.5 h | todo (B) | spec: PLAN P5.5 step 2; code on main since 12 Nov (3fed85d); runs on machine B (`docs/NEEL_TASKS.md` B6) |
 | — | **The final package** | | | | | |
-| T25 | Final seeds and the results tag | chain | T21 | ~15 h | doing (B) | spec: PLAN P10.1; E07 `stb` seeds 1–2 done 11 Nov (R single 0.844 / 0.864 / 0.846 for seeds 0–2); E03 has 3 seeds; 15 Nov: seeds 1–2 of E11, the GRU and E17 go to Neel's laptop on 15–16 Nov nights (`docs/NEEL_TASKS.md`), started before T21 because their code and settings are fixed; E30's seeds and the tag stay on machine A. Estimate raised from ~8 h: E11 took ~7 h a seed |
-| T26 | Final tables and figures | light | T25 | 4 h | todo | spec: PLAN P10.2 |
-| T27 | Final report | light | T26 | 2–3 days | todo | spec: PLAN P10.3 |
-| T28 | The final deck, built to explain itself | light | T26 | 2 days | todo | spec: PLAN P10.4 |
-| T29 | TA review of both drafts | human | T27, T28 | — | todo | by Wed 25 Nov |
+| T25 | Final seeds and the results tag | chain | T21 | ~6 h | doing (B) | spec: PLAN P10.1; E07 `stb` seeds 1–2 done 11 Nov (R single 0.844 / 0.864 / 0.846 for seeds 0–2); E03 has 3 seeds; **16 Nov: E11's seeds 1–2 are cut** (~14 h for a negative result, decisions 16 Nov); the GRU and E17 seeds are on machine B (`docs/NEEL_TASKS.md` B1, B2; nothing ran on 15 Nov night); E30's seeds, if time allows, and the tag stay on machine A |
+| T26 | Final tables and figures | light | T25 | 4 h | todo | spec: PLAN P10.2, plus F25–F29 from T32–T37 |
+| T27 | Final report | light | T26 | 2–3 days | todo | spec: PLAN P10.3; ordered by §3.2's four parts |
+| T28 | The final deck, built to explain itself | light | T26 | 2 days | todo | spec: PLAN P10.4; ordered by §3.2's four parts; drafted beside the runs, with the numbers filled in as they land |
+| T29 | TA review of both drafts | human | T27, T28 | — | todo | was "by Wed 25 Nov"; with runs going on until 28 Nov, send what exists when he can look at it |
 | T30 | Rehearsals and viva notes | human | T29 | 2–3 sessions | todo | |
 | T31 | Repo cleanup and the chat history | light | T30 | 2 h | todo | spec: PLAN P10.5 |
+| — | **Not before 1 Dec** (for the paper, and for the GPU request to the professor; §6) | | | | | |
+| T39 | Which habits pay: per-corner time difference between teammates against their driver actions | light | T36 | 8–12 h | later | |
+| T40 | Unseen-driver enrolment: profile a driver the model never trained on from k laps | chain (GPU) | T22 | — | later | |
 
 ---
 
 ## 2. Questions for the TA (T00)
 
 Send these together, in one message. Defaults until he answers are in brackets.
+
+**16 Nov:** the conversation is going on over WhatsApp. Aakarsh adds the chat export once the TA has
+answered the latest message, and the answers go into `docs/decisions.md`. Three items turn on them: T07
+(build another Transformer or not), T10 (temperature strata wanted or not) and T28 (length of the talk,
+report, video). Until then each keeps its default.
 
 1. **RNN.** Which recurrent network did you and the professor mean: LSTM, GRU, or both? Is a
    bidirectional one fine? And should it read the 1024 points of one lap (our plan, with a small strided
@@ -156,8 +185,8 @@ Send these together, in one message. Defaults until he answers are in brackets.
 |---|---|---|
 | 1 | Try an RNN, a modern model that suits this kind of data (one or two specific types, to be confirmed with the TA) | T04, T05, T06, T25 (seeds) |
 | 2 | The 52% lap-time baseline doesn't make sense as shown. Use an F1 score, and show the pairs where the lap-time classifier does work (e.g. a Verstappen–Hadjar type pair) | T02, T03, T13 (VER–HAD 2026), T28 |
-| 3 | Think through weather properly. Train classifiers separately per condition (rain etc.). The condition is known at test time, so a rain lap goes to the rain classifier | T01, T08, T09, T10 |
-| 3b | Make sure we use the right type of Transformer | T06 (uncapped rerun), T07 |
+| 3 | Think through weather properly. Train classifiers separately per condition (rain etc.). The condition is known at test time, so a rain lap goes to the rain classifier | T01, T08, T09 (still to run: the first chain), T10 (below the cut line since 16 Nov, unless the TA asks) |
+| 3b | Make sure we use the right type of Transformer | T06 (uncapped rerun), T07 (waits for the TA) |
 | — | (ours) The controls figure (V4) and table had blank cells: experiments that were never run | T03b, T06 |
 | — | (ours) The braking-zone features should have been on the slides | T17 (zone-feature figure F24), T28 |
 | — | (ours) We needed a whiteboard to explain things: the deck should explain itself | T28, T30 |
@@ -180,6 +209,39 @@ hypothesis's threshold, as written then, is scored in T21's scorecard.
 | Q7 | Do long-term teammates converge? | E28 measures 1–2, F15 | — (T03c added measure 3, M1, on 11 Nov) |
 | Q8 | Is the faster teammate the more consistent one; how much risk per lap? | — | T18 (E29, validated with T01's race-control messages) |
 | Q9 | Is style more or less distinctive in the rain? | — | T01, T08, T09 (E30), T10 (E31), T23 (wet case studies, below the cut) |
+
+### 3.2 The story for 1 Dec, from the 15 Nov review
+
+The review's verdict: the design holds (teammate control, one evaluator, folds by circuit, the pace
+baseline, the controls), but the talk was built around our least surprising number. "A CNN gets 93%" is
+saturated, since every deep model lands between 0.90 and 0.95. The interesting results sit around it,
+spread over nine questions. So the talk, the report and the remaining work follow four parts.
+
+| Part | The sentence | What it stands on | Still to do |
+|---|---|---|---|
+| 1. Can you tell teammates apart? | Lap time is a coin flip (0.52). One lap of telemetry gives 0.93 to 0.95 at a circuit the model never saw. And it isn't pace | E01–E04, T03's pace breakdown (F22) | T34: laps-to-identify, and pair difficulty against the pace gap |
+| 2. Is it really the driver? | Not the car, the seat, the sensors or the traffic | E05, E06 (clean air, qualifying), E07, E10; where it lives: E08, E20–E22 | T32 (seat placebo, artefact ceiling), T35 (gear-only), T36 (fair zone share), T38 (throttle clip), T24 (team-ID CNN) |
+| 3. How portable is it? | Partly: most of it survives a season, less of it survives a new teammate | E16, E17, E18, E19, E27 | T13 (E25), T33 (the ladder, team-centred input), T09 (rain), T37 (2026) |
+| 4. Which approach? | Tiers, not a ladder; what each costs; the honest negatives | E04, E11, E12, E13, E15 | T21 (tiers, cost, scorecard), B1's GRU seeds |
+
+**Rules that come with it.**
+- **Tiers, not a ladder.** Models whose paired interval against each other includes 0 are one tier. At seed
+  0 the GRU, the triplet embedding and the team-centred CNN look like one tier above the CNN and the LSTM,
+  with the Transformer and Inception below. T21 measures that properly.
+- **Don't say "car-bound".** Our own results disagree about what limits portability. In E18 a classifier
+  survives a move to a new team (0.739, 25 drivers) better than a new teammate in the same team (0.605,
+  31 drivers), so the signal is a difference between two people. Say "partly portable", and show E18's split as the car-against-teammate test.
+- **2022 and 2026 measure different things.** E27 asks whether an old classifier still works across the
+  2021–22 rule change. T37 asks how separable teammates are *within* a season. Both can be true.
+- **The 65% → 95% attribution sentence isn't used** until T36 has redone it.
+- **Backup slides, not the main line:** Q7 (convergence: a null), Q8 (the risk index failed its own
+  validation), E09 (eigen-zones, 0.66), the wet case study beyond one example, the DTW sweep.
+- **One honest line each** for the negatives: pretraining doesn't help at any k (E11, E12), DTW is weak
+  (E15), the Transformer is below the CNN even uncapped (E04).
+- **The review's own numbers are scratch.** They came from read-only scripts outside the pipeline (on
+  machine A, in `../review_pilots_2026-11-15/`, with `REVIEW.md`). They're the reason an item exists.
+  None goes on a slide or into a Note here until the item has produced it through `f1style.evaluate`
+  (AGENTS rule 11).
 
 ---
 
@@ -536,7 +598,8 @@ accuracy as before the edit.
    - tune lr ∈ {2.5e-4, 5e-4} on fold-0 validation;
    - run 5 folds at seed 0, uncapped if an epoch takes ≤ 6 min, otherwise capped, and say so.
 3. **If he says ours is fine,** write that in decisions.md and mark the item done.
-4. **If there's no answer by the time T21 is done,** don't build anything speculative. The likeliest
+4. **If there's no answer by the time T21 is done,** don't build anything speculative (confirmed by the
+   15 Nov review: no PatchTST unless the TA names it). The likeliest
    alternative, PatchTST's channel-independent patches, runs each of the 10 channels through the encoder
    separately: ~10× M2's cost, ~8–10 h for 5 folds. Present the explanation slide instead.
 
@@ -657,8 +720,11 @@ condition. Fine-tuning as a prior towards the dry model. Why routing on a known 
 
 ### T10. Track-temperature strata for dry laps (E31) (chain, ~2 h)
 - Feedback point 3 said "per condition (rain etc.)". Rain is T09; track temperature is the other
-  condition that changes how a car behaves and is known at test time. Drop T10 only if the TA says rain
-  alone was meant.
+  condition that changes how a car behaves and is known at test time.
+- **16 Nov: moved below the cut line.** The review would drop it, because rain answers the feedback and
+  the hours are worth more on T32–T37. We keep the code and wait for the TA (question 4): if he wants
+  temperature strata, it runs straight after T09 (`72_wet.py --exp E31`, pilot first, ~2 h); if he says
+  rain alone was meant, it's cut; with no answer, it runs when the laptop is idle, any time up to 28 Nov.
 - Dry laps only. The strata are the session-median track-temperature tertiles from T08.
 - Arms:
   - `dry` (from E30);
@@ -755,6 +821,15 @@ agreement between learned and hand-built corner importance`.
 **Commit + push:** `Add 4.5 Euclidean and DTW nearest-neighbour baselines with window sweep`.
 
 ### T21. Q5: the five-axis comparison (light)
+0. **The tier table (added 16 Nov; needs nothing that isn't on disk, except the GRU's seeds from machine B).**
+   - For every T1 model against the CNN, and for each pair of neighbours in the ranking:
+     `evaluate.paired_diff` on R single (the same circuits drawn for both, so the CI is for the
+     difference).
+   - The noise floor is the spread of the CNN's three seeds (0.930 / 0.933 / 0.933), and the GRU's once
+     its seeds 1–2 exist.
+   - Two models are in one tier when their paired CI includes 0, or the difference is inside the seed
+     spread. Write the tiers in `results/tables/tiers.md`, with the differences and CIs.
+   - Table 1 and the deck then show tiers. A ranking by third decimal isn't shown anywhere.
 1. **E24 cost table:** params, s/epoch, total training time and ms/lap for every model, the RNNs and the
    uncapped M2 included.
 2. **One summary table, "classical or modern?":**
@@ -765,6 +840,10 @@ agreement between learned and hand-built corner importance`.
    - weather robustness (E30);
    - cost (E24).
    - One line per axis says which branch wins, and by how much.
+   - Data efficiency is already known (T15): the curves don't cross, the CNN is above C2 from 10 laps a
+     driver-season, and pretraining is below from scratch at every k.
+   - The negatives get one line each, stated plainly: pretraining (E11, E12; one seed, seeds 1–2 cut), DTW
+     (E15), the Transformer (E04).
 3. **The hypothesis scorecard,** `results/tables/hypotheses.md`: one row for each hypothesis in
    `research_questions.pdf` (H1, H1′, H2, H3, H3′, H4, H5) and each PLAN §3.9 target, with the threshold
    as written on 8 Oct, the measured number with its CI, the verdict (met, partly, not met, not run) and
@@ -774,35 +853,223 @@ agreement between learned and hand-built corner importance`.
 
 **Commit + push:** `Add 5.9 the five-axis comparison of the two branches`.
 
+### The review items, T32–T38 (added 16 Nov)
+They come from the 15 Nov review (§3.2). Three rules hold for all of them.
+- **The setup is fixed before the first number.** Each item writes its definitions (which laps, which
+  pairs, which classifier, how it's scored) in decisions.md before it runs on full data, as E30 did on 12
+  Nov. The review's scripts are on machine A in `../review_pilots_2026-11-15/` (outside the repo). Read
+  them for the method, then write the item's code the usual way: they're scratch code with scratch paths.
+- **Scratch numbers are only motivation.** Where an item quotes one, it says "scratch". The item's own
+  run decides, and it's reported whichever way it comes out (AGENTS rule 14).
+- **No stop date.** The review wanted new experiments to stop on Thu 19 Nov. We don't: runs may go on
+  until Sat 28 Nov (Aakarsh, 16 Nov). The order still matters, because whatever is last is what gets left
+  out if time runs short, and anything left out gets a line in decisions.md.
+
+New code on machine A goes in new files (`scripts/74_seat.py`, `scripts/75_identify.py`,
+`scripts/76_season.py`) and `scripts/40_q3.py`. Only T34 adds to `f1style/evaluate.py` (one function, and
+only when no chain is running, §0). It all stays out of the files NEEL_TASKS rule 1 gives to machine B.
+
+### T32. Is it the driver or the seat? The seat placebo and the artefact ceiling (E32) (light, 3–4 h)
+**Why.** Every result rests on one step: "same team, so the difference is the driver". We never tested it
+against "it's that physical car, or that side of the garage". Each driver has his own chassis, engine
+allocation and sensors, and the two could differ by a constant the model learns. This is the control for
+that, and it's the second part of the talk.
+
+**(a) The seat placebo.** Classical, no training of deep models.
+- A *seat pair* is two drivers D1 and D2 who drove the same seat in one team-year, one after the other,
+  and never raced each other in it (mid-season replacements and swaps: Gasly/Albon 2019, the 2023
+  AlphaTauri seat, Lawson/Ricciardo 2024, Colapinto/Sargeant 2024, Colapinto/Doohan 2025). T is the
+  teammate who stayed through both periods.
+- **Real:** tell D1's laps from D2's. **Placebo:** tell T's laps during D1's races from T's laps during
+  D2's races. Same classifier for both: E01's C1-LR on the session-centred `STYLE` features, clean R laps,
+  leave-one-circuit-out.
+- The placebo measures everything that isn't the driver: the car developing over the season, different
+  circuits, weather. The gap, real minus placebo, is what the driver adds within one seat.
+- Each circuit holds only one class, so this isn't the T1 protocol and its numbers aren't comparable with
+  E01's. Say so in the table.
+- Report every seat pair, not only the mean, and count the independent seats (the three 2023 AlphaTauri
+  pairs share one stayer). Scratch: real about 0.83, placebo about 0.59, the 2023 AlphaTauri seat much
+  weaker than the rest. If a seat's gap is small, it's shown as the weak case.
+- F25: one row per seat pair, real and placebo side by side.
+
+**(b) The artefact ceiling.** How far does a classifier get on things that aren't driving?
+- Lap-level features that are sensor or calibration, measured on the 1024-point grid: the share of
+  full-throttle points (≥ 95) that read exactly 100, the mean of the full-throttle plateau, RPM / speed in
+  top gear, the lap's length against the session's median (speed-sensor scale), and the lap's shift along
+  the track against the session-mean speed trace.
+- C1-LR on these alone, under E01's protocol and on E01's scored laps, so the row goes through
+  `summarise` like any other and into the controls table and V4 as "sensor artefacts only".
+- The share of low-throttle points reading exactly 0 is left out of the main row and reported beside it:
+  on the scratch check it followed the driver when he changed team, so it's pedal behaviour.
+- One more number: the Spearman correlation, over pair-seasons, between the CNN's accuracy (E03) and the
+  pair's difference in the full-throttle share. Near 0 means the CNN isn't reading it.
+- Scratch: about 0.61 for the artefacts together, against 0.87 for C1-LR and 0.93 for the CNN. Machine B's
+  T38 is the other half (clip the throttle, rerun the CNN).
+
+**Done when.** `results/tables/E32.md` has the per-seat table with the gap, and the artefact row is in
+`summary.csv`; decisions.md has the setup (written first) and the numbers; F25 exists.
+
+**Commits + push:** `Add the seat placebo: same seat, different driver (E32)`, then `Add the sensor-artefact
+ceiling to the controls (E32)`.
+
+**Explain:** what a placebo test is, and why the stayer teammate is the right placebo. Why one class per
+circuit makes these numbers optimistic for both arms alike.
+
+### T33. The portability ladder (light + chain, ~1.5 h of runs + 2 h)
+**Why.** Q2 and Q3 were written as "does it transfer, yes or no", and the answers (0.871 against 0.953,
+0.750 against 0.908) read as disappointments. Put on one scale they're the main finding of part 3: how
+much of the fingerprint survives each kind of change.
+
+**Steps.**
+1. **One table,** `results/tables/portability.md`, one row per rung. Every rung is compared with the
+   normal T1 model on *the same laps*, and the scale is the share of the above-chance signal kept,
+   (score − 0.5) / (T1 on the same laps − 0.5):
+   - next season, classical, stayers (E19, against its T1 bound);
+   - future season, CNN (E16 `all` against `all_t1`);
+   - first-time pairing, CNN (E17 against its T1 bound);
+   - new regulations, 2026 (E25, from T13).
+   - Each share gets a circuit-bootstrap CI (`evaluate.paired_diff` draws the same circuits for both
+     sides).
+2. **The team-centred input on the same rungs.** E17's "car-agnostic" variant dropped gear and RPM and
+   lost accuracy, so it removed the wrong thing. The team-centred input removes what the two cars share.
+   - E16 `team_centred`: machine B (NEEL_TASKS B3).
+   - E17 `team_centred`: here. A third entry in `40_q3.py`'s `VARIANTS` (all five channels,
+     `centring="team"`), M1 only, the same fixed epochs.
+     - **Add a `--variant` option first.** E17 loops over every entry of `VARIANTS`, so without it the run
+       would retrain `full` and `car_agnostic` at seed 0 and overwrite their files. Run only
+       `--variant team_centred`, and check afterwards that the seed-0 `full` and `car_agnostic` rows in
+       `summary.csv` are unchanged.
+     - Do this while no E25 run is going (it's the same script), and tell machine B through a push before
+       it starts B2 if possible: B2's seed runs take every variant the script has at that moment.
+     - `--quick`, pilot, then the full run (~15 min).
+   - No prediction for which input keeps more.
+3. **E18's split, next to the ladder.** It's already in `results/tables/E18.md`: a pair classifier carried
+   to the next season scores 0.739 when the driver moved team (25 drivers), 0.605 when he got a new
+   teammate in the same team (31), and 0.884 with the same teammate (66, the control). A new teammate
+   hurts more than a new car. That's the reason the slide says "partly portable" and not "car-bound".
+   Add a CI for the difference between the first two groups (bootstrap over drivers).
+4. F26: the ladder, one bar per rung with its CI, full input and team-centred side by side.
+
+**Done when.** `portability.md` and F26 exist with all four rungs (E25's cell says "not run" if T13
+hasn't finished); E17 `team_centred` is in `summary.csv`.
+
+**Commits + push:** `Add the team-centred CNN to 8.2's first-time pairings (E17)`, then `Add the portability
+ladder across seasons, pairings and regulations`.
+
+### T34. How many laps to identify a driver, and what makes a pair hard (E33) (light, 1–2 h)
+**Why.** Two findings for part 1 that cost no training, only the prediction files on disk.
+- **Laps-to-identify.** If each lap were an independent noisy vote, averaging 10 laps would push accuracy
+  to nearly 1. On the scratch check it barely moves (the CNN at about 0.93 for one lap and 0.95 for ten).
+  That would mean the errors belong to particular pairs, not to unlucky laps.
+- **It isn't pace.** If the model were reading pace, pairs with a big pace gap would be the easy ones and
+  slow laps would be the hard ones. On the scratch check neither is true.
+
+**Steps.**
+1. `evaluate.block_accuracy(P, n)`: within each (team-session, driver), take consecutive scored laps in
+   blocks of n, average `s` over the block, and score the block as one lap. Macro mean over pair-seasons
+   and the circuit bootstrap, exactly as `summarise`. Incomplete blocks are dropped.
+   - Test: n = 1 equals the `single` row to 1e-12.
+2. n ∈ {1, 2, 3, 5, 10, 20}, R laps, for C0, C1-LR, the CNN (three seeds) and the GRU.
+   `results/tables/E33.md`, and F27 (accuracy against n, log axis, one line per model).
+3. Pair difficulty, per pair-season, for the CNN:
+   - Spearman correlation between its accuracy and the pair's |median pace gap| (the gap is already in
+     `E01_pace.md`), next to C0's 0.71 from T03;
+   - its error rate by lap-pace decile within a driver's race (is a slow lap harder to identify?);
+   - the ten hardest pair-seasons, by name.
+   - F28: accuracy against |pace gap|, C0 and the CNN in one panel.
+
+**Done when.** `E33.md`, F27 and F28 exist, and the entry says in one sentence each whether averaging
+saturates and whether difficulty follows pace.
+
+**Commit + push:** `Add laps-to-identify and pair difficulty from the prediction files (E33)`.
+
+**Explain:** why independent errors would average away (the binomial argument), and what it means that
+they don't.
+
+### T35. Gear-only and speed + gear CNNs (chain, ~2 h; machine B, NEEL_TASKS B4)
+E07's gear + RPM CNN scores 0.923, and those look like the car's channels. Two more inputs show whether
+it's the speed trace plus *when the driver shifts*. Spec and the reading rule: `docs/NEEL_TASKS.md` B4.
+
+### T36. E20's zone share, compared fairly (light; machine B, NEEL_TASKS B5)
+"64.8% of the lap gets 95.3% of the attribution" compares two numbers that may not be counted the same
+way, and has no null for where laps differ from the mean anyway. Spec: `docs/NEEL_TASKS.md` B5. Until it's
+done, the sentence isn't used (§3.2).
+
+### T37. 2026 against 2018–25 (E34) (light + chain, 3–4 h)
+**Why.** The 2026 cars are new in every way that matters here (active aero, a much larger electric
+share, energy that runs out on the straights). Nobody has measured what that did to how different
+teammates look, the data are on disk (T13) and they grow with every round. It closes part 3, and it's
+the question a team would ask.
+
+**Steps.**
+1. **Teammate separability by season, one protocol for all nine seasons.** T13 step 3 already runs
+   C1-LR within 2026, leave-one-circuit-out. Run the same thing within each of 2018–2025, with the lap
+   budget matched to 2026: only the rounds up to the number 2026 has had, and each driver subsampled to
+   2026's median lap count (seed 0).
+   - `scripts/76_season.py`; one accuracy per season with its standard error over pairs; F29.
+   - Scratch: 2026 is the lowest of the nine, but only a little over one standard error below the next
+     lowest. So the wording is fixed now: "lowest of nine seasons" needs the gap to be outside two
+     standard errors, otherwise the slide says "no clear change yet".
+2. **The pairs that exist in both 2025 and 2026:** their within-season accuracy in each year, side by
+   side. The same two people in an old car and a new one.
+3. **Is it the car that clips?** Clipping is the car slowing at full throttle, off the brakes, late on a
+   straight.
+   - Define it on the whole field before any teammate comparison, as the review did: speed smoothed over
+     ~100 m, a point counts if the speed falls while the throttle is ≥ 98 and the brake is off, away from
+     the edges of the full-throttle stretch. Fix the threshold on 2025, where it should almost never fire.
+   - Report the share of full-throttle distance that is clipped, 2025 against 2026, at the circuits both
+     seasons raced, for races and qualifying.
+   - Then the teammate test: clipping features alone as a C1-LR input within 2026. Scratch: at chance.
+     That would be "the car clips, not the driver".
+4. **The CNN within 2026,** after steps 1–3: 5 folds over the 2026 circuits, same
+   recipe as E03, to check the classical drop isn't a feature problem.
+5. Say in the entry how this sits with E27 (retention across the 2021–22 change was high): E27 tests
+   whether an old classifier still works, this tests how separable teammates are inside one season.
+
+**Done when.** F29 and `results/tables/E34.md` exist, with the 2025/2026 pair table and the clipping
+shares; the entry states the result at the strength the rule in step 1 allows.
+
+**Commits + push:** `Add teammate separability by season under one protocol (E34)`, then `Add 2026
+clipping: field-wide share and the teammate test (E34)`.
+
+### T38. Full throttle clipped to 100 (chain, ~1 h; machine B, NEEL_TASKS B7)
+The other half of T32(b): remove the throttle calibration difference from the input and rerun the CNN.
+Spec: `docs/NEEL_TASKS.md` B7. Last on machine B's list.
+
 ### Cut line
-T22–T24 are done only if T00–T21 are done by Thu 19 Nov. Otherwise they're cut in this order: T24, T22,
-T23. The mid-eval deck promised to cut the triplet embedding first, then the wet case studies. Every cut
-goes in decisions.md, and in the report's limitations.
+*Moved on 16 Nov.* T22 ran early on machine B and T24 is on its list, so what sits below the line now is
+T10 (E31) and T23 (one wet case study). They come after T09, T13, T21 and T32–T37, with Sat 28 Nov as the
+last day for any run. Every cut goes in decisions.md, and in the report's limitations.
+
+Already cut on 16 Nov: E11's seeds 1–2, any second Transformer the TA doesn't ask for, and all but one wet
+case study.
 
 ### T22. Triplet style embedding (E13) (chain, ~3 h)
 - Spec: PLAN P7.3, unchanged.
 
 **Commit + push:** `Add 7.3 triplet style embedding with teammate hard negatives`.
 
-### T23. Wet-race case studies (light)
+### T23. Wet-race case study (light)
 - Spec: PLAN P11.5, now built on T08's wet-clean laps, E30's models, E29's risk parts and E20's track maps.
+- **One race only (16 Nov).** Pick the race with the most wet-clean laps for a pair the audience knows,
+  before looking at how the models do on it. It is the picture on the rain slide, next to E30's number.
 
-**Commit + push:** `Add 11.5 wet-race case studies`.
+**Commit + push:** `Add 11.5 a wet-race case study`.
 
-### T24. Team-ID CNN (E10 step 2) (chain, ~1.5 h)
+### T24. Team-ID CNN (E10 step 2) (chain, ~1.5 h; machine B, NEEL_TASKS B6)
 - Spec: PLAN P5.5 step 2. Write its files under their own experiment ID (E10b), so `summarise_nway` keeps
   reading E10 as driver heads only (decisions 28 Oct).
 
 **Commit + push:** `Add 5.5 team-ID CNN for the car-confound test`.
 
-### T25. Final seeds and the results tag (chain, ~8 h)
+### T25. Final seeds and the results tag (chain, ~6 h)
 - Spec: PLAN P10.1, with this list of seeds {1, 2}:
-  - the main RNN (E04, from T05);
-  - E07 `stb` (E07 `all` is E03, which already has 3 seeds). Already queued in `runs/chain_t05_t06.sh`;
-    check its rows are there before rerunning;
-  - E11 probe and fine-tune;
-  - E17 M1, both variants;
-  - E30 M1 `pooled`, `dry` and the chosen wet arm, if time allows.
+  - the main RNN, the GRU (E04, from T05): machine B (NEEL_TASKS B1);
+  - E07 `stb` (E07 `all` is E03, which already has 3 seeds): done 11 Nov;
+  - ~~E11 probe and fine-tune~~: **cut on 16 Nov.** About 7 h a seed to confirm a negative result that E11
+    and all six k of E12 already agree on. The report says "one seed" next to it;
+  - E17 M1, both variants: machine B (NEEL_TASKS B2);
+  - E30 M1 `pooled`, `dry` and the chosen wet arm, if time allows: machine A, after T37.
 - From a clean, pushed tree. Then tag and push the tag: `git tag v1.0-results && git push origin v1.0-results`.
 
 **Commit + push:** `Run 10.1 final seeds for the never-cut deep experiments`.
@@ -810,6 +1077,11 @@ goes in decisions.md, and in the report's limitations.
 ### T26. Final tables and figures (light)
 - Spec: PLAN P10.2. Every figure F1–F24 and every table is rebuilt from `results/` only, including the new
   F22 (pace), F23 (weather) and F24 (zone features).
+- New on 16 Nov, each drawn by its item's own script: F25 (seat placebo, T32), F26 (the portability
+  ladder, T33), F27 (laps-to-identify, T34), F28 (pair difficulty against the pace gap, T34), F29 (teammate
+  separability by season, T37). `tiers.md` (T21) replaces the ranking in Table 1.
+- Slide versions follow §3.2's four parts. V11 (drift and convergence) and V12 (risk) are built only as
+  backup slides.
 - The slide versions too, from `docs/VISUALS.md` §2: V7 (the trap), V8 (track maps), V9 (only if T22
   ran), V10 (Q3 and 2026), V11 (drift and convergence), V12 (risk), V13 (the rain, only if T23 ran), V14
   (learning curves). Rebuild the mid-eval V3, V4 and V6 with the new rows: the RNNs, the uncapped M2,
@@ -819,7 +1091,11 @@ goes in decisions.md, and in the report's limitations.
 
 ### T27. Final report (light, 2–3 days of writing)
 - Spec: PLAN P10.3 and §9.2. Start from `report/midterm/report.md`, which was written in the final
-  report's section order for this purpose. Add:
+  report's section order for this purpose.
+- **Results are ordered by §3.2's four parts** (16 Nov), not by Q1–Q9. The nine questions and the
+  scorecard stay, as the table that maps each question to its part and its verdict. Q7, Q8 and E09 get a
+  short paragraph each, under "what didn't work or didn't show".
+- Add:
   - the hypothesis scorecard (T21) in the results section;
   - the RNN;
   - balanced accuracy and F1 side by side;
@@ -842,7 +1118,12 @@ and the TA both follow F1, so F1 examples (VER–TSU, LEC–SAI at Montréal) ca
 - Speaker notes carry the script and the likely questions with short answers.
 - Every number comes from `summary.csv` / `tables.md`.
 
-**Slides that have to exist, each with its own diagram:**
+**Structure (16 Nov, §3.2).** The talk is the four parts, in order, 3–4 slides each: can you tell teammates
+apart; is it really the driver; how portable is it; which approach. Every result slide's title is one
+finding. If a slide's finding can't be said in one sentence, it's a backup slide.
+
+**Slides that have to exist, each with its own diagram** (they're the explanations the mid-eval lacked, and
+they sit inside the part that needs them):
 1. **What a same-lap pair is.** LEC's lap 51 and SAI's lap 51 at Montréal 2023 go into the model. It
    gives s(LEC lap) and s(SAI lap), and the pair is right if s(LEC lap) > s(SAI lap). In qualifying the
    key is the k-th clean lap (`push_k`). It's a two-way forced choice under the same conditions, which is
@@ -861,12 +1142,21 @@ and the TA both follow F1, so F1 examples (VER–TSU, LEC–SAI at Montréal) ca
 7. **Weather routing:** lap → condition known from tyres and weather → dry or wet classifier, then
    E30's result.
 8. **Folds by circuit** (the mid-eval diagram, reused).
-9. **Results:** T1 table with F1; controls; RNN against CNN against Transformer; Q2, Q3, Q4 (track maps),
-   Q5 (the five axes), Q6–Q9. The figures are T26's V-versions, on the slides `docs/VISUALS.md` §2 assigns.
+9. **Results, by part:**
+   - *Part 1:* lap time against telemetry (with F1), F22, F27 (laps-to-identify), F28 (it isn't pace).
+   - *Part 2:* the controls (V4, with the artefact-ceiling row), F25 (the seat placebo, weak seat
+     included), gear-only against speed + gear, the track maps with T36's fair zone share, the team-ID CNN
+     as the trap (V7).
+   - *Part 3:* F26 (the ladder) with E18's car-against-teammate split, the rain (F23 and one case), 2026
+     (F29).
+   - *Part 4:* the tiers, the cost table, the learning curves (F7), one line per negative.
+   - The figures are T26's V-versions. Where `docs/VISUALS.md` §2 assigns a visual to a slide that is now
+     a backup, the visual moves with it.
 10. **What we predicted on 8 Oct, and what we found:** T21's hypothesis scorecard, one line per
-    hypothesis.
+    hypothesis. It closes the talk if the time allows, and is the first backup slide otherwise.
 
 **Backup slides:**
+- Q7 (convergence), Q8 (consistency and the risk index), E09 (eigen-zones), the DTW sweep, E31 if it ran;
 - one per method's theory (LR, LDA, SVM, RF, PCA, CNN, LSTM, GRU, attention, IG, the bootstrap, the
   permutation test);
 - one per likely question from the mid-eval.
@@ -884,7 +1174,7 @@ Every moment where one of us reached for a pen becomes a slide or a backup.
 
 **Commit + push** (the PDF in `report/slides/`): `Add 10.4 final slides`.
 
-### T29. TA review of both drafts (human, by Wed 25 Nov)
+### T29. TA review of both drafts (human)
 - Send the report and deck drafts to Sai Aditya, with any open questions.
 - Write his feedback in decisions.md, then fix the drafts (commit + push after each fix).
 
@@ -904,11 +1194,35 @@ Every moment where one of us reached for a pen becomes a slide or a backup.
 
 **Commit + push:** `Finalise README, reproduction steps and AI usage record`.
 
+### T39. Which habits pay (later; for the paper)
+- Per corner, regress the time difference between two teammates on the differences in what they do
+  there: brake onset, throttle pick-up, coasting, downshift timing (the zone features of Appendix C2).
+  It turns "what identifies a driver" into what an engineer wants, what each habit is worth in time.
+- The outcome is measurable: per-corner time differences agree between odd and even laps (scratch, median
+  ρ about 0.84). The regression itself was never tried. A first look at "is the style signal where the
+  time is gained" found no relation, but it didn't match laps for tyre age or fuel.
+- Needs laps matched on tyre and fuel, and inference clustered by pair. 8–12 h, so it doesn't fit before
+  1 Dec. It needs T36's corrected attribution if attribution is one of the regressors.
+- Tyre degradation was the other candidate and is ruled out: the degradation difference between
+  teammates isn't a stable trait (scratch split-half ρ about 0.10), so there's nothing for style to
+  predict.
+
+### T40. Unseen-driver enrolment (later; the GPU request)
+- Hold whole drivers out of training, enrol each from k laps at one race using E13's prototypes, and
+  test at other circuits. It shows whether the model learned a general space of styles or memorised
+  about 50 drivers. E12 (the CNN is nearly flat from 50 laps a driver-season) suggests it could work.
+- It retrains the embedding once per held-out group of drivers, which is too much for the laptops. This
+  is what we'd ask the professor's GPUs for: "can we profile a driver the model has never seen from one
+  session of laps?"
+- Not started before 1 Dec. It goes on the last slide as the next step.
+
 ---
 
 ## 5. Compute
 
-About **60 h of CPU** in all.
+About **60 h of CPU** in all on the 9 Nov list. On 16 Nov, about 24 h of runs are left: 11 h on machine
+A and up to 13 h on machine B (the lower table), plus ~6 h if E30 gets its seeds. E11's two seeds (~14 h)
+are gone from it.
 
 | item | what runs | estimate |
 |---|---|---|
@@ -925,7 +1239,44 @@ About **60 h of CPU** in all.
 | T16 | IG over ~126k laps (+1 h if E03 is retrained) | ~2–3 h |
 | T25 | final seeds | ~8 h |
 
+**Still to run on 16 Nov:**
+
+| item | laptop | what runs | estimate |
+|---|---|---|---|
+| T09, T13 | A | E30 and E25, pilots then full runs, one chain | ~6 h |
+| T33 | A | E17 `team_centred` | ~0.5 h |
+| T32, T34, T37 | A | classical fits and prediction-file passes; the CNN within 2026 if there's time | ~2–3 h |
+| T10 | A | E31, only under the cut-line rule | ~2 h |
+| T25 | B | GRU seeds 1–2, E17 seeds 1–2 | ~4 h |
+| T33 | B | E16 `team_centred` | ~1.5 h |
+| T35 | B | two CNN inputs, 5 folds each | ~2 h |
+| T36 | B | IG again, only if the per-point maps weren't kept | 0–3 h |
+| T24 | B | E10b, pilot and 5 folds | ~1.5 h |
+| T38 | B | one CNN input, 5 folds | ~1 h |
+| T25 | A | E30's seeds, if time allows | ~6 h |
+
 - On one laptop, that means it runs something almost every night and most days. Start the next chain the
   moment one ends, and write the next item's code while a chain runs (§0, step 2).
 - Any laptop can run any chain. If Neel's laptop is free, give it whole chains, e.g. T14 + T15 or T12,
   and push the results from there.
+
+---
+
+## 6. After the evaluation: the paper and the GPU request
+
+The professor mentioned a short paper if there's enough that's new. Nothing here is worked on before 1 Dec
+except reading.
+- **What looks open** (from a quick search on 15 Nov, about 20 pages deep, so "not found" only means not
+  found quickly): the teammate-controlled, unseen-circuit protocol; portability across team changes and
+  regulation changes; the 2026 analysis.
+- **Read in full before claiming anything is new:**
+  - a 2026 paper using FastF1 on the 2023 season (a random forest, multi-class, plain 5-fold CV with no
+    unseen-circuit split; only its abstract was read);
+  - a 2022 sim-racing paper on identifying players across tracks and cars (seen only as a search summary);
+  - van Kesteren and Bergkamp (2023), on separating the driver from the constructor in race results.
+  The exact references are in `REVIEW.md` §8 (machine A, `../review_pilots_2026-11-15/`). Check each one
+  exists and says what the summary says before citing it.
+- **Two questions with value outside the course:** what the 2026 reset did to driver individuality (T37,
+  and it grows with every round), and which habits pay (T39).
+- **The GPU request:** T40.
+- A likely venue is the sports-analytics workshop at ECML-PKDD (MLSA); its 2027 dates weren't out on 15 Nov.
