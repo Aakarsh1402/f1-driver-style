@@ -1939,3 +1939,29 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   2024_21), which is the case this morning's second fix was for.
 - F23's legend sits on the last M1 point of the wet panel; to fix when the figures are redrawn for the report.
 
+## 2026-11-16: the tier rule for the T1 models, written before the table is built (T21 step 0)
+
+- `scripts/61_tiers.py` reads the prediction files on disk and calls `evaluate.paired_diff` on R single. No
+  training and no change to the evaluator. It checks that every model scores T1's scored race laps exactly
+  once and that its accuracy equals its `summary.csv` row.
+- **The rule.**
+  - A model's value is its R single, the mean over the seeds it has.
+  - The seed noise floor is the largest paired difference between two seeds of one model. Today only the
+    CNN has three seeds.
+  - Two models differ when the 95% interval excludes 0 on the same side for **every** pair of their seeds,
+    and the mean of those differences is outside the floor. Otherwise they are in one tier.
+  - Walk down the ranking by value. A model joins the current tier unless it differs from the tier's first
+    model; then it starts the next tier.
+- **Why every seed.** The CNN's seed 0 (0.930) is the lowest of its three (0.933, 0.933). Comparing with seed
+  0 alone would flatter every model above the CNN. The same rule covers the GRU once machine B's seeds 1 and
+  2 land; the script uses whatever seeds are on disk, and the table is provisional for one-seed models until
+  then.
+- **Which models.** Table 1's 16 rows, plus the triplet model (E13) and the pretrained CNN, fine-tuned and
+  probed (E11), since T1 scores them too. The CNN with another input (team-centred, + zone features, + pace)
+  is compared with the CNN in a separate block and not ranked: those are inputs, not models.
+- The file also gives what T21 asks for by name: every model against the CNN, and each model against the
+  one above it. `tiers.csv` has every paired difference.
+- **What I had already seen when writing this:** every point value in `summary.csv`, and the review's scratch
+  tiers (GRU, triplet and team-centred CNN together at the top; LSTM and CNN inside seed noise; Transformer
+  and Inception below). The rule isn't changed after the run, whatever it gives.
+
