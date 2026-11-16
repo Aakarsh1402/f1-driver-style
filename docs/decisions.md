@@ -2482,3 +2482,15 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   "windows summed one by one"); `data/processed/ig_lap_share.csv.gz`, the per-lap shares (not committed).
 - Machine A's tables still quote 95.3% (`hypotheses.md` H4, and the TODO T16 row); request under NEEL_TASKS
   "Requests for machine A".
+## 2026-11-17: E35, matched tyres (T41, new)
+- Added on 17 Nov at Aakarsh's request: part 2 had no tyre control. `scripts/81_tyres.py` uses E01 C1-LR and
+  E03 CNN prediction files (seed 0), race laps, no training. Matched = the teammate drove a lap of the same
+  race on the same compound with tyre age within ±3 laps (82% of laps); same-lap matched = both cars on the
+  same lap on that footing (41%).
+- CNN: all 0.930 [0.921, 0.940]; matched 0.933 (+0.003 [+0.001, +0.004]); not matched 0.922 (-0.007
+  [-0.013, -0.000]); same-lap matched 0.929, pairs 0.982. C1-LR: 0.872, matched 0.871, same-lap matched 0.870.
+- Matched accuracy is inside the full set's interval for both models, so by the rule fixed in T41 tyres are
+  ruled out as a shortcut. If the model leaned on strategy, the unmatched laps (different tyres) would be the
+  easy ones; they are slightly harder. The CNN's per-lap error is flat in tyre age (0.060-0.067, 0.073 in the
+  oldest decile, 31+ laps) and in compound (hard 0.063, medium 0.063, soft 0.071).
+

@@ -130,6 +130,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T36 | E20's zone share compared fairly: one counting rule, and the input-deviation null | light | T16 | 30 min – 3 h | todo (B) | spec: `docs/NEEL_TASKS.md` B5; machine B has E03's checkpoints |
 | T37 | 2026 against 2018–25: are teammates harder to tell apart, and is it the car that clips? (E34) | light + chain | T13 | 3–4 h | done | 16 Nov: C1-LR 2026 0.765, lowest of nine but 1.1 SE below 2020: no clear change yet; CNN 0.977 -> 0.879 (2025 -> 2026); clipping 5x (R), 9.5x (Q), at chance as a teammate feature. CNN on 2018-24 and seeds 1-2 run overnight (decisions 16 Nov) |
 | T38 | Full throttle clipped to 100, one CNN rerun (E07 `all_thrclip`) | chain | — | ~1 h | todo (B) | spec: `docs/NEEL_TASKS.md` B7; last on machine B's list |
+| T41 | Matched tyres: is the CNN recognising the tyre strategy? (E35) | light | — | ~1 h | done | 17 Nov: matched tyres 0.933 against 0.930 for the CNN, inside the interval: tyres ruled out as a shortcut (decisions 17 Nov) |
 | — | **Cut line** (moved 16 Nov). Below it only once everything above is done or running, and there's still time before Sat 28 Nov. T22 ran early on machine B; T24 is on machine B's list. (E14 and E26, the PLAN's optional extras, were dropped on 20 Oct: decisions.md.) | | | | | |
 | T10 | Track-temperature strata for dry laps (E31) | chain | T09 | ~2 h | todo | code on main since 12 Nov (a2e5076). **Moved down on 16 Nov:** it runs after the review items, or straight after T09 if the TA says he wants it (T00); cut if he says rain alone was meant |
 | T22 | Triplet style embedding (E13) | chain | — | ~3 h | done | 13 Nov, machine B: R single 0.947 / pairs 0.988 against E03's 0.930 / 0.986, Q 0.887 against 0.861; knn10 R 0.664, Q 0.522; F9; prototypes in `results/tables/E13_prototypes.csv` (decisions 13 Nov) |
@@ -1038,6 +1039,29 @@ clipping: field-wide share and the teammate test (E34)`.
 ### T38. Full throttle clipped to 100 (chain, ~1 h; machine B, NEEL_TASKS B7)
 The other half of T32(b): remove the throttle calibration difference from the input and rerun the CNN.
 Spec: `docs/NEEL_TASKS.md` B7. Last on machine B's list.
+
+### T41. Matched tyres (E35) (light, ~1 h; added 17 Nov)
+**Why.** Part 2 says "not the car, the seat, the sensors or the traffic", but tyres aren't on that list.
+Teammates often run different strategies, so on a given lap one may be on hards at 20 laps old and the
+other on mediums at 5. Session centring doesn't remove that, and a model could partly be recognising the
+tyre state rather than the driver. We have each lap's `compound` and `tyre_life` (0.5% missing); there are
+no tyre temperatures or pressures in the public data.
+
+**Steps** (E03's CNN and E01's C1-LR prediction files, race laps, through `f1style.evaluate`; no training):
+1. **Matched laps:** keep a lap only if, in the same race, the teammate drove a lap on the same compound with
+   `tyre_life` within ±3. Score both models on all laps and on matched laps; the difference is
+   `paired_diff(matched, all)`, the same circuit draws for both sides.
+2. **Same-lap pairs on matched tyres:** the pairs metric restricted to same-lap pairs where both cars are on
+   the same compound with `tyre_life` within ±3.
+3. **Error by tyre state:** error rate by `tyre_life` decile and by compound, as E33 did by lap time.
+
+**Reading, fixed now.** If matched-lap accuracy is within the interval of the full-set accuracy, tyres are
+ruled out as a shortcut and part 2 gains a line. If it drops by more than the interval, that is a finding and
+goes in the report as such. Lap filters, splits and the scored set are unchanged; matched laps are a subset.
+
+**Done when.** `results/tables/E35.md` exists with the three parts and the reading.
+
+**Commit + push:** `Add matched-tyre check for the CNN and C1-LR (E35)`.
 
 ### Cut line
 *Moved on 16 Nov.* T22 ran early on machine B and T24 is on its list, so what sits below the line now is
