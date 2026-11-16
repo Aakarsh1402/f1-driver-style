@@ -1884,3 +1884,58 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
 - Done-when check of P8.3: each of the 11 eligible pairs has a row for both models and both variants.
 - T13 is done: its lap table and the 2026 pace block were finished on 12 Nov.
 
+## 2026-11-16: E30 on full data, classifiers per weather condition (T09)
+
+- Full run on machine A, 13:40 to 16:36 (2 h 56 min; M1's five arms took 2 h 46 min of it), then `--report`
+  again at 9a8c206, which is the commit the summary rows carry. Every arm has 5 folds for C2 and M1; the 885
+  older rows of `summary.csv` are unchanged and no key is duplicated.
+- **Choices on fold-0 validation.** C2 λ: pooled 0, dry 0, dry_small 0, wet 1e-4, wet_ft 0.01. `routed` uses
+  `wet_ft` for both models (fold-0 wet validation: C2 0.815 against 0.756 for `wet`, M1 0.949 against 0.842).
+- **Single-lap accuracy on race laps** (86 pair-seasons dry, 59 wet):
+
+  | arm | M1 dry laps | M1 wet laps | C2 dry laps | C2 wet laps |
+  |---|---|---|---|---|
+  | pooled | 0.932 | 0.918 | 0.837 | 0.792 |
+  | dry | 0.937 | 0.921 | 0.836 | 0.792 |
+  | wet (from scratch) | – | 0.780 | – | 0.737 |
+  | wet_ft | – | 0.914 | – | 0.796 |
+  | dry_small | 0.890 | – | 0.800 | – |
+  | routed | 0.937 | 0.914 | 0.836 | 0.796 |
+
+- **Questions 1 to 3 are all nulls.** Paired differences, circuit bootstrap:
+  - Q1, wet laps, the wet arm − pooled: M1 −0.003 [−0.021, +0.020], C2 +0.003 [−0.008, +0.016].
+  - Q2, dry laps, dry − pooled: M1 +0.005 [−0.005, +0.013], C2 −0.000 [−0.001, +0.001].
+  - Q3, every lap, routed − pooled: M1 +0.005 [−0.004, +0.013], C2 +0.000 [−0.001, +0.001].
+
+  So the professor's design (one classifier per condition, each lap sent to its own) does not beat ignoring
+  the weather. It doesn't lose either.
+- **What does come out:** the `dry` model has never seen a wet lap and scores 0.921 on wet laps, the same as
+  `pooled` (0.918). Wet training laps aren't needed to recognise a driver in the rain. A model trained on
+  wet laps alone is clearly worse (0.780), because there are only about 3.7k of them per fold.
+- **Q4 (Q9: is style more distinctive in the rain?) as T09 wrote it is not a fair comparison, and I added
+  two rows after seeing the result.** T09 compares wet laps scored by the arm `routed` uses with dry laps
+  scored by `dry_small`, "the same training size". But `routed` chose `wet_ft`, and that is the dry model
+  (about 96k laps) fine-tuned on about 3.7k wet laps, against 3.7k laps for `dry_small`. The row is kept, and
+  9a8c206 adds the two that are like for like (58 pair-seasons eligible in both):
+
+  | comparison, wet laps − dry laps | M1 | C2 |
+  |---|---|---|
+  | T09's row: wet_ft − dry_small | +0.021 [+0.008, +0.053] | −0.010 [−0.023, +0.032] |
+  | one model: dry − dry | −0.010 [−0.033, +0.009] | −0.041 [−0.055, +0.000] |
+  | same training size: wet − dry_small | −0.118 [−0.140, −0.056] | −0.071 [−0.084, −0.032] |
+
+  Read together: no sign that drivers are easier to tell apart in the rain. With one model, wet laps are
+  about as identifiable as dry laps (M1) or a little less (C2). The "wet beats dry in 46 of 58 pair-seasons"
+  line in E30.md belongs to T09's row and has the same problem; E30.md now says so above that table. The
+  per-session table's dry column is `dry_small` too, so its wet and dry columns shouldn't be compared either.
+- The same-size row has its own handicap: the wet training laps come from 13 to 20 sessions per fold, while
+  `dry_small` samples every dry session, and fold 0 has 2 wet test drivers with no wet training lap.
+- **The wet intervals are lopsided**, with the point estimate near the lower end (M1 wet_ft 0.914
+  [0.906, 0.945]). Wet laps sit at few circuits, so a bootstrap draw can leave a pair-season with no wet
+  laps at all. I wouldn't call anything on wet laps significant from a bound that is 0.008 from zero.
+- E28's distance, wet against dry in the same race: 5 team-sessions only, wet − dry +1.28 [−0.95, +3.60].
+  Nothing to conclude.
+- Four of the 16 wet races in the per-session table have no dry laps at all (2020_14, 2021_16, 2022_18,
+  2024_21), which is the case this morning's second fix was for.
+- F23's legend sits on the last M1 point of the wet panel; to fix when the figures are redrawn for the report.
+

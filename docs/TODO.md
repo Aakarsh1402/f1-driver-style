@@ -110,7 +110,7 @@ ahead on the default written in it. The open questions are in §2, and his answe
 | T06 | LSTM and GRU on unseen circuits; the Transformer without its 25-lap cap; T03b's two CNN runs | chain | T05, T03b | ~11 h | done | R single GRU 0.943, LSTM 0.935 (CNN 0.932, 3 seeds); uncapped M2 0.912 (capped 0.899); CNN + pace 0.937, + corner features 0.939; E05/E06 and Table 1 list every E04 row (11 Nov) |
 | T07 | The "right type of Transformer" | light (chain if built) | T00 answer, T06 | 1 h (+ ~5 h) | todo | waits for the TA's answer (T00). 16 Nov: nothing is built unless he names a type; the explanation slide goes into T28 either way |
 | T08 | Lap weather table, wet-clean laps, the condition label | light | T01 | 2–3 h | done | 12 Nov: 5,737 wet-clean wet laps (2,593 clean); 2019 GER, CAN 2024, GBR 2025 R go from 0 to 258 / 355 / 250; condition = compound; tertile edges 30.5 / 38.5 °C (decisions 12 Nov) |
-| T09 | Weather-stratified classifiers, routed by the known condition (E30) | light + chain | T08 | ~4 h | todo | code on main since 12 Nov (493fcf9, `scripts/72_wet.py`); the 15 Nov night chain never started. **The first chain on machine A:** `runs/chain_night.sh` (E30 and E25, pilots first) |
+| T09 | Weather-stratified classifiers, routed by the known condition (E30) | light + chain | T08 | ~4 h | done | 16 Nov: full run 2 h 56 min (two pilot crashes fixed first, decisions 16 Nov). Routing buys nothing: every lap, `routed` − `pooled` M1 +0.005 [−0.004, +0.013], C2 +0.000. R_wet single: M1 pooled 0.918, dry 0.921, wet_ft 0.914, wet from scratch 0.780; C2 0.792 / 0.792 / 0.796 / 0.737. A model that never saw a wet lap does as well on wet laps as one that did. Q9: no sign that drivers are easier to tell apart in the rain (one model, wet − dry laps: M1 −0.010 [−0.033, +0.009]); T09's own Q4 row (+0.021) is not a same-size comparison, see E30.md. F23 |
 | T11 | Q2: unseen circuit and future season (E16) | light + chain | — | ~1.5 h | done | 11–12 Nov: R single M1 0.871 on T2a against 0.953 for T1 on the same laps, C2 0.751 against 0.826 (15 pair-seasons); GRU 0.861 against 0.957 (12 Nov) |
 | T12 | Q3: first-time pairings, pair transfer, stayers (E17–E19) | light + chain | — | ~1 h | done | full run 11 Nov (M1 31 min); E17 R single M1 0.750 full / 0.658 car-agnostic, C2 0.694 / 0.664 (T1 bound 0.908); E18 RUS–ANT 0.191; E19 stayers 0.806 vs 0.854; macro-F1 added by `--rescore` (decisions 11 Nov) |
 | T13 | The 2026 lap table, the 2026 reset (E25), and VER–HAD | light + chain | T01, T12 | ~2.5 h | done | 12 Nov: 2026 lap table built (`data/processed/2026/`, 46 sessions, R01 778 clean laps); 2026 pace block in E01_pace.md and F22 (HAD–VER: gap +0.83 s, C0 0.653, C1-LR 0.762); 16 Nov: E25 full run (12 min): continuing pairs, R single, M1 0.746 full / 0.683 car-agnostic, C2 0.667 / 0.621 (9 pairs, all above 0.5 with M1 full; the same pairs' 2025 T1 is 0.912); first-time pairs are only 2, no conclusion; F14 (decisions 16 Nov) |
@@ -185,7 +185,7 @@ report, video). Until then each keeps its default.
 |---|---|---|
 | 1 | Try an RNN, a modern model that suits this kind of data (one or two specific types, to be confirmed with the TA) | T04, T05, T06, T25 (seeds) |
 | 2 | The 52% lap-time baseline doesn't make sense as shown. Use an F1 score, and show the pairs where the lap-time classifier does work (e.g. a Verstappen–Hadjar type pair) | T02, T03, T13 (VER–HAD 2026), T28 |
-| 3 | Think through weather properly. Train classifiers separately per condition (rain etc.). The condition is known at test time, so a rain lap goes to the rain classifier | T01, T08, T09 (still to run: the first chain), T10 (below the cut line since 16 Nov, unless the TA asks) |
+| 3 | Think through weather properly. Train classifiers separately per condition (rain etc.). The condition is known at test time, so a rain lap goes to the rain classifier | T01, T08, T09 (E30, done 16 Nov: routing by condition doesn't beat one pooled model), T10 (below the cut line since 16 Nov, unless the TA asks) |
 | 3b | Make sure we use the right type of Transformer | T06 (uncapped rerun), T07 (waits for the TA) |
 | — | (ours) The controls figure (V4) and table had blank cells: experiments that were never run | T03b, T06 |
 | — | (ours) The braking-zone features should have been on the slides | T17 (zone-feature figure F24), T28 |
@@ -696,6 +696,9 @@ run.
   4. Q9: wet laps scored by the wet specialist, against dry laps scored by `dry_small` (the same training
      size), per pair-season and in the mean. Add the per-session table for the 35 wet sessions, and
      E28's distance (measure 2), wet against dry, as in P11.4.
+     - **16 Nov, after the full run:** `routed` chose `wet_ft`, which starts from the dry model, so this row
+       compares about 96k training laps with about 3.7k. E30.md keeps it and adds two like-for-like rows:
+       the `dry` model on wet laps against itself on dry laps, and `wet` against `dry_small`.
   - Metrics: balanced accuracy, macro-F1, same-lap pairs, circuit bootstrap CIs. Also coverage: how many
     test drivers have no wet training laps. Their C2-`wet` scores are ties, which is why fine-tuning
     exists.
@@ -1243,7 +1246,6 @@ are gone from it.
 
 | item | laptop | what runs | estimate |
 |---|---|---|---|
-| T09, T13 | A | E30 and E25, pilots then full runs, one chain | ~6 h |
 | T33 | A | E17 `team_centred` | ~0.5 h |
 | T32, T34, T37 | A | classical fits and prediction-file passes; the CNN within 2026 if there's time | ~2–3 h |
 | T10 | A | E31, only under the cut-line rule | ~2 h |
