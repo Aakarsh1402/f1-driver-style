@@ -2189,3 +2189,27 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
 - **No prediction** for whether the team-centred input keeps more than the full one. The comparison is the
   11 pairings' R single, and with 11 pairings a difference of a few points won't be distinguishable.
 
+
+## 2026-11-16: the GRU at seeds 1 and 2 (B1, T25) (Neel)
+- Run on machine B at 75af959 with seed 0's settings from T05 (lr 2e-3, 64 units per direction, stem 4, mean
+  and max pooling); only `--seed` changed. The code has changed since seed 0's run only by additions whose
+  defaults leave this path as it was (E12's `steps_per_epoch`, the fused heads, condition centring), and every
+  fold has the same training and validation laps as seed 0 (`E04_folds.csv`).
+
+  | seed | R single [95% CI] | R pairs | Q single [95% CI] | Q pairs |
+  |---|---|---|---|---|
+  | 0 | 0.943 [0.936, 0.950] | 0.986 | 0.872 [0.862, 0.881] | 0.956 |
+  | 1 | 0.938 [0.930, 0.945] | 0.986 | 0.867 [0.858, 0.876] | 0.960 |
+  | 2 | 0.939 [0.932, 0.945] | 0.986 | 0.865 [0.855, 0.874] | 0.956 |
+
+- **Mean over the three seeds (sd): R single 0.940 (0.003), Q single 0.868 (0.003); R pairs 0.986 (0.0004),
+  Q pairs 0.957 (0.003).**
+- Seed 0 is the best of the three on both single-lap scores, so "GRU 0.943" is the top of its range; 0.940 is
+  the fairer figure.
+- Against the CNN's three seeds (E03 R single 0.930, 0.933, 0.933; Q 0.861, 0.868, 0.859): the GRU's lowest R
+  seed (0.938) is still above the CNN's highest, while on Q the ranges overlap (GRU 0.865–0.872, CNN
+  0.859–0.868). Whether that makes a tier is T21's call through `evaluate.paired_diff`, not this entry's.
+- Best epochs 3–9 (seed 0: 5–8). 112 and 117 min on machine B, about 135 s an epoch; a few epochs of seed 2
+  took up to 313 s, cause not logged. Machine B's timings don't go into T21's cost table.
+- `summarise_exp` re-summarised every E04 row. The 54 existing rows came out numerically identical, so only
+  the 18 new rows (seeds 1 and 2) are committed and seed 0's rows keep their old commit stamp.

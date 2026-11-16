@@ -261,8 +261,8 @@ the artefact. A clear drop means part of the 0.93 was calibration, and that goes
 | item | status | note |
 |---|---|---|
 | B0 checks (16 Nov list) | done | 16 Nov: all 5 test files pass; BUILD_INFO matches (367 sessions, 151,100 clean laps, 1,218,274 zone windows) |
-| B1 GRU seeds 1, 2 (T25) | doing (B) | 16 Nov: quick run at seed 1 passes; seeds 1 and 2 running |
-| B2 E17 seeds 1, 2 (T25) | todo | |
+| B1 GRU seeds 1, 2 (T25) | done | 16 Nov: R single 0.943 / 0.938 / 0.939 for seeds 0–2 (mean 0.940, sd 0.003), Q 0.872 / 0.867 / 0.865 (mean 0.868); pairs R 0.986 at every seed (decisions 16 Nov) |
+| B2 E17 seeds 1, 2 (T25) | doing (B) | |
 | B3 E16 team-centred (T33) | todo | |
 | B4 gear-only, speed + gear (T35) | todo | |
 | B5 zone share corrected (T36) | todo | |
