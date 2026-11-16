@@ -21,6 +21,8 @@ Full data, race laps, single-lap accuracy, seed 0. Each rung asks a model for so
 - Later seasons and first-time pairing: score and bound are on exactly the same laps. The bound is the plain CNN with the full input for every row, so the inputs of one rung are on one scale.
 - first-time pairing: the pair of 2025 RBR LAW VER is left out, because it has no bound (the T1 model scored fewer than 20 of a driver's laps there).
 - new regulations (2026 from 2018-25): the pair of 2025 RBR LAW VER is left out, because it has no bound (the T1 model scored fewer than 20 of a driver's laps there).
+- first-time pairing, full input, mean of 3 seeds: 0.784 of 0.955, 62% kept (seeds 1 and 2 from T25; the row above is seed 0).
+- first-time pairing, speed, throttle, brake input, mean of 3 seeds: 0.693 of 0.955, 42% kept (seeds 1 and 2 from T25; the row above is seed 0).
 - 2026: the bound is E03's accuracy for the same two drivers in 2025, on other laps. There is no T1 model on 2026 laps (TODO T37), so this rung mixes the change of car with a change of season.
 - The rungs don't share pairs or seasons. A difference between two rungs is a difference between experiments, not a paired test, and the intervals say how sure each rung is on its own.
 

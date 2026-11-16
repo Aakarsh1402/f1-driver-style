@@ -2354,3 +2354,10 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   apart, and the wet-only one doesn't. It is one race and one pair: an example for the slide, not a result.
 - Out: `results/tables/E30_case.md`, F21 (position by lap, and the time gain on the track map).
 
+
+## 2026-11-16: the ladder quotes E17's three seeds (T33, after B2)
+- Neel's entry above asked for it. `77_portability.py` keeps seed 0's rows and intervals, and adds the mean
+  over seeds 0-2 under the table (each seed against its own E03 seed, on the same laps): full input 0.784 of
+  0.955, 62% kept (seed 0: 62%); speed + throttle + brake 0.693 of 0.955, 42% kept (seed 0: 35%). So the
+  car-agnostic row was low at seed 0; the first-time-pairing rung itself doesn't move.
+- The team-centred row has seed 0 only.

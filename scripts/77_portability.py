@@ -47,9 +47,10 @@ def table(name):
     return pd.read_csv(T / name) if (T / name).exists() else None
 
 
-def preds(exp, model, variant, like=None):
-    """An experiment's seed-0 race-lap predictions joined to the lap table; `like` keeps only another file's laps."""
-    files = sorted((root / "preds").glob(f"{exp}__{model}__{variant}__f*__s0.csv.gz"))
+def preds(exp, model, variant, like=None, seed=0):
+    """An experiment's race-lap predictions (seed 0 unless asked) joined to the lap table; `like` keeps only
+    another file's laps."""
+    files = sorted((root / "preds").glob(f"{exp}__{model}__{variant}__f*__s{seed}.csv.gz"))
     if not files:
         return None
     e = ev.join_laps(pd.concat([pd.read_csv(f) for f in files])[["lap_uid", "s"]], laps)
@@ -132,7 +133,12 @@ for v, inp in [("full", "full"), ("team_centred", "team-centred"), ("car_agnosti
     q = e17[(e17.split == "R") & (e17.model == "M1") & (e17.variant == v)]                     # E17's own table agrees
     q = q[(q.season.astype(str) + "_" + q.lineage + "_" + q.pairing.str.replace("/", "_")).isin(r["kept"])]
     assert len(q) == r["pairs"] and abs(q.single.mean() - r["score"]) < 1e-9 and abs(q.t1_e03.mean() - r["bound"]) < 1e-9
-    add(RUNGS[2], "M1", inp, "E17", r, "bound: E03 on the same laps")
+    # the other seeds (T25): the same rung with that seed's E17 and E03 files, quoted as a mean beside seed 0's row
+    more = [from_files(p, preds("E03", "M1", "all", like=p, seed=k)) for k in (1, 2)
+            if (p := preds("E17", "M1", v, seed=k)) is not None and preds("E03", "M1", "all", seed=k) is not None]
+    sc, bd = np.mean([x["score"] for x in [r] + more]), np.mean([x["bound"] for x in [r] + more])
+    add(RUNGS[2], "M1", inp, "E17", r, "bound: E03 on the same laps" + (
+        f"; mean of {len(more) + 1} seeds: {sc:.3f} of {bd:.3f}, {(sc - 0.5) / (bd - 0.5):.0%} kept" if more else ""))
     if v == "team_centred" and (pc := preds("E07", "M1", "team_centred", like=pa)) is not None:
         add(RUNGS[2], "M1", inp, "E17, E07", from_files(pa, pc), to=own)
 
@@ -180,6 +186,8 @@ L += ["", "**How to read the bounds.**",
       "the full input for every row, so the inputs of one rung are on one scale.",
       *[f"- {rung}: the pair of {lo.replace('_', ' ')} is left out, because it has no bound (the T1 model scored fewer than "
         "20 of a driver's laps there)." for rung, lo in R[["rung", "left_out"]].drop_duplicates().itertuples(index=False) if isinstance(lo, str) and lo],
+      *[f"- {r.rung}, {r.input} input, {r.note.split('; ')[1]} (seeds 1 and 2 from T25; the row above is seed 0)."
+        for r in R.itertuples() if "; mean of" in str(r.note)],
       "- 2026: the bound is E03's accuracy for the same two drivers in 2025, on other laps. There is no T1 model on 2026 laps "
       "(TODO T37), so this rung mixes the change of car with a change of season.",
       "- The rungs don't share pairs or seasons. A difference between two rungs is a difference between experiments, not a "
