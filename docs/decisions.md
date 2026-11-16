@@ -2005,3 +2005,38 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   Transformer and Inception below), now from the pipeline and against all three CNN seeds.
 - T21 stays open: steps 1 to 3 (cost table, the summary table, the hypothesis scorecard) are still to do.
 
+## 2026-11-16: the cost table, the five axes and the hypothesis scorecard (T21 steps 1 to 3)
+
+- `scripts/62_compare.py` writes `results/tables/E24.md`, `five_axes.md` and `hypotheses.md`. It trains and
+  scores nothing: every number is read from `summary.csv`, a `*_folds.csv` cost file, or a results table, and
+  the script stops if one can't be found. A verdict that rests on a threshold is computed from the number.
+- **Five axes, in one line:** the modern branch wins accuracy (CNN 0.932 against 0.884 for the best classical
+  model), data efficiency (above C2 at every k, +0.063 at 10 laps), transfer (E16, E17 with the full input,
+  E25) and the level on wet laps; the classical branch wins interpretability and cost (about 15 s against 48
+  min for five folds).
+- **Scorecard:** 13 rows met, 5 not met, the rest partial or descriptive. Not met: hand-built features
+  matching the CNN at 10 to 50 laps (H5), pretraining narrowing the gap (H5), a driver's profile being closer
+  to their own seasons than to the teammate's (Q6 c, p = 0.061), teammates converging (Q7), the faster
+  teammate being steadier (Q8).
+- **Things the tables say that we should both read before they go on a slide:**
+  - H1′ "the car" is met by its threshold (pedals-only CNN 0.851), and the row also says that gear and RPM
+    alone give 0.923. T35 on machine B is what answers that.
+  - H3 was planned on about 16 pairings and has 11.
+  - H3′ can't be tested for first-time pairs: there are 2.
+  - §3.9 asks for a sign test over pairs for E27 (b). E27.md has the retention and its interval, no sign
+    test, so the row says "not tested as written". I didn't compute one outside the pipeline.
+  - "Across seasons" in H5's triplet claim was never tested as written.
+- **Verdicts that are my judgment, not a threshold, for the two of us to check:**
+  - interpretability goes to the classical branch (the features are the explanation; the CNN needs
+    attribution and agrees with them only weakly, ρ median +0.184);
+  - weather goes to the modern branch on the level only (0.918 against 0.792 on wet laps). Neither branch
+    clearly loses accuracy in the rain, since both wet − dry intervals reach 0;
+  - H4 "where" is "partly" until T36 gives the corrected baseline;
+  - H5 accuracy is "met in direction": the pilot said +7 to 9 points, the full data gives 5 to 10 depending
+    on the classical model.
+- **Cost gaps, left as gaps.** C2's own T1 fit was never timed, so its row is E30's `dry` arm (the same model
+  on 96.5k laps a fold). The per-pair models and the triplet model have no recorded time. The CNN's seed 1
+  took 2.6 times as long per epoch as seeds 0 and 2, so seed 0 is the cost row.
+- **To rerun:** `61_tiers.py` and then `62_compare.py` after machine B's GRU seeds (B1) and the IG baseline
+  (T36) land. Table 1 showing tiers waits on the proposal in the entry above being accepted.
+
