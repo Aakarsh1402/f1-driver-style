@@ -2494,3 +2494,20 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   easy ones; they are slightly harder. The CNN's per-lap error is flat in tyre age (0.060-0.067, 0.073 in the
   oldest decile, 31+ laps) and in compound (hard 0.063, medium 0.063, soft 0.071).
 
+
+## 2026-11-17: the team-ID CNN (B6, T24, E10b) (Neel)
+- No code: E10b has been on main since 3fed85d. E03's CNN and recipe with the team lineage as the class, each
+  lap scored among the lineages that have laps in its season (10 in every season, so chance is 0.100). Trained
+  on the clean R+S laps of each fold's training circuits, early-stopped on its validation circuits, scored on
+  the same scored R laps as every other model, at circuits it never saw. Run on machine B, seed 0: quick
+  (top-1 0.161 after one epoch on three sessions; machine A had 0.163), pilot 15 min, full data 51 min (best
+  epochs 3–5, validation accuracy 0.915–0.965 by fold).
+- **Full data, R, 126,343 laps in 86 pair-seasons: top-1 0.946 [0.928, 0.961], top-3 0.992, chance 0.100.**
+  Pilot: top-1 0.962 [0.954, 0.968], top-3 0.999 (43,313 laps).
+- **Reading:** yes, easily. From one lap at a circuit it never trained on, the CNN names the team out of ten
+  95% of the time. The car is very visible in these traces, which is why every other result compares
+  teammates only (the trap slide, V7). The numbers aren't on one scale: this is 10-way, E03's 0.930 is
+  2-way between teammates, and E10's 0.874 picks one driver of about 20. They show what is easy to read from
+  a lap, not which task is harder.
+- Outputs: the E10b rows in `results/summary.csv` (top-1, top-3, chance) and its pilot copy, the prediction
+  files, `results/tables/E10b_folds.csv`.
