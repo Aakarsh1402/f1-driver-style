@@ -2240,3 +2240,57 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
 - Machine B's E17 seeds 1 and 2 (NEEL_TASKS B2) run the default two variants, so the team-centred row will
   have one seed unless B2 is extended.
 
+## 2026-11-16: the portability ladder (T33 steps 1, 3 and 4)
+
+- `scripts/77_portability.py` writes `results/tables/portability.md`, `portability.csv` and F26. It trains and
+  scores nothing: each rung is read from prediction files with `evaluate.pair_table`, or from the experiment's
+  own per-pair table (E19 kept no prediction files; E25's bound is on 2025 laps). 5 s on the full data.
+- **Share kept** = (mean score − 0.5) / (mean bound − 0.5), race laps, single-lap accuracy, seed 0.
+
+  | rung | model, input | pairs | score | bound | share kept [95% CI over pairs] | [over circuits] |
+  |---|---|---|---|---|---|---|
+  | next season, same pair (E19) | C1-LR | 36 | 0.806 | 0.854 | 87% [82%, 90%] | – |
+  | later seasons (E16) | CNN, full | 15 | 0.871 | 0.953 | 82% [74%, 90%] | [79%, 85%] |
+  | later seasons (E16) | GRU, full | 15 | 0.861 | 0.957 | 79% [68%, 89%] | [76%, 82%] |
+  | later seasons (E16) | C2 | 15 | 0.751 | 0.826 | 77% [66%, 87%] | [75%, 79%] |
+  | first-time pairing (E17) | CNN, full | 10 | 0.784 | 0.957 | 62% [40%, 82%] | [58%, 66%] |
+  | first-time pairing (E17) | CNN, team-centred | 10 | 0.820 | 0.957 | 70% [52%, 87%] | [66%, 74%] |
+  | first-time pairing (E17) | CNN, speed + throttle + brake | 10 | 0.661 | 0.957 | 35% [17%, 56%] | [32%, 39%] |
+  | 2026 cars (E25), continuing pairs | CNN, full | 8 | 0.776 | 0.974 | 58% [39%, 78%] | – |
+  | 2026 cars (E25), continuing pairs | CNN, speed + throttle + brake | 8 | 0.694 | 0.974 | 41% [23%, 56%] | – |
+
+- **What it supports.** Every rung keeps some of the signal and none keeps all of it (no interval reaches 0 or
+  100%). The order is the expected one: 87%, 82%, 62%, 58%. But the intervals of the last two rungs are 40
+  points wide and overlap the first two, so the order itself isn't established, only that the first two rungs
+  lose a little and that dropping gear and RPM loses a lot (35% and 41%).
+- The rungs don't share pairs or seasons, so two rungs are two experiments and not a paired test.
+- **Which interval.** T33 asked for a circuit-bootstrap interval on every share. I quote the interval over
+  pairs, because the pairs are the small sample (8 to 36) and the circuit bootstrap holds them fixed, which
+  makes it three to five times narrower. The circuit interval is in the table where both sides are prediction
+  files on the same laps (E16, E17), from the same draws as `evaluate.paired_diff` (the script checks its point
+  values against `paired_diff`). E19 and E25 can't have one.
+- **LAW/VER 2025 has no T1 bound, and two older tables average it in.** Lawson drove two races for Red Bull.
+  E03 scored only 5 of the pair's race laps (2 and 3; in Shanghai's fold the pair has under 100 training
+  laps, so its 99 laps there aren't in the T1 scored set). Its "T1 accuracy" of 0.417 is from those 5 laps.
+  - The ladder leaves the pair out of both rungs it would be in, so E17 is 10 pairings (not 11) and E25 is 8
+    continuing pairs (not 9), each on the laps both models scored.
+  - `E17.md`'s `t1_e03` mean (0.908) and `E25.md`'s `t1_2025` mean (0.912) include the 0.417. Without it they
+    are 0.957 and 0.974. So "0.750 against 0.908" (TODO, NEEL_TASKS) compares 11 pairings with a bound that
+    has one 5-lap cell; like for like it is 0.784 against 0.957 on 10 pairings.
+  - The shares hardly move (61% with the pair, 62% without), because the pair is near chance on both sides.
+  - **Proposal, not done:** `40_q3.py`'s `t1_tables` should blank a bound that comes from fewer than 20 laps
+    per driver, the rule every score already follows. E17 can be rebuilt with `--rescore`; E25 has no rescore
+    path and would retrain (12 min). Until then, quote the ladder's numbers for the bound.
+- **The team-centred input, two denominators.** In the main table its rows are divided by the plain CNN's
+  bound, so the inputs of a rung are on one scale: 70% against 62% on first-time pairings. Against its own T1
+  model (E07 `team_centred`, 0.968 on the same laps) it keeps 68% [50%, 86%]. Either way the interval covers
+  the full input's 62%, which agrees with the E17 entry above: not worse, not shown to be better.
+- **E16 `team_centred` isn't in yet** (machine B, NEEL_TASKS B3). The script picks its files up when they
+  exist, so after B3 it only needs running again. The 2026 rung has no team-centred row (P8.3).
+- **E18's split (step 3).** Moved team 0.739 (25 rows, 17 drivers), new teammate in the same team 0.605 (31
+  rows, 20 drivers), same teammate 0.884 (66 rows, 26 drivers). A row is a driver in one season, and a driver
+  has up to seven, so the bootstrap draws drivers with all their rows: moved − new teammate = +0.134 [+0.002,
+  +0.276]. The lower end touches zero. "A new teammate hurts more than a new car" is what the means say, and
+  the interval only just supports it; E18 is also confounded by who the new teammate is (E18.md).
+- F26 shows the classical rung and the CNN's full and team-centred inputs, with the intervals over pairs.
+

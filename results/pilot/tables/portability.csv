@@ -1,0 +1,12 @@
+rung,model,input,source,note,pairs,score,bound,share,lo,hi,circ_lo,circ_hi,circuits,left_out,bound_model
+"next season, same pair",C1-LR,12 lap features,E19,bound: E01 C1-LR in the test season,13.0,0.7852512711504036,0.8113547482342275,0.9161616219702337,0.850755958622721,0.9686527074859671,,,,,plain CNN / the rung's T1 model
+later seasons (2024-25 from 2018-23),M1,full,E16,not run,,,,,,,,,,,plain CNN / the rung's T1 model
+later seasons (2024-25 from 2018-23),M1,team-centred,E16,"not run yet (machine B, NEEL_TASKS B3)",,,,,,,,,,,plain CNN / the rung's T1 model
+later seasons (2024-25 from 2018-23),M7-GRU,full,E16,not run,,,,,,,,,,,plain CNN / the rung's T1 model
+later seasons (2024-25 from 2018-23),C2,12 lap features,E16,bound: the T1 model (E03's recipe) on the same laps,12.0,0.7448432980907892,0.7968158653908798,0.8248996318588044,0.7048413603149509,0.9112980488076087,0.784278523591742,0.862800865279991,24.0,,plain CNN / the rung's T1 model
+first-time pairing,M1,full,E17,not run,,,,,,,,,,,plain CNN / the rung's T1 model
+first-time pairing,M1,team-centred,E17,not run,,,,,,,,,,,plain CNN / the rung's T1 model
+first-time pairing,M1,"speed, throttle, brake",E17,not run,,,,,,,,,,,plain CNN / the rung's T1 model
+new regulations (2026 from 2018-25),M1,full,E25,not run,,,,,,,,,,,plain CNN / the rung's T1 model
+new regulations (2026 from 2018-25),M1,"speed, throttle, brake",E25,not run,,,,,,,,,,,plain CNN / the rung's T1 model
+new regulations (2026 from 2018-25),M1,team-centred,E25,"not run (E25 has two inputs, P8.3)",,,,,,,,,,,plain CNN / the rung's T1 model

@@ -147,6 +147,12 @@ We have no prediction for which input keeps more. Either answer goes on the port
 
 **Commit + push:** `Add the team-centred CNN to 8.1's future-season test (E16)`.
 
+**Then the ladder** (added 16 Nov; 5 s, no training): `python scripts/77_portability.py` reads the new files and
+fills the "later seasons, team-centred" row of `results/tables/portability.md` and the hollow dot in F26. Commit
+`portability.md`, `portability.csv`, `F26.png` and `F26.pdf` as `Add the team-centred E16 row to the portability
+ladder`. If the row still says "not run yet", the prediction files aren't where the script looks
+(`results/preds/E16__M1__team_centred__f*__s0.csv.gz`).
+
 **Done when:** `summary.csv` has E16 M1 `team_centred` and `team_centred_t1`, and E16's `all` rows are unchanged.
 
 ## B4. Gear-only and speed + gear CNNs (TODO T35, E07 variants `gear` and `speed_gear`; ~2 h chain)
