@@ -6,7 +6,7 @@ Full data, race laps, single-lap accuracy, seed 0. Each rung asks a model for so
 |---|---|---|---|---|---|---|---|---|
 | next season, same pair | C1-LR | 12 lap features | 36 | 0.806 | 0.854 | **87%** [82%, 90%] | – | E19 |
 | later seasons (2024-25 from 2018-23) | M1 | full | 15 | 0.871 | 0.953 | **82%** [74%, 90%] | [79%, 85%] | E16 |
-| later seasons (2024-25 from 2018-23) | M1 | team-centred | – | – | – | not run yet (machine B, NEEL_TASKS B3) | – | E16 |
+| later seasons (2024-25 from 2018-23) | M1 | team-centred | 15 | 0.874 | 0.953 | **83%** [73%, 92%] | [79%, 85%] | E16 |
 | later seasons (2024-25 from 2018-23) | M7-GRU | full | 15 | 0.861 | 0.957 | **79%** [68%, 89%] | [76%, 82%] | E16 |
 | later seasons (2024-25 from 2018-23) | C2 | 12 lap features | 15 | 0.751 | 0.826 | **77%** [66%, 87%] | [75%, 79%] | E16 |
 | first-time pairing | M1 | full | 10 | 0.784 | 0.957 | **62%** [40%, 82%] | [58%, 66%] | E17 |
@@ -32,6 +32,7 @@ Above, the team-centred rows are divided by the plain CNN's bound. The team-cent
 
 | rung | model | input | pairs | score | bound | share kept [95% CI, pairs] | [95% CI, circuits] | source |
 |---|---|---|---|---|---|---|---|---|
+| later seasons (2024-25 from 2018-23) | M1 | team-centred | 15 | 0.874 | 0.957 | **82%** [72%, 91%] | [79%, 84%] | E16, E07 |
 | first-time pairing | M1 | team-centred | 10 | 0.820 | 0.968 | **68%** [50%, 86%] | [65%, 72%] | E17, E07 |
 
 ## A new car, or a new teammate? (E18)
