@@ -749,7 +749,10 @@ def e30():
             run_c1(sc)
         if "M1" in args.models:
             run_m1(sc)
+    if args.seed != 0 and not args.report:            # extra seeds only train; tables and summary rows come from --report
+        log(f"seed {args.seed}: prediction files written; run --report for the tables"); return
     cost = pd.read_csv(out / "tables" / "E30_folds.csv")
+    cost = cost[cost.seed == 0]                           # choices use seed 0 only; extra seeds are spread, not selection
     lam = cost[(cost.model == "C2") & (cost.fold == run_folds[0])].set_index("variant").lam.to_dict()
     choice = {}
     for m in ("C2", "M1"):                                # the wet arm with the better fold-0 wet validation accuracy

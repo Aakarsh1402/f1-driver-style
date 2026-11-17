@@ -2563,3 +2563,11 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   identical, so only the 9 new rows are committed. The rebase of the pilot commit had duplicated 24 pilot
   rows; f9c1aa0 rebuilt that file from origin plus the 9 new rows.
 - This was the last item of machine B's 16 Nov list (B0–B7).
+## 17 Nov 2026: E30 seeds 1-2 for M1 (T25)
+
+- Seeds 1 and 2 of every M1 arm, folds 0-4. Two fixes to `72_wet.py`: extra seeds return after
+  training (the report step needs all arms), and the wet-arm choice and λ read seed 0 rows only
+  (the folds table now holds three seeds and the fold-0 lookup broke). E30.md is unchanged.
+- R single on wet races, seeds 0/1/2: dry 0.921 / 0.888 / 0.881, pooled 0.918 / 0.900 / 0.907,
+  wet_ft 0.914 / 0.917 / 0.913. Seed 0 was a lucky draw for the dry arm; with three seeds wet_ft
+  is level with or ahead of the dry arm on wet laps, which the seed-0 table hid.
