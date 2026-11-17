@@ -2525,3 +2525,14 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   recipe stops a little early. E30's `wet_ft` gain over `dry` on wet laps may carry part of the same effect;
   the clean comparison there would be against a `dry_ft` scored on wet laps. Noted for the report's limits.
 
+
+## 2026-11-17: E34, the CNN on every season (T37)
+- Ran overnight: scripts/79_season_cnn.py on 2018-24 (seed 0), and seeds 1-2 on 2025 and 2026.
+  Same recipe as the 16 Nov run; results/tables/E34_cnn.md.
+- M1 within a season: 2018 0.957, 2019 0.899, 2020 0.873, 2021 0.923, 2022 0.942, 2023 0.938,
+  2024 0.932, 2025 0.974 (3 seeds), 2026 0.886 (3 seeds).
+- 2026 is not the lowest: 2020 is, and 2026 sits 0.5 SE above it. By the two-SE rule fixed in T37,
+  no clear change for the CNN either. The 2025 -> 2026 drop I flagged on 16 Nov is mostly 2025
+  being the easiest season, not 2026 being unusual.
+- The CNN beats C1-LR in every season (+0.044 to +0.127). The margin is largest in 2026, so the
+  shallow features lose more of the teammate signal in 2026 than the CNN does.
