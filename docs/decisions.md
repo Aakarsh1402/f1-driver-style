@@ -2536,3 +2536,30 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   being the easiest season, not 2026 being unusual.
 - The CNN beats C1-LR in every season (+0.044 to +0.127). The margin is largest in 2026, so the
   shallow features lose more of the teammate signal in 2026 than the CNN does.
+
+## 2026-11-17: full throttle clipped to 100 (B7, T38, E07 `all_thrclip`) (Neel)
+- Code fe38308: E07 `all_thrclip` runs only when `--variant` names it. It gives LapData an in-memory copy of X
+  with every throttle reading >= 95 set to 100, so the session means LapData takes are clipped the same way;
+  LapData itself is unchanged (no test change). Checked on the pilot data: only the two throttle input
+  channels change, in both halves. Full data: 60% of throttle samples are >= 95, and exactly 99 is 8.9% of
+  all samples against 46.7% at exactly 100 (a 3,000-lap sample), so the clip touches a large share of
+  the trace. Run on machine B, seed 0: quick, pilot 19.2 min, full data 84.7 min (best epochs 4–8).
+- **M1, seed 0, single lap [95% CI] / same-lap pairs, against E03 (the same CNN, unclipped) at seeds 0 / 1 / 2:**
+
+  | split | all_thrclip | E03 seeds 0 / 1 / 2 |
+  |---|---|---|
+  | R | 0.935 [0.926, 0.943] / 0.987 | 0.930 / 0.933 / 0.933 |
+  | Q | 0.863 [0.849, 0.878] / 0.960 | 0.861 / 0.868 / 0.859 |
+  | R clean air | 0.934 / 0.985 | 0.929 / 0.934 / 0.931 |
+
+  Pilot: R 0.923 against 0.924 for the unclipped input, Q 0.834 against 0.841.
+- **The reading fixed in NEEL_TASKS B7:** inside the three-seed range means the CNN doesn't lean on the
+  artefact; a clear drop means part of the 0.93 was calibration. **There is no drop.** On R the clipped CNN
+  is 0.002 above the top of the range (0.935 against 0.933), on Q it is inside it, and on clean air it equals
+  the top. So the throttle calibration (99 against 100 at full throttle) is not what the CNN separates
+  teammates by; the 0.93 stands without it. This is one seed, and 0.002 above the range is within what a
+  seed moves, so we don't read it as a gain.
+- `summarise_exp` re-summarised every E07 row; the 1,242 existing rows of summary.csv came out numerically
+  identical, so only the 9 new rows are committed. The rebase of the pilot commit had duplicated 24 pilot
+  rows; f9c1aa0 rebuilt that file from origin plus the 9 new rows.
+- This was the last item of machine B's 16 Nov list (B0–B7).
