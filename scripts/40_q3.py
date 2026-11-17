@@ -26,6 +26,7 @@ scored set, so they write tables, not summary.csv rows.
     python scripts/40_q3.py --exp E17 --seed 1                      (T25)
     python scripts/40_q3.py --exp E17 E18 E19 --rescore             (E17 from its saved prediction files, no training)
     python scripts/40_q3.py --exp E25 [--quick | --subset pilot]    (T13: after 02_build_dataset.py --season 2026)
+    python scripts/40_q3.py --exp E25 --rescore                     (E25 from its saved prediction files)
 """
 import argparse
 import itertools
@@ -72,7 +73,7 @@ ap.add_argument("--variant", nargs="+", choices=list(VARIANTS), default=["full",
                 help="E17: the variants to train; the others are scored again from their saved prediction files, so "
                      "a run of one variant leaves the others' files alone and E17.md keeps every variant (T33)")
 ap.add_argument("--rescore", action="store_true",
-                help="E17: score its saved prediction files again instead of training (T02 added macro-F1)")
+                help="E17, E25: score their saved prediction files again instead of training (T02 added macro-F1)")
 args = ap.parse_args()
 torch.set_num_threads(args.threads)
 out = Path(tempfile.mkdtemp(prefix="f1q_")) if args.quick else results(args.subset)
@@ -98,12 +99,16 @@ def log(exp, *a):
 
 
 def t1_tables(exp, model, variant):
-    """Per pair-season accuracy on T1 (seed 0), R and Q, from an experiment's prediction files; None if absent."""
+    """Per pair-season accuracy on T1 (seed 0), R and Q, from an experiment's prediction files; None if absent.
+    A pair-season with under 20 laps for either driver gets NaN, so it never enters a mean."""
     files = sorted((results(args.subset) / "preds").glob(f"{exp}__{model}__{variant}__f*__s0.csv.gz"))
     if not files:
         return None
     e = ev.join_laps(pd.concat([pd.read_csv(f) for f in files])[["lap_uid", "s"]], laps)
-    return {sp: ev.pair_table(e[e.ses == sp]).set_index("pair_season") for sp in ["R", "Q"]}
+    tabs = {sp: ev.pair_table(e[e.ses == sp]).set_index("pair_season") for sp in ["R", "Q"]}
+    for t in tabs.values():                          # under 20 laps per driver is no bound, as for every score (17 Nov)
+        t.loc[~t.eligible, ["single", "pairs", "f1"]] = np.nan
+    return tabs
 
 
 def sign_flip_p(x):
@@ -445,7 +450,7 @@ def e25_c2(variant, c26, uids):
 
 
 def e25():
-    laps26 = lp.load_laps(proc("2026")); X26 = lp.load_X(proc("2026"))
+    laps26 = lp.load_laps(proc("2026")); X26 = None if args.rescore else lp.load_X(proc("2026"))
     ses26 = laps26.set_index("lap_uid").ses
     c26 = laps26[laps26.clean].copy(); c26[STYLE] = centre(c26, STYLE).to_numpy()   # 2026's own session means
     T = e25_pairs(laps26); ok = T[T.eligible]
@@ -458,8 +463,10 @@ def e25():
     for variant in [v for v in VARIANTS if VARIANTS[v]["feats"] is not None]:      # full and car_agnostic, as P8.3 says
         for model, make in [("C2", lambda: e25_c2(variant, c26, laps26.lap_uid.to_numpy()[te])),
                             ("M1", lambda: e25_m1(variant, laps26, X26, te, epochs))]:
-            P = make().assign(split=lambda p: p.lap_uid.map(ses26))
-            ev.write_preds(P, "E25", model, variant, 0, args.seed, out=out)      # one split, filed as fold 0
+            f = out / "preds" / f"E25__{model}__{variant}__f0__s{args.seed}.csv.gz"
+            P = (pd.read_csv(f)[["lap_uid", "s"]] if args.rescore else make()).assign(split=lambda p: p.lap_uid.map(ses26))
+            if not args.rescore:
+                ev.write_preds(P, "E25", model, variant, 0, args.seed, out=out)  # one split, filed as fold 0
             e = ev.join_laps(P[["lap_uid", "s"]], laps26)
             for sp in ["R", "Q"]:
                 t = ev.pair_table(e[e.ses == sp]).set_index("pair_season")

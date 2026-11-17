@@ -2571,3 +2571,14 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
 - R single on wet races, seeds 0/1/2: dry 0.921 / 0.888 / 0.881, pooled 0.918 / 0.900 / 0.907,
   wet_ft 0.914 / 0.917 / 0.913. Seed 0 was a lucky draw for the dry arm; with three seeds wet_ft
   is level with or ahead of the dry arm on wet laps, which the seed-0 table hid.
+
+## 17 Nov 2026: T1 bounds follow the 20-lap rule (the 16 Nov proposal, agreed)
+
+- `40_q3.py`'s `t1_tables` now blanks a pair-season's T1 accuracy when either driver has under 20
+  laps, the rule every score already follows. The only cell it removes is LAW/VER 2025 (5 laps,
+  0.417). E25 gained a `--rescore` path, so nothing was retrained.
+- E17's `t1_e03` mean 0.908 -> 0.957 (10 pairings), E25's `t1_2025` 0.912 -> 0.974 (8 continuing
+  pairs), matching the ladder. Model accuracies, intervals and p-values are unchanged; F10 loses
+  the LAW/VER tick.
+- E18 and E19 were left as committed: rescoring them only moved random draws (they share one
+  generator with E17), and neither uses an E03 bound.
