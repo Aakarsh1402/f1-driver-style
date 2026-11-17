@@ -10,6 +10,8 @@ E08 all_zf (the 10 lap-mean zone features).
 TODO T11 (P8.1): E16 = M1 on T2a, unseen circuit and future season: trained and stopped early on 2018-23 laps of T1's
 training and validation circuits, tested on 2024-25 at its test circuits; all_t1 is E03 on the same laps.
 TODO T33: E16 team_centred (when named), whose other side is team_centred_t1, E07's team-centred T1 model.
+TODO T38: E07 all_thrclip (when named), every input with each throttle reading >= 95 set to 100, before the session
+means are taken: some cars read 99 at full throttle, a calibration that follows the team.
 
     python scripts/20_supervised.py --model cnn --exp E03 --subset pilot --quick    (fold 0, 3 sessions, 1 epoch)
     python scripts/20_supervised.py --model cnn --exp E03 --subset pilot            (compare with PLAN Appendix G3)
@@ -26,12 +28,14 @@ TODO T33: E16 team_centred (when named), whose other side is team_centred_t1, E0
     python scripts/20_supervised.py --model cnn --exp E16 --resume                  (T11: T2a, after E03)
     python scripts/20_supervised.py --model cnn --exp E16 --variant team_centred --resume   (T33: after E07)
     python scripts/20_supervised.py --model cnn --exp E07 --variant gear speed_gear --resume   (T35)
+    python scripts/20_supervised.py --model cnn --exp E07 --variant all_thrclip --resume      (T38)
 
 Each fold writes its prediction file (R and Q scored laps), runs/<exp>/hist_<variant>_f<k>_s<seed>.csv and the
 model weights; results/tables/<exp>_folds.csv keeps the best epoch and the cost per fold (E17 and E24 need them).
 --resume skips folds whose prediction file exists, so a restarted laptop loses at most one fold.
 """
 import argparse
+import functools
 import json
 import sys
 import tempfile
@@ -72,12 +76,13 @@ VARIANTS = {"all": {}, "speed": dict(channels=(0,)), "stb": dict(channels=(0, 1,
             "all_uncapped": {},                       # T06: M2 on every training lap (no 25-lap cap)
             "all_stem1": {},                          # T06 extra (decisions 12 Nov): an RNN with no stem, all 1024 steps
             "all_pace": dict(extra=PACE), "all_zf": dict(extra=["zf_" + f for f in zn.ZF]),     # T03b (models.Fused)
-            "gear": dict(channels=(3,)), "speed_gear": dict(channels=(0, 3))}                  # T35
+            "gear": dict(channels=(3,)), "speed_gear": dict(channels=(0, 3)),                  # T35
+            "all_thrclip": {}}                        # T38: all channels, LapData given thr_clipped() for X
 DEFAULT = {"E03": ["all"], "E07": ["speed", "stb", "gear_rpm", "all", "all_uncentred", "team_centred", "all_pace"],
            "E23": ["grid200"], "E10": ["all"], "E10b": ["all"], "E04": ["all", "all_uncapped", "all_stem1"], "E08": ["all_zf"],
            "E16": ["all"]}
 # Variants an experiment runs only when --variant names them, so a plain run never trains them again by accident
-WHEN_NAMED = {"E07": ["gear", "speed_gear"], "E16": ["team_centred"]}                            # T35, T33
+WHEN_NAMED = {"E07": ["gear", "speed_gear", "all_thrclip"], "E16": ["team_centred"]}             # T35, T38, T33
 # PLAN Appendix G3 (pilot subset): single-lap / same-lap pairs, for R, Q and R clean air; P5.3: stb near v1's 0.79
 G3 = {("E03", "all"): [(.924, .990), (.841, .909), (.918, .990)]}
 PILOT_STB = 0.79
@@ -169,13 +174,22 @@ def season_team_mask():
     return mask
 
 
+@functools.cache
+def thr_clipped():
+    """T38: a copy of X (in memory) with every throttle reading >= 95 set to 100. LapData takes its session means from
+    the array it is given, so the mean lap is clipped the same way as the lap."""
+    x = np.array(X); thr = x[:, :, 1]                 # a view, so the assignment below changes x
+    thr[thr >= 95] = 100
+    return x
+
+
 def fit(k, variant, lr, width, tag, nway=False, future=False, team=False):
     """One model on fold k: returns (model, data, history, cost). nway: train and stop early on the season mask.
     team (E10b): the classes are the lineages, among those of the lap's season."""
     tr, va = train_val(k, future)
     if M["cap"] and variant != "all_uncapped":        # statistics then come from the capped training laps too
         tr = cap_laps(laps, tr, M["cap"], seed=args.seed)
-    data = LapData(laps, X, tr, drivers, seed=args.seed, **VARIANTS[variant])
+    data = LapData(laps, thr_clipped() if variant == "all_thrclip" else X, tr, drivers, seed=args.seed, **VARIANTS[variant])
     if nway:
         data.mask = season_mask()                     # the loss and the validation accuracy both use data.mask
     if team:                                          # the same inputs and trainer; only the target changes
