@@ -75,7 +75,7 @@ V5_LABELS = {"HAM": (8, 0, "left", "center"), "ALO": (4, 6, "left", "bottom"), "
 V2_MIN_GAP = 5                 # % points; smaller throttle gaps sit on the straights (pedal calibration, not style)
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--fig", nargs="+", choices=["V1", "V2", "V3", "V4", "V5", "V6", "F1", "F22", "F24"], required=True)
+ap.add_argument("--fig", nargs="+", choices=["V1", "V2", "V3", "V4", "V5", "V6", "V10", "F1", "F22", "F24"], required=True)
 ap.add_argument("--target", choices=["slide", "report"], default="slide")
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="72 dpi, no animation, output discarded")
@@ -803,6 +803,60 @@ def f1_pipeline():
     ax.annotate("", (0.06 + w / 2, bot + h + 0.01), (0.06 + w / 2, mid), arrowprops=dict(arrowstyle="-|>", color=plots.INK3, lw=0.8))
     save(fig, "F1_pipeline")
 
+def v10_follow():
+    """V10 (T26): does style follow the driver? A: first-time pairings (E17, M1 full) against their T1 accuracy, ordered
+    by distance in the teammate graph. B: the continuing 2026 pairs, 2025 T1 accuracy to 2026 accuracy (E25, M1 full).
+    The shares kept are the portability ladder's (portability.csv), so the slide and F26 quote one number."""
+    sz = plots.use_style(args.target)
+    tab = results(args.subset) / "tables"
+    P = pd.read_csv(tab / "portability.csv")
+    share = lambda src: P[(P.source == src) & (P.model == "M1") & (P.input == "full")].iloc[0]
+    s17, s25 = share("E17"), share("E25")
+    A = pd.read_csv(tab / "E17.csv")
+    A = A[(A.model == "M1") & (A.variant == "full") & (A.split == "R") & A.eligible]
+    A = A.sort_values(["graph_distance", "season", "pairing"], ascending=[False, True, True]).reset_index(drop=True)
+    B = pd.read_csv(tab / "E25.csv")
+    B = B[(B.model == "M1") & (B.variant == "full") & (B.split == "R") & B.eligible & (B.group == "continuing")]
+    B = B[B.t1_2025.notna()].sort_values("single").reset_index(drop=True)   # LAW/VER has no 2025 bound (under 20 laps)
+    fig = plt.figure(figsize=sz["fig"] if slide else (6.5, 3.8))
+    title(fig, f"Style follows the driver, in part: {s17.share:.0%} survives a new teammate, {s25.share:.0%} the 2026 cars")
+    a = fig.add_axes([0.20, 0.13, 0.36, 0.62] if slide else [0.26, 0.12, 0.36, 0.76])
+    b = fig.add_axes([0.68, 0.13, 0.20, 0.62] if slide else [0.73, 0.12, 0.15, 0.76])
+    ms = 9 if slide else 5
+    for i, r in A.iterrows():
+        if np.isfinite(r.t1_e03):
+            a.plot([r.t1_e03], [i], "|", ms=ms * 1.6, mew=2, color=plots.INK3)
+        else:                                         # under 20 T1 laps for a driver: no bound, left out of the share
+            a.text(r.single + 0.02, i, "no T1 bound (too few laps); not in the share", va="center",
+                   fontsize=sz["note"] - 3, color=plots.INK3)
+        plots.dot_ci(a, i, r.single, None, None, plots.MODERN, size=ms)
+    a.axvline(0.5, color=plots.BASE, lw=0.8, zorder=0)
+    a.set_yticks(range(len(A)), [f"{r.pairing.replace('/', '–')} {r.season} · distance {r.graph_distance}" for r in A.itertuples()])
+    a.set_xlim(0.35, 1.0); a.set_ylim(-0.7, len(A) - 0.3); a.grid(axis="x")
+    a.tick_params(axis="y", length=0, colors=plots.INK2); a.spines["left"].set_visible(False)
+    a.set_xlabel("single-lap accuracy, race laps")
+    a.set_title((f"A  First-time teammates, predicted from earlier pairings\n● CNN    | the same pair's T1 accuracy\n"
+                 f"{s17.score:.3f} of {s17.bound:.3f}: " if slide else "A  First-time teammates (●), T1 (|)\n") +
+                f"{s17.share:.0%} kept [{s17.lo:.0%}, {s17.hi:.0%}]",
+                loc="left", fontsize=sz["note"], color=plots.INK2)
+    ly = list(B.single)
+    for k in range(1, len(ly)):                       # labels at least 0.022 apart, pushed upwards
+        ly[k] = max(ly[k], ly[k - 1] + 0.022)
+    for r, y in zip(B.itertuples(), ly):
+        b.plot([0, 1], [r.t1_2025, r.single], "-o", color=plots.MODERN, ms=ms * 0.7, lw=1.2, mec="white")
+        b.text(1.06, y, r.pair.replace("/", "–"), va="center", fontsize=sz["note"] - 2, color=plots.INK2)
+    b.axhline(0.5, color=plots.BASE, lw=0.8, zorder=0)
+    b.set_xticks([0, 1], ["2025 (T1)", "2026"]); b.set_xlim(-0.15, 1.0)
+    b.set_ylim(0.45, 1.0); b.grid(axis="y"); b.spines["bottom"].set_visible(False); b.tick_params(axis="x", length=0)
+    b.set_title((f"B  The same pairs in the 2026 cars,\nwith a CNN trained on 2018–25\n{s25.score:.3f} of {s25.bound:.3f}: "
+                 if slide else "B  The 2026 cars\n") + f"{s25.share:.0%} kept [{s25.lo:.0%}, {s25.hi:.0%}]", loc="left", fontsize=sz["note"], color=plots.INK2)
+    if slide:
+        fig.text(0.035, 0.02, f"Share kept = (mean accuracy − 0.5) / (mean T1 accuracy − 0.5) over the pairs, 95% CI from resampling pairs "
+                 f"({int(s17.pairs)} and {int(s25.pairs)} pairs). Distance: steps in the teammate graph between the two drivers.",
+                 fontsize=10, color=plots.INK3)
+    save(fig, "V10_follow")
+
+
 for f in args.fig:
     {"V1": v1_duel, "V2": v2_fingerprints, "V3": v3_pairs, "V4": v4_controls, "V5": v5_eigen, "V6": v6_answer,
-     "F22": f22_pace, "F24": f24_zone, "F1": f1_pipeline}[f]()
+     "F22": f22_pace, "F24": f24_zone, "F1": f1_pipeline, "V10": v10_follow}[f]()
