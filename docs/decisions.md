@@ -2612,3 +2612,16 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   CNN, the LSTMs and the GRU are level and only M5 is clearly above the CNN.
 - hypotheses.md still has notes from before T35 and T36 in two verdict cells (H1' the car,
   H4 where). The deck shows only each verdict's category; the text is for T27 to update.
+
+## 2026-11-18: the deck's questions slide, and the rain headline
+
+- Slide 22 now answers every question of research_questions.pdf (Q1–Q9) on one click each:
+  the answer, the 8/14 Oct threshold, a small chart and the slides with the evidence. Its
+  numbers are `rq` in data.js, read by `83_deck_data.py` from the tables; nothing is typed in.
+  The scorecard it replaces is a backup slide.
+- The rain slide said rain costs the dry-trained CNN 3.3 points. That compared every dry race
+  with every wet race, which are different pair-seasons. Like for like (E30 Q4, the same 58
+  pair-seasons, seed 0) the gap is -1.0 [-3.3, +0.9], so the headline is now that.
+- The controls slide gains E35's matched-tyres row (seed 0, read from E35.md, which has no
+  summary.csv row). The cost chart shows the GRU's 3-seed mean, as the ladder does.
+

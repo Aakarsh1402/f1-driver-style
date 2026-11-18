@@ -297,9 +297,10 @@
 
 <!-- 11 · controls -->
 <section class="slide s-wide" data-part="2" data-draw="controls">
-  <h1>Take away pace, traffic, gears or the race itself: teammates stay far above chance</h1>
+  <h1>Take away pace, traffic, tyres, gears or the race itself: teammates stay far above chance</h1>
   <div class="body"><div class="fig"></div></div>
   <aside class="notes"><p>Each row removes or changes one thing the model could be using. Blue: logistic regression on the 12 numbers. Green: the CNN.</p>
+  <p>Same tyres (E35, seed 0): only laps where the teammate ran the same compound within 3 laps of tyre age in the same race; nothing moves.</p>
   <p>Pedals only still gets 85%; tested on qualifying after training on races, 86%. Adding pace doesn't help, so pace isn't what it uses.</p>
   <p class="q">Q: Gears and RPM alone get 92% for the CNN? A: Yes, and that is a real finding: gear choice and shift points are driving decisions. T35 shows gear alone is 82%.</p></aside>
 </section>
@@ -365,9 +366,11 @@
 
 <!-- 16 · rain -->
 <section class="slide s-wide" data-part="3" data-draw="rain">
-  <h1>Rain costs the dry-trained CNN <span class="r v-raindrop"></span> points; fine-tuning on wet laps holds it at <em class="v-rainft"></em></h1>
-  <div class="body"><div class="fig"></div></div>
-  <aside class="notes"><p>E30. The condition is known before the lap (tyres and weather), so a router can send wet laps to a wet model. Training on wet laps alone fails: there are too few.</p>
+  <h1>Rain doesn't make teammates easier or harder to tell apart: <em class="v-rainsame"></em> points on the same pairs</h1>
+  <div class="body"><div class="fig"></div>
+    <div class="note-line" style="position:absolute;left:0;bottom:0">Dots: every dry race against every wet race, which are different pairs (a <span class="v-raindrop"></span>-point gap for the dry-trained CNN). Like for like, on the same <span class="v-rainn"></span> pair-seasons: <b class="v-rainci"></b>.</div></div>
+  <aside class="notes"><p>E30. The headline is like for like: wet against dry laps of the same pair-seasons (seed 0, E30 Q4). The dots pool every dry race and every wet race, so part of their gap is who happened to race in the wet. Fine-tuning on wet laps gets <span class="v-rainft"></span> on wet races.</p>
+  <p>The condition is known before the lap (tyres and weather), so a router can send wet laps to a wet model. Training on wet laps alone fails: there are too few.</p>
   <p class="q">Q: Why not always use the pooled model? A: It's close; with three seeds the fine-tuned wet arm is level with or ahead of the dry arm on wet laps.</p></aside>
 </section>
 
@@ -400,12 +403,13 @@
   <aside class="notes"><p>E12. We expected hand-built features to win with little data (H5). They never do. Self-supervised pretraining (E11) followed by fine-tuning stays below training from scratch; the frozen probe is far below.</p></aside>
 </section>
 
-<!-- 20 · scorecard -->
-<section class="slide s-wide" data-part="4" data-draw="score">
-  <h1>What we predicted on 8 October, and what we found</h1>
-  <div class="sub score-sum"></div>
-  <div class="body" style="top:290px"><div class="fig"></div></div>
-  <aside class="notes"><p>Thresholds written before any full-data result (hypotheses.md). Two clear misses, both in H5: hand-built features never win with little data, and pretraining doesn't help.</p></aside>
+<!-- 20 · the research questions, clickable -->
+<section class="slide s-rq" data-part="4" data-draw="rq" data-tag="The questions · click one">
+  <h1>Style is real, lives in the braking zones and mostly travels; the extra questions came back no</h1>
+  <div class="body rq-body"><div class="fig"></div></div>
+  <aside class="notes"><p>Every question from research_questions.pdf (8 Oct; Q6–Q9 added 14 Oct). Click one, or ↑ ↓. Each answer quotes its thresholds as written then, and links to the slide with the evidence; Q comes back here from any slide.</p>
+  <p>Yes: Q1, Q1′, Q2, Q4. Partly: Q3 (above chance, far from intact), Q6 (a small drift). No: Q7, Q8, Q9. Q5: deep, the plain CNN.</p>
+  <p class="q">Q: Why is Q4 a yes if the agreement is weak? A: The location claim holds against the right null (79% → 94%); the corner-by-corner agreement is positive but weak (ρ ≈ 0.18), and we say so.</p></aside>
 </section>
 
 <!-- 21 · close -->
@@ -422,6 +426,15 @@
   </div>
   <aside class="notes"><p>Three lines, then hand over to questions. Backup slides follow: metrics, the CNN's receptive field.</p></aside>
 </section>
+
+<!-- backup · scorecard -->
+<section class="slide s-wide" data-part="0" data-tag="Backup" data-draw="score">
+  <h1>What we predicted on 8 October, and what we found</h1>
+  <div class="sub score-sum"></div>
+  <div class="body" style="top:290px"><div class="fig"></div></div>
+  <aside class="notes"><p>Thresholds written before any full-data result (hypotheses.md). Two clear misses, both in H5: hand-built features never win with little data, and pretraining doesn't help.</p></aside>
+</section>
+
 
 <!-- B1 · metrics -->
 <section class="slide s-chart" data-part="0" data-tag="Backup" data-draw="metrics">
@@ -454,6 +467,7 @@
   <span class="count" id="count">LAP 01/01</span>
   <button type="button" id="b-next" aria-label="Next"><span>→</span></button>
   <button type="button" id="b-over" aria-pressed="false" title="Overview (O)"><span>overview</span></button>
+  <button type="button" id="b-rq" title="The research questions (Q)"><span>questions</span></button>
   <button type="button" id="b-theme" title="Colour scheme (C)"><span>colours</span></button>
   <button type="button" id="b-notes" aria-pressed="false" title="Speaker notes (N)"><span>notes</span></button>
   <button type="button" id="b-full" aria-pressed="false" title="Full screen (F)"><span>full screen</span></button>
@@ -484,6 +498,8 @@
     set(".v-p19", pc0(port("next season").share)); set(".v-p25", pc0(port("new regulations").share));
     const rd = D.rain.find(r => r.label.startsWith("CNN trained on dry")), rf = D.rain.find(r => r.label.includes("fine-tuned"));
     set(".v-raindrop", (100 * (rd.dry - rd.wet)).toFixed(1)); set(".v-rainft", pct(rf.wet));
+    const ws = D.rq.wet.same, sg = v => (v >= 0 ? "+" : "−") + Math.abs(100 * v).toFixed(1);
+    set(".v-rainsame", sg(ws.v)); set(".v-rainn", ws.n); set(".v-rainci", `${sg(ws.v)} points [${sg(ws.lo)}, ${sg(ws.hi)}]`);
     const S26 = D.seasons.find(r => r.year === 2026), old = D.seasons.filter(r => r.year < 2026).map(r => r.m1);
     set(".v-m26", pct(S26.m1)); set(".v-mrange", pct(Math.min(...old)) + "–" + pct(Math.max(...old)));
     const cm = D.cost.find(c => c.model.startsWith("M1:")).minutes, above = D.cost.filter(c => c.minutes && c.acc > D.cost.find(x => x.model.startsWith("M1:")).acc);

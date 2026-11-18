@@ -1,6 +1,6 @@
 /* Final deck (T28): navigation, builds, notes, and the charts. Every number drawn here comes from
    data.js, which scripts/83_deck_data.py writes from summary.csv and the result tables.
-   Keys: → / space / click next, ← back, O overview, N notes, F full screen. ?print draws every slide
+   Keys: → / space / click next, ← back, O overview, N notes, F full screen, C colours, Q the questions (↑ ↓ pick one). ?print draws every slide
    in its final state for a PDF (Chrome: print to PDF, or headless --print-to-pdf). */
 "use strict";
 const D = window.DECK;
@@ -340,7 +340,7 @@ DRAW.laps = (box, sl) => {
 
 DRAW.controls = (box, sl) => {
   const C = D.controls, W = 1728, H = 660, s = svg(box, W, H), g = E("g", {}, s);
-  const L = 560, R = W - 260, x = lin(.45, 1, L, R), rowH = 44;
+  const L = 560, R = W - 260, x = lin(.45, 1, L, R), rowH = 40;
   let yy = 30, prev = null;
   axisX(g, x, H - 70, [.5, .6, .7, .8, .9, 1], v => (100 * v).toFixed(0) + "%");
   E("line", { x1: x(.5), x2: x(.5), y1: 10, y2: H - 70, stroke: css("--muted"), "stroke-dasharray": "6 6" }, g);
@@ -537,7 +537,9 @@ DRAW.cost = (box, sl) => {
   const short = { "M1": "1D CNN", "M7-GRU": "GRU", "M7-LSTM, no stem": "LSTM, every point", "M7-LSTM, stride-4 stem": "LSTM, stride-4 stem",
     "M2: patch Transformer, every lap": "Transformer", "M2: patch Transformer, <= 25 laps": "Transformer, capped", "M1b": "InceptionTime-lite", "M4": "pretrained" };
   const nameOf = m => { for (const k of Object.keys(short).sort((a, b) => b.length - a.length)) if (m.startsWith(k)) return short[k]; return m; };
-  C.forEach((c, i) => {
+  C.forEach((c0, i) => {
+    let c = c0;
+    if (c.model.startsWith("M7-GRU")) c = { ...c, acc: lad("Bidirectional GRU").v };   // E24 quotes seed 0; the ladder's 3-seed mean
     const cx = x(lx(c.minutes)), cy = y(c.acc), cnn = c.model.startsWith("M1:"), nm = nameOf(c.model);
     E("circle", { cx, cy, r: cnn ? 18 : 12, fill: cnn ? css("--purple") : css("--modern"), stroke: css("--bg"), "stroke-width": 2, class: "pop", style: `--del:${.2 + i * .1}s` }, g);
     const place = { "LSTM, stride-4 stem": [0, -16], "GRU": [0, -6], "InceptionTime-lite": [1, -14], "Transformer": [1, 7], "pretrained": [1, -14] }[nm];
@@ -590,6 +592,219 @@ DRAW.cnn = (box, sl) => {
   let i = 0; const step = () => { const xx = x(i); r.setAttribute("x", xx); out.setAttribute("cx", xx + (x(win) - x(0)) / 2); ln.setAttribute("x1", xx + (x(win) - x(0)) / 2); ln.setAttribute("x2", xx + (x(win) - x(0)) / 2); i = (i + 1) % (n - win); };
   step(); if (!PRINT) every(sl, 40, step);
 };
+
+/* ---------- the research questions, one click each (Q1-Q9 of research_questions.pdf, 8 Oct + 14 Oct) ---------- */
+const P1 = v => (100 * v).toFixed(1) + "%";
+const PT = v => (v >= 0 ? "+" : "−") + Math.abs(100 * v).toFixed(1);       // a difference, in points
+const ciT = r => `[${(100 * r.lo).toFixed(1)}, ${(100 * r.hi).toFixed(1)}]`;
+const pT = p => p < .001 ? "p < 0.001" : `p = ${+(+p).toPrecision(2)}`;
+const ctl = lab => D.controls.find(r => r.label === lab);
+const lad = lab => D.ladder.find(r => r.label === lab);
+const SLIDE_NAME = { race: "the headline", ladder: "every model", pace: "lap time", controls: "the controls", carriers: "what carries it",
+  seat: "seat placebo", trap: "the car trap", folds: "unseen circuits", portability: "portability", e18: "new teammate", follow: "new pairings",
+  seasons: "2026 cars", attention: "braking zones", cnn: "the CNN's window", curves: "learning curves", cost: "cost", negatives: "what didn't work", rain: "rain" };
+
+// a dot per row with its 95% interval, and dashed reference lines (chance, the 8 Oct threshold)
+function miniDots(box, rows, { lo = .45, hi = 1, refs = [], W = 980, Lw = 380 }) {
+  const rh = 38, H = 48 + rows.length * rh + 36, s = svg(box, W, H), g = E("g", {}, s), x = lin(lo, hi, Lw, W - 90);
+  const ticks = []; for (let v = Math.ceil(lo * 10) / 10; v <= hi + 1e-9; v += .1) ticks.push(+v.toFixed(1));
+  const y0 = 48 + rows.length * rh;
+  ticks.forEach(t => { E("line", { x1: x(t), x2: x(t), y1: 40, y2: y0, stroke: css("--line") }, g); T(g, x(t), y0 + 28, (100 * t).toFixed(0) + "%", { "text-anchor": "middle", "font-size": 18, class: "num" }); });
+  refs.forEach((r, k) => { E("line", { x1: x(r.v), x2: x(r.v), y1: 22 + (r.dy || 0), y2: y0, stroke: r.c || css("--muted"), "stroke-width": 2, "stroke-dasharray": "6 5" }, g);
+    T(g, x(r.v) + (r.left ? -8 : 8), 16 + (r.dy || 0), r.label, { "text-anchor": r.left ? "end" : "start", "font-size": 17, fill: r.c || css("--muted") }); });
+  rows.forEach((r, i) => {
+    const y = 48 + i * rh + rh / 2 - 4, del = .1 + i * .1, c = r.c || css("--modern");
+    T(g, Lw - 18, y + 7, r.label, { "text-anchor": "end", "font-size": 21, fill: r.strong ? css("--text") : css("--text2"), "font-weight": r.strong ? 600 : 400 });
+    if (r.lo != null) E("line", { x1: x(r.lo), x2: x(r.hi), y1: y, y2: y, stroke: c, "stroke-width": 3, "stroke-opacity": .55, class: "fade", style: `--del:${del + .3}s` }, g);
+    E("circle", { cx: x(r.v), cy: y, r: r.strong ? 11 : 9, fill: c, stroke: css("--bg"), "stroke-width": 2, class: "pop", style: `--del:${del}s` }, g);
+    T(g, x(r.hi ?? r.v) + 16, y + 7, (100 * r.v).toFixed(1), { "font-size": 20, "font-weight": 700, class: "num fade", fill: css("--text"), style: `--del:${del + .3}s` });
+  });
+  kick(s);
+}
+// a sign test drawn as n cells, k of them filled: what the hypothesis predicted, against half (what chance gives)
+function miniSigns(box, rows, W = 980) {
+  const rh = 92, H = rows.length * rh + 10, s = svg(box, W, H), g = E("g", {}, s), L = 0, R = W - 300;
+  rows.forEach((r, i) => {
+    const y = i * rh + 30, sig = r.p < .05, c = sig ? css("--green") : css("--muted"), cw = (R - L) / r.n;
+    T(g, L, y, r.label, { "font-size": 21, fill: css("--text2") });
+    for (let j = 0; j < r.n; j++) E("rect", { x: L + j * cw + 1, y: y + 14, width: Math.max(1.5, cw - 3), height: 34, fill: j < r.k ? c : css("--line"),
+      class: "pop", style: `--del:${.1 + i * .25 + j * (.6 / r.n)}s` }, g);
+    const xh = L + (R - L) / 2;
+    E("line", { x1: xh, x2: xh, y1: y + 6, y2: y + 56, stroke: css("--yellow"), "stroke-width": 2, "stroke-dasharray": "4 4" }, g);
+    if (i === 0) T(g, xh + 6, y + 70, "half: what chance gives", { "font-size": 15, fill: css("--yellow") });
+    T(g, R + 20, y + 40, `${r.k} of ${r.n}`, { "font-size": 24, "font-weight": 700, class: "num", fill: css("--text") });
+    T(g, R + 160, y + 40, pT(r.p), { "font-size": 19, class: "num", fill: sig ? css("--green") : css("--red") });
+  });
+  kick(s);
+}
+// shares of the lap, 0 to 100%
+function miniShares(box, rows, W = 980) {
+  const rh = 74, H = rows.length * rh + 40, s = svg(box, W, H), g = E("g", {}, s), L = 0, R = W - 110, x = lin(0, 1, L, R);
+  rows.forEach((r, i) => {
+    const y = i * rh + 8, del = .15 + i * .3;
+    T(g, L, y + 18, r.label, { "font-size": 20, fill: css("--text2") });
+    E("rect", { x: L, y: y + 28, width: R - L, height: 28, fill: css("--fill"), stroke: css("--line") }, g);
+    E("rect", { x: L, y: y + 28, width: x(r.v) - L, height: 28, fill: r.c, class: "growx", style: `--del:${del}s` }, g);
+    T(g, R + 14, y + 52, (100 * r.v).toFixed(1) + "%", { "font-size": 26, "font-weight": 700, class: "num fade", fill: css("--text"), style: `--del:${del + .6}s` });
+  });
+  kick(s);
+}
+
+function rqList() {
+  const R = D.rq, cnn = lad("1D CNN"), best = D.ladder[0], C = css;
+  const mo = D.ladder.filter(r => r.fam === "mo"), cl = D.ladder.filter(r => r.fam === "cl");
+  const minMo = Math.min(...mo.map(r => r.v)), maxCl = Math.max(...cl.map(r => r.v));
+  const all = ctl("All lap information"), clean = ctl("Clean-air laps only"), tyre = ctl("Same tyres as the teammate"),
+        quali = ctl("Trained on races, tested on qualifying"), stb = ctl("Pedals only"), gear = ctl("Gears and RPM only");
+  const seatM = k => D.seat.reduce((a, r) => a + r[k], 0) / D.seat.length;
+  const e18 = g => D.e18.find(r => r.group === g).v;
+  const port = D.portability.find(r => r.rung.startsWith("later"));
+  const cv = name => D.curves.lines.find(l => l.model.startsWith(name)).pts, cnnC = cv("M1"), c2C = cv("C2, 12"), ftC = cv("M4 fine");
+  const cost = k => D.cost.find(c => c.model.startsWith(k)).minutes;
+  const rain = l => D.rain.find(r => r.label === l), rd = rain("CNN trained on dry laps"), rf = rain("CNN, dry then fine-tuned on wet");
+  const cnnCI = { v: all.m, lo: all.m_lo, hi: all.m_hi };
+  const w = R.where, dr = R.drift, e17 = R.e17, e25 = R.e25, att = D.attention.facts[0];
+  return [
+    { id: "Q1", q: "Can one lap tell two teammates apart?", v: "yes", exps: "E01–E03, E13", go: ["race", "ladder", "pace"],
+      a: `Yes. One lap names the right teammate ${P1(all.m)} of the time on circuits the model never saw. Lap time alone: at most ${P1(R.c0.v)}.`,
+      pred: "≥ 80% for both the classical and the deep branch; lap time alone ≤ 60%; permutation p ≤ 0.001. All three met.",
+      chart: b => miniDots(b, [
+        { ...R.c0, label: "Lap time only (best of 3)", c: C("--base") },
+        { ...lad("One global model"), label: "One global log. regression", c: C("--classical") },
+        { ...lad("Logistic regression"), label: "Logistic regression per pair", c: C("--classical") },
+        { ...cnnCI, label: "1D CNN (3 seeds)", c: C("--modern"), strong: true },
+        { ...best, label: "Triplet embedding (best)", c: C("--purple") }], { refs: [{ v: .5, label: "chance" }, { v: .8, label: "target 80%", c: C("--yellow") }] }),
+      facts: [`Shuffled driver labels: permutation <b>p ≤ ${R.perm}</b> for every model.`,
+              `Every deep model beats every classical one: the worst deep model gets <b>${P1(minMo)}</b>, the best classical one <b>${P1(maxCl)}</b>.`,
+              `Scored against the teammate's same lap, the CNN is right <b>${P1(cnn.pairs)}</b> of the time.`] },
+    { id: "Q1′", q: "… and is that really the driver's style?", v: "yes", exps: "E05–E07, E10, E32, E35", go: ["controls", "carriers", "seat", "trap"],
+      a: `Yes. Without traffic, with matched tyres, on qualifying laps or with no gears and RPM, the CNN stays at ${(100 * stb.m).toFixed(0)}–${(100 * tyre.m).toFixed(0)}%.`,
+      pred: "clean-air laps within 3 points; race → qualifying ≥ 75%; speed, throttle and brake only ≥ 75%. All met.",
+      chart: b => miniDots(b, [
+        { label: "All laps (reference)", v: all.m, lo: all.m_lo, hi: all.m_hi, strong: true },
+        { label: "Clean-air laps only", v: clean.m, lo: clean.m_lo, hi: clean.m_hi },
+        { label: "Same tyres as teammate", v: tyre.m, lo: tyre.m_lo, hi: tyre.m_hi },
+        { label: "Trained on races, tested on quali", v: quali.m, lo: quali.m_lo, hi: quali.m_hi },
+        { label: "Speed, throttle, brake only", v: stb.m, lo: stb.m_lo, hi: stb.m_hi }], { lo: .45, refs: [{ v: .5, label: "chance" }, { v: .75, label: "target 75%", c: C("--yellow") }] }),
+      facts: [`Gears and RPM alone get <b>${P1(gear.m)}</b>, more than the pedals: gear choice carries much of it.`,
+              `Among all ~20 drivers, <b>${P1(R.nway.team)}</b> of the CNN's errors name the teammate (chance ${P1(R.nway.chance)}): the car is a strong signal, so we compare teammates.`,
+              `Seat placebo: a new driver in the same seat is spotted <b>${P1(seatM("real"))}</b>; the same driver across two periods <b>${P1(seatM("placebo"))}</b>.`] },
+    { id: "Q2", q: "Does it work on circuits it has never seen?", v: "yes", exps: "E01–E03, E16", go: ["folds", "portability"],
+      a: `Yes. ${P1(all.m)} on unseen circuits, and ${P1(R.later.m1.v)} on unseen circuits in seasons after the training data.`,
+      pred: "≥ 80% on unseen circuits; ≥ 70% on unseen circuits in 2024–25 after training on 2018–23. Both met.",
+      chart: b => miniDots(b, [
+        { ...cnnCI, label: "Unseen circuits · CNN", strong: true },
+        { label: "+ later seasons · CNN", ...R.later.m1 },
+        { ...R.later.gru, label: "+ later seasons · GRU", c: C("--purple") },
+        { ...R.later.c2, label: "+ later seasons · global LR", c: C("--classical") }],
+        { refs: [{ v: .5, label: "chance" }, { v: .7, label: "target, later seasons 70%", c: C("--yellow"), dy: 20, left: true }, { v: .8, label: "target, circuits 80%", c: C("--yellow") }] }),
+      facts: [`Five folds grouped by circuit: <b>every number in this talk</b> is on circuits the model never trained on.`,
+              `In later seasons the CNN keeps <b>${P1(port.share)}</b> of its margin above chance.`] },
+    { id: "Q3", q: "Does style follow a driver to a new team?", v: "partly", exps: "E17–E19, E25", go: ["portability", "e18", "follow", "seasons"],
+      a: `Partly. On ${e17.full.n} pairings it never saw, the CNN is right ${P1(e17.full.v)} of the time, against ${P1(e17.full.seen)} for pairs it knows.`,
+      pred: "sign-flip test p < 0.05 with speed, throttle and brake only, over ~16 pairings. Met on 11 pairings, but far from intact.",
+      chart: b => miniDots(b, [
+        { label: "Same pairs, seen in training", v: e17.full.seen, c: C("--green"), strong: true },
+        { label: "New pairing · every channel", ...e17.full },
+        { ...e17.car_agnostic, label: "New pairing · speed + pedals", c: C("--classical") },
+        { label: "2026 cars · every channel", ...e25.full },
+        { ...e25.car_agnostic, label: "2026 cars · speed + pedals", c: C("--classical") }], { lo: .35, refs: [{ v: .5, label: "chance" }] }),
+      facts: [`Sign-flip tests: <b>${pT(e17.car_agnostic.p)}</b> (${e17.car_agnostic.n} new pairings), <b>${pT(e25.car_agnostic.p)}</b> (${e25.car_agnostic.n} pairs in the 2026 cars). Only ${R.e25_first} brand-new 2026 pairs: too few to test.`,
+              `First attempt, kept on purpose: a pair's classifier reused with a new teammate falls to <b>${P1(e18("new teammate, same team"))}</b> (same teammate ${P1(e18("same teammate (control)"))}).`,
+              `Centring each lap on the team's average lap does best: <b>${P1(e17.team_centred.v)}</b> on new pairings.`] },
+    { id: "Q4", q: "Where in the lap does style live?", v: "yes", exps: "E15, E20–E22", go: ["attention", "cnn"],
+      a: `In the braking zones. They are ${w.cover.toFixed(1)}% of the lap but get ${w.ig.toFixed(1)}% of the CNN's attribution.`,
+      pred: "concentrated in braking zones, and the CNN agrees with a single-corner classifier on which corners matter. Met; the agreement is weak.",
+      chart: b => miniShares(b, [
+        { label: "Braking-zone windows: share of the lap's length", v: w.cover / 100, c: C("--base") },
+        { label: "… share of how each lap differs from its session's average lap", v: w.dev / 100, c: C("--classical") },
+        { label: "… share of the CNN's attribution (integrated gradients)", v: w.ig / 100, c: C("--purple") }]),
+      facts: [`One braking zone on its own separates teammates <b>${P1(w.zone)}</b> of the time (median over ${w.zone_n} zones).`,
+              `The CNN and a single-corner classifier agree, weakly: Spearman ρ = <b>+${w.rho.toFixed(2)}</b>, positive in ${Math.round(100 * w.rho_k / w.rho_n)}% of ${fmtInt(w.rho_n)} cells.`,
+              `Readable: "<b>${att.text}</b>" into turn ${att.corner}, Montréal 2023. Letting corners shift in time (DTW) hurts: ${P1(w.dtw[0].v)} → ${P1(w.dtw[1].v)}.`] },
+    { id: "Q5", q: "Classical or deep: which would we use?", v: "deep", exps: "E04, E11–E13, E24", go: ["ladder", "curves", "cost"],
+      a: `Deep, and the plain 1D CNN: ${(100 * (best.v - cnn.v)).toFixed(1)} points behind the best model, and the fastest deep model to train (${cost("M1:")} min).`,
+      pred: "deep wins on accuracy (met); hand-built features win with 10–50 laps (not met); pretraining narrows the gap (not met); a small CNN matches a Transformer (met).",
+      chart: b => miniDots(b, ["Triplet embedding", "Bidirectional GRU", "1D CNN", "Patch Transformer", "LR + corner features", "Logistic regression", "One global model"].map(l => {
+        const r = lad(l); return { label: l + (r.seeds > 1 ? ` (${r.seeds} seeds)` : ""), ...r, c: r.label.startsWith("Triplet") ? C("--purple") : r.fam === "mo" ? C("--modern") : C("--classical"), strong: l === "1D CNN" }; }),
+        { lo: .8, hi: 1 }),
+      facts: [`With 10 laps per driver the CNN still leads hand-built features by <b>${PT(cnnC[0][0] - c2C[0][0])}</b> points; the curves never cross.`,
+              `Pretraining, then fine-tuning: <b>${PT(ftC[0][0] - cnnC[0][0])}</b> points at 10 laps, ${PT(ftC[ftC.length - 1][0] - cnnC[cnnC.length - 1][0])} with every lap.`,
+              `Transformer and InceptionTime-lite: ~2 points lower at <b>${(cost("M2: patch Transformer, every") / cost("M1:")).toFixed(1)}×</b> and <b>${(cost("M1b") / cost("M1:")).toFixed(1)}×</b> the CNN's training time.`] },
+    { id: "Q6", q: "Does a driver's style drift over time?", v: "partly", exps: "E27", go: ["portability"],
+      a: `A little. Trained on one half of a season, a model loses ${(100 * dr.v).toFixed(1)} points on the other half; a year later it keeps ${P1(dr.ret.v)} of its accuracy.`,
+      pred: "sign tests at p < 0.05 (added 14 Oct). Drift within a season: met. Closer to their own other seasons than to their teammate: not met.",
+      chart: b => miniSigns(b, [
+        { label: "Pair-seasons where training on the other half of the season costs accuracy", k: dr.k, n: dr.n, p: dr.p },
+        { label: "Drivers closer to their own other seasons than to their teammate's", k: dr.self_k, n: dr.self_n, p: dr.self_p }]),
+      facts: [`The drift is small: <b>${PT(dr.v)}</b> points ${ciT(dr)}.`,
+              `A pair's classifier one year on (${dr.ret_n} pairs): <b>${P1(dr.ret.v)}</b> ${ciT(dr.ret)} of its accuracy that year.`,
+              `Own seasons against the teammate's: +${dr.self.toFixed(3)} on average, but only ${dr.self_k} of ${dr.self_n} drivers (${pT(dr.self_p)}).`] },
+    { id: "Q7", q: "Do long-term teammates converge?", v: "no", exps: "E28", go: ["negatives"],
+      a: "No. Teammates who stay together don't become harder to tell apart, on any of three measures.",
+      pred: "per pair, the slope over seasons together is below 0; sign test over pairs p < 0.05. Not met.",
+      chart: b => miniSigns(b, R.converge.map((m, i) => ({ label: `Pairs whose ${["logistic-regression accuracy falls", "style distance shrinks", "CNN accuracy falls"][i]} over the years`, k: m.k, n: m.n, p: m.p }))),
+      facts: [`Closest to a trend: the style distance, <b>${R.converge[1].k} of ${R.converge[1].n}</b> pairs (${pT(R.converge[1].p)}).`,
+              "Years together also bring car changes and experience (2022's new rules fall inside VER–PER and LEC–SAI), so even a slope wouldn't prove copying."] },
+    { id: "Q8", q: "Is the faster teammate the steadier one?", v: "no", exps: "E29", go: ["negatives"],
+      a: "No. The faster teammate isn't reliably steadier, and our per-lap risk index failed its own check.",
+      pred: "sign test over pair-seasons, p < 0.05. Not met for steadiness; the risk result isn't claimed.",
+      chart: b => miniSigns(b, R.steady.map(m => ({ label: `Pair-seasons where the faster driver is ${m.what}`, k: m.k, n: m.n, p: m.p }))),
+      facts: [`Risk index (late braking, apex speed, early throttle, corrections): laps deleted at pace should score higher. AUC <b>${R.auc.v.toFixed(3)}</b> [${R.auc.lo.toFixed(3)}, ${R.auc.hi.toFixed(3)}], where 0.5 means no relation.`,
+              `So "the faster driver takes less risk" (${R.risk[0]} of ${R.risk[1]} pair-seasons) is not claimed.`] },
+    { id: "Q9", q: "Is style clearer, or murkier, in the rain?", v: "no", vl: "no change", exps: "E30", go: ["rain"],
+      a: `Neither, as far as we can see. On the same ${R.wet.same.n} pair-seasons, wet laps score ${PT(R.wet.same.v)} points against dry ${ciT(R.wet.same)}.`,
+      pred: "descriptive only: there are few wet races.",
+      chart: b => miniDots(b, [
+        { label: "Dry-trained CNN · dry races", v: rd.dry, strong: true },
+        { label: "Dry-trained CNN · wet races", v: rd.wet, lo: rd.wet_lo, hi: rd.wet_hi },
+        { label: "Dry, fine-tuned on wet · wet", v: rf.wet, lo: rf.wet_lo, hi: rf.wet_hi, c: C("--purple") },
+        { label: "Wet laps only · wet races", v: rain("CNN on wet laps only").wet, lo: rain("CNN on wet laps only").wet_lo, hi: rain("CNN on wet laps only").wet_hi, c: C("--base") }],
+        { lo: .7, hi: 1 }),
+      facts: [`The dots compare all dry races with all wet ones, which are different pairs; the like-for-like gap above is within noise.`,
+              `Sending each lap to a wet or a dry model: <b>${PT(R.wet.routed.v)}</b> points ${ciT(R.wet.routed)}. Nothing gained.`,
+              `Best wet drive (Turkey 2021): VER beat PER on ${R.wet.share}% of their wet laps, and all of his gain came in the braking zones.`] },
+  ];
+}
+
+let rqSel = 0;
+DRAW.rq = (box, sl) => {
+  const Q = rqList(), chip = (v, l) => `<span class="rq-chip v-${v}">${l || v}</span>`;
+  box.innerHTML = "";
+  if (PRINT) {                                        // the PDF can't click: every short answer at once
+    const grid = document.createElement("div"); grid.className = "rq-print"; box.appendChild(grid);
+    Q.forEach(q => { const e = document.createElement("div"); e.className = "rq-pcard";
+      e.innerHTML = `<div class="rq-ph"><b class="mono">${q.id}</b><span>${q.q}</span>${chip(q.v, q.vl)}</div><div class="rq-pa">${q.a}</div><div class="rq-px mono">${q.exps}</div>`; grid.appendChild(e); });
+    return;
+  }
+  const wrap = document.createElement("div"); wrap.className = "rq"; box.appendChild(wrap);
+  const list = document.createElement("div"); list.className = "rq-list"; wrap.appendChild(list);
+  const panel = document.createElement("div"); panel.className = "rq-panel panel"; wrap.appendChild(panel);
+  const pick = i => {
+    rqSel = (i + Q.length) % Q.length; const q = Q[rqSel];
+    list.querySelectorAll("button").forEach((b, j) => b.classList.toggle("sel", j === rqSel));
+    const go = q.go.map(d => { const k = slides.findIndex(s => s.dataset.draw === d); return k < 0 ? "" :
+      `<button class="rq-go" data-k="${k}"><span>→ slide ${k + 1} · ${SLIDE_NAME[d] || d}</span></button>`; }).join("");
+    panel.innerHTML = `<div class="rq-top"><span class="rq-id mono">${q.id}</span><span class="rq-qq">${q.q}</span>${chip(q.v, q.vl)}</div>
+      <div class="rq-a">${q.a}</div><div class="rq-pred"><b>Predicted on 8 Oct:</b> ${q.pred}</div>
+      <div class="rq-chart"></div><ul class="rq-facts">${q.facts.map(f => `<li>${f}</li>`).join("")}</ul>
+      <div class="rq-foot"><span class="mono rq-exps">${q.exps}</span>${go}</div>`;
+    q.chart(panel.querySelector(".rq-chart"));
+    panel.querySelectorAll(".rq-go").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); rqBack = cur; show(+b.dataset.k); toast("Press Q to come back to the questions"); }));
+    panel.classList.remove("in"); void panel.offsetWidth; panel.classList.add("in");
+  };
+  Q.forEach((q, i) => {
+    const b = document.createElement("button"); b.style.setProperty("--del", `${.05 + i * .05}s`);
+    b.innerHTML = `<b class="mono">${q.id}</b><span>${q.q}</span>${chip(q.v, q.vl)}`;
+    b.addEventListener("click", e => { if (document.body.classList.contains("overview")) return; e.stopPropagation(); pick(i); b.blur(); });
+    list.appendChild(b);
+  });
+  panel.addEventListener("click", e => { if (!document.body.classList.contains("overview")) e.stopPropagation(); });   // reading the panel shouldn't advance the deck
+  sl._pick = d => pick(rqSel + d);
+  pick(rqSel); kick(list);
+};
+let rqBack = null;
+function toast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), 2200); }
 
 /* ---------- colour schemes ---------- */
 const THEMES = [["carbon", "Carbon"], ["white", "White · best in a bright room"], ["night", "Night race"], ["green", "Racing green"], ["projector", "Projector · maximum contrast"]];
@@ -686,6 +901,8 @@ if (PRINT) {
     else if (e.key === "o" || e.key === "O" || (e.key === "Escape" && document.body.classList.contains("overview"))) toggleOverview();
     else if (e.key === "f" || e.key === "F") toggleFull();
     else if (e.key === "c" || e.key === "C") cycleTheme();
+    else if (e.key === "q" || e.key === "Q") { const k = slides.findIndex(s => s.dataset.draw === "rq"); if (k >= 0) show(k); }
+    else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && slides[cur]._pick) { e.preventDefault(); slides[cur]._pick(e.key === "ArrowUp" ? -1 : 1); }
     else if (e.key === "Home") show(0); else if (e.key === "End") show(slides.length - 1);
   });
   document.querySelector(".stage").addEventListener("click", e => {
@@ -696,7 +913,7 @@ if (PRINT) {
   let uiT;                                            // the control bar shows while the mouse moves, then hides
   addEventListener("mousemove", () => { document.body.classList.add("ui"); clearTimeout(uiT); uiT = setTimeout(() => document.body.classList.remove("ui"), 2500); });
   const on = (id, f) => { const b = document.getElementById(id); if (b) b.addEventListener("click", e => { e.stopPropagation(); f(); b.blur(); }); };
-  on("b-prev", prev); on("b-next", next); on("b-over", () => toggleOverview()); on("b-theme", cycleTheme); on("b-full", toggleFull); on("b-notes", toggleNotes);
+  on("b-prev", prev); on("b-next", next); on("b-over", () => toggleOverview()); on("b-theme", cycleTheme); on("b-full", toggleFull); on("b-notes", toggleNotes); on("b-rq", () => { const k = slides.findIndex(s => s.dataset.draw === "rq"); if (k >= 0) show(k); });
   document.addEventListener("fullscreenchange", () => document.getElementById("b-full").setAttribute("aria-pressed", !!document.fullscreenElement));
   show((parseInt(location.hash.slice(1)) || 1) - 1);
 }

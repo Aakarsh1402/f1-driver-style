@@ -176,6 +176,13 @@ def controls():
             out.append(dict(group=group, label=lab, c=r3(rc.value), c_lo=r3(rc.ci_lo), c_hi=r3(rc.ci_hi), base=kc[1] == "C0",
                             m=r3(rm.value) if rm is not None else None, m_lo=r3(rm.ci_lo) if rm is not None else None,
                             m_hi=r3(rm.ci_hi) if rm is not None else None))
+    # E35 (T41) reads the prediction files and writes no summary.csv row: seed 0, laps whose teammate ran the
+    # same compound within 3 laps of tyre age in the same race
+    t = {r[0]: ci_cell(r[4]) for r in md_rows("E35") if r[0].endswith("matched in the race")}
+    (c, c_lo, c_hi), (m, m_lo, m_hi) = t["C1-LR, matched in the race"], t["CNN, matched in the race"]
+    i = next(k for k, r in enumerate(out) if r["label"] == "Clean-air laps only")
+    out.insert(i + 1, dict(group="Change the test", label="Same tyres as the teammate", c=c, c_lo=c_lo, c_hi=c_hi, base=False,
+                           m=m, m_lo=m_lo, m_hi=m_hi))
     return out
 
 
@@ -310,9 +317,63 @@ def scorecard():
     return out
 
 
+def rq():
+    """The questions slide: the numbers each answer quotes that no other slide carries (Q1-Q9)."""
+    txt = lambda n: (TAB / f"{n}.md").read_text()
+    first = lambda n, f: next(r for r in md_rows(n) if f(r))
+    num = lambda s: float(re.search(r"[-+]?\d*\.\d+|\d+", s.replace("−", "-")).group())
+    ci = lambda s: dict(zip(("v", "lo", "hi"), ci_cell(s.replace("−", "-"))))
+    pt = lambda r: dict(v=r3(r.value), lo=r3(r.ci_lo), hi=r3(r.ci_hi))
+    kofn = lambda s: [int(x) for x in re.findall(r"\d+", s)[:2]]
+    c0 = max((row("E01", "C0", v) for v in ("style", "pace3", "pace_adj")), key=lambda r: r.value)
+    perm = max(row(*k).perm_p for k in (("E01", "C1-LR", "style"), ("E02", "C2", "style"), ("E03", "M1", "all")))
+    e35 = {(r[0]): r for r in md_rows("E35")}
+    e10 = first("E10", lambda r: r[0] == "M1" and r[1] == "all")
+    e16 = {r[0]: ci(r[3].split("/")[0]) for r in md_rows("E16") if r[1] in ("style", "all")}
+    q3 = lambda n, grp, m, var: first(n, lambda r, o=int(grp is not None): (o == 0 or r[0] == grp) and r[o:o + 3] == [m, var, "R"])
+    def q3row(r, off):   # off = index of the 'single' column
+        return dict(n=int(r[off - 1]), v=num(r[off]), lo=num(r[off + 1]), hi=num(r[off + 2]), p=num(r[off + 3]), seen=num(r[-1]))
+    e17 = {var: q3row(q3("E17", None, "M1", var), 4) for var in ("car_agnostic", "full", "team_centred")}
+    e17["c2"] = q3row(q3("E17", None, "C2", "car_agnostic"), 4)
+    e25 = {var: q3row(q3("E25", "continuing", "M1", var), 5) for var in ("car_agnostic", "full")}
+    e25_first = sum(1 for r in md_rows("E25") if r[1] == "first-time" and r[-1] == "True")
+    e20 = re.search(r"cover (\d+\.\d)% of the lap.*?has (\d+\.\d)% of its mass in them; \|IG\| has (\d+\.\d)%", txt("E20"), re.S)
+    zone = re.search(r"median single-zone accuracy (\d\.\d+)", txt("E21")).group(1)
+    zone_n = re.search(r"\*\*([\d,]+) \(pair-season, circuit, zone\) cells", txt("E21")).group(1)
+    e22 = re.search(r"median ([-+]\d\.\d+).*?ρ > 0 in (\d+) of (\d+) cells.*?p = ([\d.e-]+)", txt("E22"))
+    dif = re.search(r"([\d,]+) \(pair-season, race, zone, feature\) cells; \|t\| > 3 in (\d+)%", txt("E21_differences"))
+    dtw = [ci(first("E15", lambda r: r[0] == "speed1024" and r[3] == w)[6]) for w in ("±0", "±250")]
+    drift = re.search(r"mean drift ([-+]\d\.\d+) \[([-+]\d\.\d+), ([-+]\d\.\d+)\]; positive in (\d+) of (\d+) \(sign test p = ([\d.]+)\)", txt("E27"))
+    ret = first("E27", lambda r: r[0] == "1")
+    selfcar = re.search(r"self − car ([-+]\d\.\d+).*?self beats car for (\d+) of (\d+) \(sign test p = ([\d.]+)\)", txt("E27"))
+    e28 = [dict(what=w, k=kofn(r[3])[0], n=kofn(r[3])[1], p=num(r[4])) for w, r in
+           (("fixed-budget accuracy, logistic regression", first("E28", lambda r: r[0].startswith("1. "))),
+            ("distance between the two drivers' styles", first("E28", lambda r: r[0].startswith("2. "))),
+            ("CNN accuracy", first("E28", lambda r: r[0].startswith("3. "))))]
+    e29 = [dict(what=w, k=kofn(r[5])[0], n=kofn(r[5])[1], p=num(r[6])) for w, r in
+           (("steadier lap to lap", first("E29", lambda r: r[0] == "sd_lap")), ("steadier corner to corner", first("E29", lambda r: r[0] == "sd_corner")))]
+    risk = kofn(first("E29", lambda r: r[0] == "risk")[5])
+    auc = first("E29", lambda r: r[0] == "Q" and r[1].startswith("AUC of risk, deleted at pace"))
+    def e30(m, c):
+        r = first("E30", lambda r: r[0] in ("3", "4") and r[1] == m and r[2] == c)
+        return dict(ci(r[5]), n=int(r[-1]))
+    case = re.search(r"VER was faster on (\d+)% of them; median gap (\d\.\d+) s a lap, mean (\d\.\d+) s", txt("E30_case"))
+    zones_case = re.search(r"hold \+(\d\.\d+) s of it", txt("E30_case")).group(1)
+    return dict(c0=pt(c0), perm=r3(perm), tyres=dict(c=ci(f"{e35['C1-LR, matched in the race'][4]}"), m=ci(e35['CNN, matched in the race'][4])),
+                nway=dict(team=num(e10[5]), chance=num(e10[6])), later=dict(c2=e16["C2"], m1=e16["M1"], gru=e16["M7-GRU"]),
+                e17=e17, e25=e25, e25_first=e25_first,
+                where=dict(cover=float(e20[1]), dev=float(e20[2]), ig=float(e20[3]), zone=float(zone), zone_n=zone_n, rho=float(e22[1]),
+                           rho_k=int(e22[2]), rho_n=int(e22[3]), rho_p=e22[4].rstrip("."), cells=dif[1], t3=int(dif[2]), dtw=dtw),
+                drift=dict(v=float(drift[1]), lo=float(drift[2]), hi=float(drift[3]), k=int(drift[4]), n=int(drift[5]), p=float(drift[6]),
+                           ret=ci(ret[3]), ret_n=int(ret[1]), self=float(selfcar[1]), self_k=int(selfcar[2]), self_n=int(selfcar[3]), self_p=float(selfcar[4])),
+                converge=e28, steady=e29, auc=dict(v=num(auc[-3]), lo=num(auc[-2]), hi=num(auc[-1])), risk=risk,
+                wet=dict(same=e30("M1", "wet laps (dry) − dry laps (dry)"), routed=e30("M1", "every lap: routed − pooled"),
+                         share=int(case[1]), mean=float(case[3]), zones=float(zones_case)))
+
+
 DECK = dict(meta=meta(), ladder=ladder(), trap=trap(), duel=duel(), pace=pace(), laps=laps_needed(), controls=controls(),
             seat=seat(), attention=attention(), portability=portability(), follow=follow(), rain=rain(), seasons=seasons(),
-            curves=curves(), cost=cost(), scorecard=scorecard(), carriers=carriers(), e18=e18(), extras=extras())
+            curves=curves(), cost=cost(), scorecard=scorecard(), carriers=carriers(), e18=e18(), extras=extras(), rq=rq())
 dst = ROOT / "report" / "slides" / "data.js"; dst.parent.mkdir(parents=True, exist_ok=True)
 dst.write_text("// written by scripts/83_deck_data.py; do not edit\nwindow.DECK = " + json.dumps(DECK, separators=(",", ":")) + ";\n")
 print(f"wrote {dst} ({dst.stat().st_size / 1024:.0f} kB): " + ", ".join(f"{k}" for k in DECK))
