@@ -2597,3 +2597,18 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   hero number, but its interval overlaps the CNN's (0.932), so the report calls them level.
 - F5 is V3 and F6 is V4 (they replaced the mid-eval F5 and F6). `tiers.md` replaces Table 1's
   ranking.
+
+## 18 Nov 2026: the final deck is HTML, and T26's tiers and ladder are corrected
+
+- Aakarsh asked for the final deck in HTML with an F1 look instead of matplotlib slides. The
+  slide charts are drawn in the browser (SVG), so they can animate. To keep AGENTS rule 11,
+  the deck draws only what `scripts/83_deck_data.py` writes to `report/slides/data.js`, from
+  summary.csv through `evaluate.report_row` and from the result tables. The report keeps the
+  matplotlib figures. `report/slides/final.pdf` is the deck printed from `deck.html?print`.
+- V6 (the report's F4) and the deck's ladder had left out M5 (triplet embedding, 0.947, one
+  seed) and M4 fine-tuned (0.915). Both are in now, so the best row is M5, as in tiers.md.
+- tiers.md was from 16 Nov, before the GRU's seeds 1-2. Rerun: tier 1 is M5 and the GRU
+  (0.940, 3 seeds); the GRU no longer differs from the CNN (+0.008 [-0.003, +0.019]), so the
+  CNN, the LSTMs and the GRU are level and only M5 is clearly above the CNN.
+- hypotheses.md still has notes from before T35 and T36 in two verdict cells (H1' the car,
+  H4 where). The deck shows only each verdict's category; the text is for T27 to update.

@@ -45,7 +45,9 @@ LADDER = [("lap time only (C0)", "E01", "C0", "style", "base"), ("logistic regre
           ("bidirectional GRU", "E04", "M7-GRU", "all", "mo"), ("bidirectional LSTM", "E04", "M7-LSTM", "all_stem1", "mo"),
           ("patch Transformer (M2)", "E04", "M2", "all_uncapped", "mo"),
           ("M2, first try: 25 laps per session", "E04", "M2", "all", "mo"),
-          ("InceptionTime-lite (M1b)", "E04", "M1b", "all", "mo")]          # T26: the RNNs and the uncapped M2 (T06)
+          ("InceptionTime-lite (M1b)", "E04", "M1b", "all", "mo"),
+          ("triplet embedding + prototypes (M5)", "E13", "M5", "all", "mo"),
+          ("pretrained CNN, fine-tuned (M4)", "E11", "M4-ft", "all", "mo")]   # T26: the RNNs, the uncapped M2, M5 and M4 (tiers.md)
 COLOR = {"cl": plots.CLASSICAL, "mo": plots.MODERN, "base": plots.BASE}
 # V4: groups of (label, C1-LR key, M1 key); a key is (exp, model, variant, split), or a string for a cell that is empty
 # by design (drawn as "n/a"). A key whose run is missing is an error, never a blank (T03b).
