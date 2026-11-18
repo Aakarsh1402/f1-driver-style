@@ -163,7 +163,7 @@
   <aside class="notes"><p>Ferrari, Montréal 2023, lap 51. Both laps clean, three thousandths apart. The dots replay both laps at 6× on their own clocks; the yellow interval is LEC's time minus SAI's at the same point of the lap.</p>
   <p>Point at the traces: braking points and throttle pick-up differ even though the totals match.</p>
   <p>Build 1 reveals the names and the yellow band: the stretch where their speeds differ most. Build 2 is the model's answer.</p>
-  <p class="q">Q: Is this lap cherry-picked? A: It's the lap the to-do list named before we scored it, and Montréal is a test circuit of fold 1, so the model never trained there. The headline numbers are averages over every scored race lap.</p></aside>
+  <p class="q">Q: Is this lap cherry-picked? A: It was picked as the example because the two times are 3 ms apart, not for its score. Montréal is a test circuit of fold 1, so the model never trained there, and the numbers that matter are averages over every scored race lap.</p></aside>
 </section>
 
 <!-- 3 · the payoff -->
@@ -318,7 +318,7 @@
   <div class="body"><div class="fig"></div>
     <div class="att-box panel"><div class="k">Read as a sentence (E21)</div><div class="att-fact" style="margin-top:10px"></div></div></div>
   <aside class="notes"><p>Integrated gradients (E20) for the CNN on LEC vs SAI at Montréal 2023. Circles and bars: the share of the attribution in each braking zone.</p>
-  <p>Across all pairs, the zone windows are 64.8% of the lap and get 95.3% of the attribution. The corrected comparison (T36) counts each grid point once.</p>
+  <p>Across all pairs, counting each grid point once (T36): the zone windows cover 64.8% of the lap and get 94.4% of the attribution, 15.4 points more than the input's own deviation there (79.0%), on 99.9% of laps and at every circuit.</p>
   <p class="q">Q: Is the sentence significant? A: |t| > 3 over the race's laps; across all pairs, 27% of zone-feature cells pass |t| > 3.</p></aside>
 </section>
 
@@ -364,7 +364,7 @@
     <div class="side" style="left:1340px"><div class="note-line">One global logistic regression trains in seconds and still gets <b class="v-c2"></b>.</div>
     <div class="note-line" style="margin-top:22px">Inference is under a millisecond per lap for every model.</div>
     <div class="note-line" style="margin-top:22px">The pretrained CNN's time includes its pretraining.</div></div></div>
-  <aside class="notes"><p>E24, one RTX-less laptop CPU, 8 threads. Times for all five folds.</p></aside>
+  <aside class="notes"><p>E24. Training times for all five folds on our laptop (at most 8 CPU threads, PLAN rule); the GRU row there is seed 0.</p></aside>
 </section>
 
 <!-- 19 · learning curves -->
