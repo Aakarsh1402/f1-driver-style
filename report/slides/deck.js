@@ -362,6 +362,38 @@ DRAW.controls = (box, sl) => {
   kick(s);
 };
 
+function hbars(box, rows, { W = 1728, H = 640, L = 640, lo = .4, color = () => css("--modern"), del0 = .2 }) {
+  const s = svg(box, W, H), g = E("g", {}, s), R = W - 150, x = lin(lo, 1, L, R), rh = Math.min(70, (H - 90) / rows.length);
+  axisX(g, x, H - 70, [.4, .5, .6, .7, .8, .9, 1].filter(v => v >= lo), v => (100 * v).toFixed(0) + "%");
+  E("line", { x1: x(.5), x2: x(.5), y1: 0, y2: H - 70, stroke: css("--muted"), "stroke-dasharray": "6 6" }, g);
+  rows.forEach((r, i) => {
+    const y = 10 + i * rh, del = del0 + i * .15, c = color(r);
+    T(g, L - 20, y + rh / 2 + 8, r.label, { "text-anchor": "end", "font-size": 24, fill: "#fff" });
+    E("rect", { x: L, y: y + 8, width: x(r.v) - L, height: rh - 22, fill: c, class: "growx", style: `--del:${del}s` }, g);
+    if (r.lo != null) E("line", { x1: x(r.lo), x2: x(r.hi), y1: y + rh / 2 - 3, y2: y + rh / 2 - 3, stroke: "#000", "stroke-width": 3, "stroke-opacity": .6, class: "fade", style: `--del:${del + .8}s` }, g);
+    T(g, x(r.v) + 14, y + rh / 2 + 6, (100 * r.v).toFixed(1) + "%", { "font-size": 24, "font-weight": 700, class: "num fade", fill: "#fff", style: `--del:${del + .6}s` });
+  });
+  kick(s); return s;
+}
+
+DRAW.carriers = (box, sl) => {
+  const C = [...D.carriers].sort((a, b) => a.v - b.v);
+  hbars(box, C, { color: r => r.kind === "artefact" ? css("--base") : r.label.startsWith("Gear") ? css("--yellow") : css("--modern") });
+};
+
+DRAW.e18 = (box, sl) => {
+  const lab = { "same teammate (control)": "Same teammate (control)", "moved team": "Driver moved to a new team", "new teammate, same team": "New teammate, same car" };
+  const rows = [...D.e18].sort((a, b) => b.v - a.v).map(r => ({ label: `${lab[r.group]} · ${r.n}`, v: r.v, g: r.group }));
+  hbars(box, rows, { H: 420, L: 620, color: r => r.g.startsWith("same") ? css("--green") : r.g.startsWith("moved") ? css("--yellow") : css("--red") });
+};
+
+DRAW.negatives = (box, sl) => {
+  box.innerHTML = ""; const list = document.createElement("div"); list.className = "neg-list"; box.appendChild(list);
+  D.extras.negatives.forEach((n, i) => { const e = document.createElement("div"); e.className = "neg"; e.style.setProperty("--del", `${.1 + i * .12}s`);
+    e.innerHTML = `<span class="nx">✕</span><span class="nw">${n.what}</span><span class="nl mono">${n.line}</span>`; list.appendChild(e); });
+  kick(box);
+};
+
 DRAW.seat = (box, sl) => {
   const P = D.seat, W = 1100, H = 600, s = svg(box, W, H), g = E("g", {}, s), L = 300, R = W - 40, x = lin(.4, 1, L, R), rh = 62;
   axisX(g, x, H - 60, [.4, .5, .6, .7, .8, .9, 1], v => (100 * v).toFixed(0) + "%");
@@ -423,6 +455,10 @@ DRAW.portability = (box, sl) => {
     E("rect", { x: L, y: y - 6, width: x(r.share) - L, height: 50, fill: i < 2 ? css("--green") : css("--yellow"), class: "growx", style: `--del:${del}s` }, g);
     E("line", { x1: x(r.lo), x2: x(r.hi), y1: y + 19, y2: y + 19, stroke: "#000", "stroke-width": 3, opacity: .7, class: "fade", style: `--del:${del + .8}s` }, g);
     T(g, x(r.share) + 14, y + 32, pct(r.share, 0), { "font-size": 34, "font-weight": 700, class: "num fade", fill: "#fff", style: `--del:${del + .6}s` });
+    if (r.tc != null) {
+      E("circle", { cx: x(r.tc), cy: y + 62, r: 9, fill: "none", stroke: css("--purple"), "stroke-width": 3, class: "pop", style: `--del:${del + 1.2}s` }, g);
+      T(g, x(r.tc) + 16, y + 69, `team-centred input: ${pct(r.tc, 0)}`, { "font-size": 19, fill: css("--purple"), class: "fade", style: `--del:${del + 1.3}s` });
+    }
   });
   kick(s);
 };
@@ -499,12 +535,12 @@ DRAW.cost = (box, sl) => {
   gridY(g, y, L, R, [.89, .90, .91, .92, .93, .94, .95], v => (100 * v).toFixed(0) + "%");
   axisX(g, v => x(lx(v)), H - 90, [30, 60, 120, 240, 480], v => v + " min", "training time for all 5 folds (log scale)");
   const short = { "M1": "1D CNN", "M7-GRU": "GRU", "M7-LSTM, no stem": "LSTM, every point", "M7-LSTM, stride-4 stem": "LSTM, stride-4 stem",
-    "M2: patch Transformer, every lap": "Transformer", "M2: patch Transformer, <= 25 laps": "Transformer, capped", "M1b": "InceptionTime-lite", "M4": "pretrained + tuned" };
+    "M2: patch Transformer, every lap": "Transformer", "M2: patch Transformer, <= 25 laps": "Transformer, capped", "M1b": "InceptionTime-lite", "M4": "pretrained" };
   const nameOf = m => { for (const k of Object.keys(short).sort((a, b) => b.length - a.length)) if (m.startsWith(k)) return short[k]; return m; };
   C.forEach((c, i) => {
     const cx = x(lx(c.minutes)), cy = y(c.acc), cnn = c.model.startsWith("M1:"), nm = nameOf(c.model);
     E("circle", { cx, cy, r: cnn ? 18 : 12, fill: cnn ? css("--purple") : css("--modern"), stroke: "#000", "stroke-width": 2, class: "pop", style: `--del:${.2 + i * .1}s` }, g);
-    const place = { "LSTM, stride-4 stem": [0, -16], "GRU": [0, -6], "InceptionTime-lite": [1, -14], "Transformer": [1, 7], "pretrained + tuned": [1, 30] }[nm];
+    const place = { "LSTM, stride-4 stem": [0, -16], "GRU": [0, -6], "InceptionTime-lite": [1, -14], "Transformer": [1, 7], "pretrained": [1, -14] }[nm];
     const left = place ? place[0] === 1 : cx > R - 260, up = place ? place[1] : 7;
     T(g, cx + (left ? -22 : 24), cy + up, nm + "  " + (100 * c.acc).toFixed(1), { "text-anchor": left ? "end" : "start", "font-size": cnn ? 26 : 20,
       fill: cnn ? "#fff" : "#ccc", "font-weight": cnn ? 700 : 400, class: "fade", style: `--del:${.4 + i * .1}s` });

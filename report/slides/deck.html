@@ -7,6 +7,12 @@
 <link rel="stylesheet" href="deck.css">
 <style>
 /* slide-specific pieces */
+.neg-list { display: flex; flex-direction: column; gap: 14px; }
+.neg { display: grid; grid-template-columns: 50px 620px 1fr; align-items: center; gap: 18px; padding: 16px 22px; background: var(--panel);
+  border: 1px solid var(--line); opacity: 0; transform: translateX(-30px); }
+.drawn .neg { opacity: 1; transform: none; transition: opacity .35s ease var(--del), transform .45s ease var(--del); }
+.neg .nx { font: 700 30px/1 var(--sans); color: var(--red); } .neg .nw { font: 600 26px/1.25 var(--sans); } .neg .nl { font-size: 21px; color: var(--muted); }
+
 .s-chart .fig { position: absolute; left: 0; top: -20px; }
 .s-chart .side { position: absolute; left: 1180px; right: 0; top: 30px; }
 .s-chart .key { display: flex; align-items: center; gap: 14px; font: 400 24px/1.3 var(--sans); color: var(--muted); margin-bottom: 14px; }
@@ -298,6 +304,15 @@
   <p class="q">Q: Gears and RPM alone get 92% for the CNN? A: Yes, and that is a real finding: gear choice and shift points are driving decisions. T35 shows gear alone is 82%.</p></aside>
 </section>
 
+<!-- 11b · what carries it -->
+<section class="slide s-wide" data-part="2" data-draw="carriers">
+  <h1>Gear choice carries much of it; the car's sensor quirks alone get only <span class="r v-art"></span></h1>
+  <div class="body"><div class="fig"></div></div>
+  <aside class="notes"><p>The viva question we expect: "gear and RPM are the car's channels". In a known gear RPM is just speed, so gear + RPM is speed plus gear choice. Speed alone is weak; adding gear lifts it a lot (yellow). So when and into which gear a driver shifts is a big part of the fingerprint.</p>
+  <p>Grey: a logistic regression on five features that describe only how a car's sensors read (e.g. full throttle logged as 99 instead of 100). It can't get near the real models. Clipping throttle at 100 changes nothing for the CNN.</p>
+  <p class="q">Q: Is gear choice the driver or the team's setup? A: Both teammates share the car and its gear ratios, so the difference between them is the driver's choice.</p></aside>
+</section>
+
 <!-- 12 · seat placebo -->
 <section class="slide s-chart" data-part="2" data-draw="seat">
   <h1>A new driver in the same seat is spotted; the same driver across the two periods mostly isn't</h1>
@@ -331,6 +346,15 @@
   <p class="q">Q: Is the order established? A: The first two rungs keep most of it; the last two lose a lot. The intervals of the last two overlap each other.</p></aside>
 </section>
 
+<!-- 14b · car or teammate -->
+<section class="slide s-wide" data-part="3" data-draw="e18">
+  <h1>A new teammate hurts more than a new team: the fingerprint is a difference between two people</h1>
+  <div class="body"><div class="fig"></div>
+    <div class="note-line" style="position:absolute;left:0;bottom:0;max-width:1500px">A classifier trained on driver d against one teammate, reused the next season. If the signal were the car, moving team would hurt most. It doesn't: a new person in the other seat hurts most.</div></div>
+  <aside class="notes"><p>E18. Rows are driver-seasons. The bootstrap over drivers gives moved − new teammate = +0.134 [+0.002, +0.276]: the lower end touches zero, so "only just".</p>
+  <p class="q">Q: Is it confounded? A: Yes, by who the new teammate is. That's why the main portability test (previous slide) predicts through the teammate graph instead.</p></aside>
+</section>
+
 <!-- 15 · follow the driver -->
 <section class="slide s-wide" data-part="3" data-draw="follow">
   <h1>On teammates it has never seen together, the model is still mostly right</h1>
@@ -353,8 +377,10 @@
   <div class="body"><div class="fig"></div>
     <div class="side" style="left:1260px"><div class="note-line">A CNN trained and tested <b>within each season</b>, on unseen circuits.</div>
     <div class="note-line" style="margin-top:22px">2026: <b class="v-m26"></b>, inside the 2018–25 range of <b class="v-mrange"></b>.</div>
-    <div class="note-line" style="margin-top:22px">Whiskers: 95% interval over pairs.</div></div></div>
-  <aside class="notes"><p>E34 (T37). 2026 is half a standard error above 2020, the lowest year. By the two-SE rule fixed before looking, no clear change.</p></aside>
+    <div class="note-line" style="margin-top:22px">Whiskers: 95% interval over pairs.</div>
+    <div class="note-line" style="margin-top:22px">The 2026 cars clip far more (median share of the lap in qualifying <b class="v-clipq"></b>), but clipping alone separates teammates at <b class="v-clipacc"></b>: <b>the car clips, not the driver.</b></div></div></div>
+  <aside class="notes"><p>E34 (T37). 2026 is half a standard error above 2020, the lowest year. By the two-SE rule fixed before looking, no clear change.</p>
+  <p>Not the same question as 2022: E27 asks whether an old classifier still works a season later; across 2021→2022 it kept <span class="v-ret22"></span>, no worse than other years.</p></aside>
 </section>
 
 <!-- 18 · cost -->
@@ -407,6 +433,13 @@
   <aside class="notes"><p>Both are macro means over pair-seasons. They match to the third decimal for every model that actually uses the telemetry.</p></aside>
 </section>
 
+<!-- B3 · negatives -->
+<section class="slide s-wide" data-part="0" data-tag="Backup" data-draw="negatives">
+  <h1>What didn't work, or didn't show</h1>
+  <div class="body"><div class="fig"></div></div>
+  <aside class="notes"><p>Kept on purpose: each was a reasonable idea with a written prediction. Q7 (convergence) and Q8 (the risk index) are here rather than in the talk.</p></aside>
+</section>
+
 <!-- B2 · the CNN's view -->
 <section class="slide s-wide" data-part="0" data-tag="Backup" data-draw="cnn">
   <h1>What the CNN sees: a window of the lap, slid along it</h1>
@@ -446,6 +479,9 @@
     const cm = D.cost.find(c => c.model.startsWith("M1:")).minutes, above = D.cost.filter(c => c.minutes && c.acc > D.cost.find(x => x.model.startsWith("M1:")).acc);
     set(".v-costx", (Math.min(...above.map(c => c.minutes)) / cm).toFixed(1) + "–" + (Math.max(...above.map(c => c.minutes)) / cm).toFixed(1) + "×");
     set(".v-c2", pct(L.find(r => r.label === "One global model").v));
+    const art = D.carriers.find(r => r.kind === "artefact"), X = D.extras;
+    set(".v-art", pct(art.v)); set(".v-clipq", pct(X.clip_q26) + " in 2026 against " + pct(X.clip_q) + " in 2025");
+    set(".v-clipacc", X.clip_acc.split(" ")[0]); set(".v-ret22", X.ret22.replace(/^\d+ \(retention /, "").replace(")", "") + " of its accuracy");
     set(".v-c0b", pct(c0.v)); set(".v-c0n", pct(D.laps["C0 lap time"][D.laps["C0 lap time"].length - 1].v)); set(".v-c0s", c0.v.toFixed(3)); set(".v-c0f", c0.f1.toFixed(3));
     document.querySelector(".single-best").textContent = pct(L[0].v);
   })();

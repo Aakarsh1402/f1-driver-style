@@ -205,14 +205,50 @@ def attention(ps="2023_FER_LEC_SAI", sid="2023_08_R", k=4):
     return dict(zones=zones, facts=facts[:4], outside=r3(outside.iloc[0]) if len(outside) else None)
 
 
+def carriers():
+    """T35, T38 and E32 (b): which channels carry the signal for the CNN, against the car's sensor quirks alone."""
+    rows = [("Speed only", "speed"), ("Gear only", "gear"), ("Speed + gear", "speed_gear"), ("Speed, throttle, brake", "stb"),
+            ("Gear + RPM", "gear_rpm"), ("Everything", "all"), ("Everything, throttle clipped at 100", "all_thrclip")]
+    out = [dict(label=lab, v=r3(row("E07", "M1", v).value), lo=r3(row("E07", "M1", v).ci_lo), hi=r3(row("E07", "M1", v).ci_hi),
+                kind="cnn") for lab, v in rows]
+    art = next(r for r in md_rows("E32") if r[0].startswith("sensor artefacts only"))
+    v, lo, hi = ci_cell(art[1])
+    out.append(dict(label="The car's sensor quirks only (log. regression)", v=v, lo=lo, hi=hi, kind="artefact"))
+    return out
+
+
+def e18():
+    """E18: a pair's classifier reused when one driver changes team or teammate."""
+    return [dict(group=r[0], n=int(r[1]), v=float(r[2])) for r in md_rows("E18") if r[0] in ("moved team", "new teammate, same team", "same teammate (control)")]
+
+
+def extras():
+    """Small facts quoted on slides: 2026 clipping (E34), retention across 2021-22 (E27), and the negatives."""
+    c = pd.read_csv(TAB / "E34_clip.csv").groupby("ses")[["2025", "2026"]].median()
+    clip_acc = next(r for r in md_rows("E34") if r[0].startswith("clipping alone"))[2]
+    ret = next(r for r in md_rows("E27") if r[0] == "1")
+    e28 = next(r for r in md_rows("E28") if r[0].startswith("2. Mahalanobis"))
+    auc = re.search(r"AUC (\d\.\d+) \[(\d\.\d+), (\d\.\d+)\]", (TAB / "E29.md").read_text())
+    dtw = next(r for r in md_rows("hypotheses") if r[0] == "H4 DTW")[3]
+    neg = [("Teammates converge over the years (E28)", f"{e28[3]} pairs move closer; sign test p = {e28[4]}"),
+           ("A per-lap risk index (E29)", f"deleted laps should score higher; in qualifying AUC {auc.group(1)} [{auc.group(2)}, {auc.group(3)}], below 0.5"),
+           ("Eigen-braking-zones (E09)", f"{row('E09', 'C3', 'pca8').value:.3f} single lap, below every other classical model"),
+           ("Self-supervised pretraining (E11)", f"fine-tuned {row('E11', 'M4-ft', 'all').value:.3f} against the CNN's {row('E03', 'M1', 'all').value:.3f}; frozen probe {row('E11', 'M4-probe', 'all').value:.3f}"),
+           ("Letting corners shift in time (DTW, E15)", dtw),
+           ("The Transformer capped at 25 laps per session", f"{row('E04', 'M2', 'all').value:.3f}, against {row('E04', 'M2', 'all_uncapped').value:.3f} uncapped")]
+    return dict(clip_q=r3(c.loc["Q", "2025"]), clip_q26=r3(c.loc["Q", "2026"]), clip_r=r3(c.loc["R", "2025"]), clip_r26=r3(c.loc["R", "2026"]),
+                clip_acc=clip_acc, ret22=ret[4], negatives=[dict(what=a, line=b) for a, b in neg])
+
+
 def portability():
     P = pd.read_csv(TAB / "portability.csv")
     keep = [("E19", "C1-LR", "12 lap features"), ("E16", "M1", "full"), ("E17", "M1", "full"), ("E25", "M1", "full")]
     out = []
     for src, model, inp in keep:
         r = P[(P.source == src) & (P.model == model) & (P.input == inp)].iloc[0]
+        tc = P[(P.source == src) & (P.model == model) & (P.input == "team-centred") & P.share.notna()]
         out.append(dict(rung=r.rung, model=model, pairs=int(r.pairs), score=r3(r.score), bound=r3(r.bound),
-                        share=r3(r.share), lo=r3(r.lo), hi=r3(r.hi)))
+                        share=r3(r.share), lo=r3(r.lo), hi=r3(r.hi), tc=r3(tc.share.iloc[0]) if len(tc) else None))
     return out
 
 
@@ -276,7 +312,7 @@ def scorecard():
 
 DECK = dict(meta=meta(), ladder=ladder(), trap=trap(), duel=duel(), pace=pace(), laps=laps_needed(), controls=controls(),
             seat=seat(), attention=attention(), portability=portability(), follow=follow(), rain=rain(), seasons=seasons(),
-            curves=curves(), cost=cost(), scorecard=scorecard())
+            curves=curves(), cost=cost(), scorecard=scorecard(), carriers=carriers(), e18=e18(), extras=extras())
 dst = ROOT / "report" / "slides" / "data.js"; dst.parent.mkdir(parents=True, exist_ok=True)
 dst.write_text("// written by scripts/83_deck_data.py; do not edit\nwindow.DECK = " + json.dumps(DECK, separators=(",", ":")) + ";\n")
 print(f"wrote {dst} ({dst.stat().st_size / 1024:.0f} kB): " + ", ".join(f"{k}" for k in DECK))
