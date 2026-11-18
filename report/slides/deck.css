@@ -17,19 +17,53 @@
   --classical: #4a9bff; --modern: #22c98a; --base: #8d8c84;
   --drvA: #4a9bff; --drvB: #ff7a3d;
   --mono: "Mono", ui-monospace, monospace; --sans: "Titillium", system-ui, sans-serif;
+  --text2: #d6d6dc; --bg-hi: #17171f; --letterbox: #050507; --weave: rgba(255,255,255,.012); --weave2: rgba(255,255,255,.035);
+  --fill: rgba(255,255,255,.025); --ci: rgba(255,255,255,.5); --ui-bg: rgba(14,14,19,.86); --ui-edge: #34343f;
+  --heat-lo: 26,26,34; --heat-mid: 74,155,255; --heat-hi: 255,255,255;
+}
+/* colour schemes: C or the "colours" button; ?theme=white in the URL also works */
+html[data-theme="white"] {
+  color-scheme: light;
+  --bg: #ffffff; --panel: #f4f4f6; --panel2: #fafafb; --line: #e3e3e8; --line2: #c9c9d1;
+  --text: #121216; --text2: #2e2e36; --muted: #5d5d68; --dim: #8a8a95;
+  --red: #d10a00; --purple: #7b2cbf; --green: #10864a; --yellow: #b07800;
+  --classical: #1f6fd1; --modern: #0e9467; --base: #8f8d84; --drvA: #1f6fd1; --drvB: #e0601f;
+  --bg-hi: #ffffff; --letterbox: #dcdce2; --weave: rgba(0,0,0,0); --weave2: rgba(0,0,0,.03);
+  --fill: rgba(0,0,0,.025); --ci: rgba(0,0,0,.45); --ui-bg: rgba(255,255,255,.92); --ui-edge: #c9c9d1;
+  --heat-lo: 246,246,248; --heat-mid: 120,170,240; --heat-hi: 13,54,107;
+}
+html[data-theme="night"] {
+  --bg: #070b1a; --panel: #0e1428; --panel2: #131b34; --line: #222c4a; --line2: #33406a;
+  --text: #f1f4ff; --text2: #cfd6ee; --muted: #94a0c4; --dim: #626e94;
+  --bg-hi: #142046; --letterbox: #03050c; --weave: rgba(160,190,255,.014); --weave2: rgba(160,190,255,.04);
+  --ui-bg: rgba(9,13,30,.88); --ui-edge: #33406a; --heat-lo: 16,22,44;
+}
+html[data-theme="green"] {
+  --bg: #071510; --panel: #0d1f18; --panel2: #12281f; --line: #1f3a2e; --line2: #2f5243;
+  --text: #f2f5ef; --text2: #d3dccf; --muted: #98aa9c; --dim: #66796b;
+  --red: #e8b13a; --yellow: #ffd60a;
+  --bg-hi: #0f2a1f; --letterbox: #030a07; --weave: rgba(200,255,220,.012); --weave2: rgba(200,255,220,.035);
+  --ui-bg: rgba(7,20,15,.88); --ui-edge: #2f5243; --heat-lo: 14,30,24;
+}
+html[data-theme="projector"] {
+  --bg: #000000; --panel: #0b0b0b; --panel2: #121212; --line: #333; --line2: #4a4a4a;
+  --text: #ffffff; --text2: #eeeeee; --muted: #c4c4c4; --dim: #8e8e8e;
+  --classical: #5aa8ff; --modern: #2fe0a0; --purple: #c47bff;
+  --bg-hi: #000000; --letterbox: #000; --weave: rgba(0,0,0,0); --weave2: rgba(255,255,255,.05);
+  --ui-bg: rgba(0,0,0,.9); --ui-edge: #4a4a4a; --heat-lo: 12,12,12;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; background: #050507; overflow: hidden; }
+html, body { height: 100%; background: var(--letterbox); overflow: hidden; }
 body { font-family: var(--sans); color: var(--text); -webkit-font-smoothing: antialiased; }
 
 .stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px;
   transform: translate(-50%, -50%) scale(var(--s, .5)); transform-origin: center; }
 .slide { position: absolute; inset: 0; overflow: hidden; visibility: hidden; opacity: 0;
   background:
-    repeating-linear-gradient(45deg, rgba(255,255,255,.012) 0 2px, transparent 2px 6px),
-    repeating-linear-gradient(-45deg, rgba(255,255,255,.012) 0 2px, transparent 2px 6px),
-    radial-gradient(120% 90% at 85% 0%, #17171f 0%, var(--bg) 60%);
+    repeating-linear-gradient(45deg, var(--weave) 0 2px, transparent 2px 6px),
+    repeating-linear-gradient(-45deg, var(--weave) 0 2px, transparent 2px 6px),
+    radial-gradient(120% 90% at 85% 0%, var(--bg-hi) 0%, var(--bg) 60%);
   transition: opacity .35s ease, visibility 0s linear .35s; }
 .slide.active { visibility: visible; opacity: 1; transition: opacity .35s ease; }
 
@@ -88,8 +122,8 @@ svg .grid line { stroke: var(--line); }
 /* speaker notes overlay (N) and help (?) */
 .notes { display: none; }
 #notesbox { position: fixed; left: 0; right: 0; bottom: 0; max-height: 42vh; overflow: auto; z-index: 10;
-  background: rgba(10,10,14,.96); border-top: 3px solid var(--red); padding: 18px 28px 22px;
-  font: 400 17px/1.5 var(--sans); color: #ddd; display: none; }
+  background: var(--ui-bg); border-top: 3px solid var(--red); padding: 18px 28px 22px; backdrop-filter: blur(6px);
+  font: 400 17px/1.5 var(--sans); color: var(--text2); display: none; }
 #notesbox.on { display: block; }
 #notesbox h3 { font: 600 13px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
 #notesbox p { margin: 0 0 8px; } #notesbox .q { color: var(--yellow); }
@@ -97,10 +131,30 @@ svg .grid line { stroke: var(--line); }
 /* overview (O) */
 body.overview { overflow: auto; }
 body.overview .stage { position: relative; left: 0; top: 0; transform: none; width: auto; height: auto;
-  display: grid; grid-template-columns: repeat(4, 480px); gap: 18px; padding: 24px; }
+  display: grid; grid-template-columns: repeat(4, calc(1920px * var(--ov, .2))); gap: 18px; padding: 24px 24px 80px; }
 body.overview .slide { position: relative; visibility: visible; opacity: 1; width: 1920px; height: 1080px;
-  transform: scale(.25); transform-origin: 0 0; margin: 0 -1440px -810px 0; cursor: pointer; outline: 4px solid var(--line); }
+  transform: scale(var(--ov, .2)); transform-origin: 0 0; cursor: pointer; outline: 6px solid var(--line);
+  margin: 0 calc(1920px * (var(--ov, .2) - 1)) calc(1080px * (var(--ov, .2) - 1)) 0; }
 body.overview .slide.active { outline-color: var(--yellow); }
+
+/* the control bar, bottom right (outside the stage, so it never covers a slide's content when printed) */
+.controls { position: fixed; right: 14px; bottom: 12px; z-index: 20; display: flex; align-items: center; gap: 6px;
+  opacity: 0; transition: opacity .35s ease; font: 600 12px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.controls:hover, .controls:focus-within, body.ui .controls, body.overview .controls { opacity: 1; }
+.controls button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--text); background: var(--ui-bg);
+  border: 1px solid var(--ui-edge); padding: 8px 12px; cursor: pointer; transform: skewX(-12deg); }
+.controls button > span { display: inline-block; transform: skewX(12deg); }
+.controls button:hover { border-color: var(--red); color: var(--red); }
+.controls button[aria-pressed="true"] { border-color: var(--yellow); color: var(--yellow); }
+.controls button:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+.controls .count { min-width: 92px; text-align: center; color: var(--muted); padding: 8px 4px; background: var(--ui-bg); border: 1px solid var(--ui-edge); }
+.controls .count b { color: var(--text); font-weight: 700; }
+.controls .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 50%; vertical-align: -1px;
+  background: var(--bg); box-shadow: 0 0 0 2px var(--red); }
+#toast { position: fixed; left: 50%; bottom: 58px; transform: translateX(-50%) translateY(10px); z-index: 21; opacity: 0; pointer-events: none;
+  padding: 10px 18px; background: var(--ui-bg); border: 1px solid var(--ui-edge); border-left: 5px solid var(--red);
+  font: 600 14px/1.2 var(--sans); letter-spacing: .04em; color: var(--text); transition: opacity .25s, transform .25s; }
+#toast.on { opacity: 1; transform: translateX(-50%); }
 
 @media print {
   @page { size: 1920px 1080px; margin: 0; }
@@ -108,5 +162,5 @@ body.overview .slide.active { outline-color: var(--yellow); }
   .stage { position: static; transform: none; width: 1920px; height: auto; }
   .slide { position: relative; visibility: visible; opacity: 1; width: 1920px; height: 1080px; break-after: page; }
   [data-step] { opacity: 1; transform: none; }
-  #notesbox { display: none !important; }
+  #notesbox, .controls, #toast { display: none !important; }
 }

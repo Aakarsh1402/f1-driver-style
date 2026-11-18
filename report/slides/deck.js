@@ -73,14 +73,14 @@ DRAW.duel = (box, sl) => {
   const px = v => 20 + (v - minx) * sc + (330 - (maxx - minx) * sc) / 2, py = v => 515 - (v - miny) * sc;
   const pts = xs.map((v, i) => [px(v), py(ys[i])]);
   E("path", { d: path(pts) + "Z", fill: "none", stroke: css("--line2"), "stroke-width": 14, "stroke-linejoin": "round" }, s);
-  E("path", { d: path(pts) + "Z", fill: "none", stroke: "#fff", "stroke-width": 3, "stroke-linejoin": "round", pathLength: 1, class: "draw", style: "--dur:2.2s" }, s);
+  E("path", { d: path(pts) + "Z", fill: "none", stroke: css("--text"), "stroke-width": 3, "stroke-linejoin": "round", pathLength: 1, class: "draw", style: "--dur:2.2s" }, s);
   E("rect", { x: pts[0][0] - 3, y: pts[0][1] - 16, width: 6, height: 32, fill: css("--red") }, s);
   // traces, right: a label above each panel
   const X0 = 420, X1 = W - 10, rows = [["SPEED  km/h", "speed", 0, 340, 0], ["THROTTLE  %", "throttle", 0, 100, 1], ["BRAKE", "brake", 0, 1, 2]];
   const n = A.speed.length, x = lin(0, n - 1, X0, X1);
   rows.forEach(([lab, key, lo, hi, r]) => {
     const top = 34 + r * 162, y = lin(lo, hi, top + 118, top + 8);
-    E("rect", { x: X0, y: top, width: X1 - X0, height: 126, fill: "rgba(255,255,255,.02)", stroke: css("--line") }, s);
+    E("rect", { x: X0, y: top, width: X1 - X0, height: 126, fill: css("--fill"), stroke: css("--line") }, s);
     T(s, X0, top - 9, lab, { "font-size": 17, "letter-spacing": "2", fill: css("--muted") });
     [B, A].forEach((dr, j) => E("path", { d: path(dr[key].map((v, i) => [x(i), y(v)])), fill: "none",
       stroke: j ? css("--drvA") : css("--drvB"), "stroke-width": 2.4, opacity: .95, pathLength: 1, class: "draw", style: `--dur:2.4s;--del:${.3 + r * .2}s` }, s));
@@ -95,9 +95,9 @@ DRAW.duel = (box, sl) => {
   const faster = sm[iMax] > 0 ? A.code : B.code;
   T(band, x(iMax), 516, `${faster} up to ${Math.abs(diff.slice(Math.max(0, iMax - 6), iMax + 7).reduce((m, v) => Math.abs(v) > Math.abs(m) ? v : m, 0)).toFixed(0)} km/h faster here, ${(iMax / (n - 1) * d.length_m / 1000).toFixed(2)} km into the lap`,
     { "text-anchor": "middle", "font-size": 20, fill: css("--yellow") });
-  const cursor = E("line", { x1: X0, x2: X0, y1: 30, y2: 486, stroke: "#fff", "stroke-width": 1.5, opacity: .5 }, s);
-  const dotB = E("circle", { r: 13, fill: css("--drvB"), stroke: "#000", "stroke-width": 2 }, s);
-  const dotA = E("circle", { r: 13, fill: css("--drvA"), stroke: "#000", "stroke-width": 2 }, s);
+  const cursor = E("line", { x1: X0, x2: X0, y1: 30, y2: 486, stroke: css("--text"), "stroke-width": 1.5, opacity: .5 }, s);
+  const dotB = E("circle", { r: 13, fill: css("--drvB"), stroke: css("--bg"), "stroke-width": 2 }, s);
+  const dotA = E("circle", { r: 13, fill: css("--drvA"), stroke: css("--bg"), "stroke-width": 2 }, s);
   kick(s);
   // both cars round the lap at 6x, each on its own clock; the interval is LEC's time minus SAI's at the same point
   const tA = timeOnGrid(A.speed, d.length_m).map((v, _, a) => v * A.lap_time / a[a.length - 1]);
@@ -143,10 +143,10 @@ DRAW.race = (box, sl) => {
   T(s, x(.5), H - 30, "coin flip · 50%", { "text-anchor": "middle", "font-size": 22 });
   const bars = lanes.map(([lab, r, color], k) => {
     const y = 30 + k * 150;
-    E("rect", { x: X0, y, width: X1 - X0, height: 110, fill: "rgba(255,255,255,.03)", stroke: css("--line") }, s);
+    E("rect", { x: X0, y, width: X1 - X0, height: 110, fill: css("--fill"), stroke: css("--line") }, s);
     T(s, X0 + 20, y + 36, lab.toUpperCase(), { "font-size": 20, "letter-spacing": 2, fill: css("--muted") });
     const bar = E("rect", { x: X0, y: y + 52, width: 0, height: 44, fill: color }, s);
-    const num = T(s, X0 + 14, y + 85, "", { "font-size": 36, "font-weight": 700, class: "num", fill: "#fff" });
+    const num = T(s, X0 + 14, y + 85, "", { "font-size": 36, "font-weight": 700, class: "num", fill: css("--text") });
     return { bar, num, v: r.v };
   });
   const rate = .55;                                   // accuracy per second
@@ -161,7 +161,7 @@ DRAW.trap = (box, sl) => {
   const t = D.trap, n = t.drivers.length, c = 30, L = 78, Tp = 70, s = svg(box, L + n * c + 30, Tp + n * c + 20);
   const g = E("g", {}, s);
   const col = v => {                                  // dark → blue for small shares, → white near 1
-    const a = [26, 26, 34], b = [74, 155, 255], w = [255, 255, 255];
+    const rgb = n => css(n).split(",").map(Number), a = rgb("--heat-lo"), b = rgb("--heat-mid"), w = rgb("--heat-hi");
     const mix = (p, q, u) => p.map((x, k) => Math.round(x + (q[k] - x) * u));
     const m = v < .25 ? mix(a, b, Math.sqrt(v / .25)) : mix(b, w, (v - .25) / .75);
     return `rgb(${m})`;
@@ -194,14 +194,14 @@ DRAW.pipeline = (box, sl) => {
   const sc = Math.min(560 / (maxx - minx), 380 / (maxy - miny)), cx = W / 2 - (maxx - minx) * sc / 2;
   const from = xs.map((v, i) => [cx + (v - minx) * sc, 400 - (ys[i] - miny) * sc]);
   const base = 410, xl = lin(0, n - 1, 150, W - 20), to = xs.map((_, i) => [xl(i), base]);
-  const line = E("path", { fill: "none", stroke: "#fff", "stroke-width": 4, "stroke-linejoin": "round" }, s);
+  const line = E("path", { fill: "none", stroke: css("--text"), "stroke-width": 4, "stroke-linejoin": "round" }, s);
   const sf = E("rect", { width: 6, height: 30, fill: css("--red") }, s);
   const traces = E("g", {}, s);
   const rows = [["SPEED", "speed", 0, 340], ["THROTTLE", "throttle", 0, 100], ["BRAKE", "brake", 0, 1], ["GEAR", "gear", 1, 8], ["RPM", "rpm", 4000, 13000]];
   rows.forEach(([lab, k, lo, hi], r) => {
     const top = 8 + r * 78, y = lin(lo, hi, top + 66, top + 6);
     T(traces, 0, top + 42, lab, { "font-size": 17, "letter-spacing": 2, fill: css("--dim"), class: "fade", style: `--del:${r * .15}s` });
-    E("path", { d: path(A[k].map((v, i) => [xl(i), y(v)])), fill: "none", stroke: r === 2 ? css("--red") : r === 0 ? css("--drvA") : "#fff",
+    E("path", { d: path(A[k].map((v, i) => [xl(i), y(v)])), fill: "none", stroke: r === 2 ? css("--red") : r === 0 ? css("--drvA") : css("--text"),
                 "stroke-width": 2.2, pathLength: 1, class: "draw", style: `--dur:1.6s;--del:${r * .18}s` }, traces);
   });
   const ticks = E("g", { class: "fade" }, traces);
@@ -225,7 +225,7 @@ DRAW.pair = (box, sl) => {
   const card = (dr, y, color) => {
     E("rect", { x: 0, y, width: 420, height: 170, fill: css("--panel"), stroke: css("--line") }, g);
     E("rect", { x: 0, y, width: 6, height: 170, fill: color }, g);
-    T(g, 26, y + 40, `${dr.code} · lap ${D.duel.lap}`, { "font-size": 28, "font-weight": 700, fill: "#fff" });
+    T(g, 26, y + 40, `${dr.code} · lap ${D.duel.lap}`, { "font-size": 28, "font-weight": 700, fill: css("--text") });
     T(g, 26, y + 72, `Montréal 2023 · ${dr.lap_time.toFixed(3)} s`, { "font-size": 20, class: "num" });
     const x = lin(0, dr.speed.length - 1, 26, 394), yy = lin(0, 340, y + 158, y + 92);
     E("path", { d: path(dr.speed.map((v, i) => [x(i), yy(v)])), fill: "none", stroke: color, "stroke-width": 2 }, g);
@@ -233,7 +233,7 @@ DRAW.pair = (box, sl) => {
   card(A, 40, css("--drvA")); card(B, 330, css("--drvB"));
   // the model
   E("rect", { x: 560, y: 200, width: 300, height: 170, fill: css("--panel2"), stroke: css("--red"), "stroke-width": 2 }, g);
-  T(g, 710, 270, "CNN", { "text-anchor": "middle", "font-size": 40, "font-weight": 700, fill: "#fff" });
+  T(g, 710, 270, "CNN", { "text-anchor": "middle", "font-size": 40, "font-weight": 700, fill: css("--text") });
   T(g, 710, 310, "never trained on Montréal", { "text-anchor": "middle", "font-size": 19 });
   T(g, 710, 340, "one score s per lap", { "text-anchor": "middle", "font-size": 19 });
   const arrow = (x1, y1, x2, y2, del) => E("path", { d: `M${x1},${y1}L${x2},${y2}`, stroke: css("--muted"), "stroke-width": 2.5, fill: "none", "marker-end": "url(#ah)", pathLength: 1, class: "draw", style: `--dur:.6s;--del:${del}s` }, g);
@@ -243,14 +243,14 @@ DRAW.pair = (box, sl) => {
   // the number line of s
   const lo = -34, hi = 34, x = lin(lo, hi, 1010, 1700), y0 = 285;
   E("line", { x1: x(lo), x2: x(hi), y1: y0, y2: y0, stroke: css("--line2"), "stroke-width": 3 }, g);
-  E("line", { x1: x(0), x2: x(0), y1: y0 - 30, y2: y0 + 30, stroke: "#fff", "stroke-width": 2 }, g);
+  E("line", { x1: x(0), x2: x(0), y1: y0 - 30, y2: y0 + 30, stroke: css("--text"), "stroke-width": 2 }, g);
   T(g, x(0), y0 + 62, "0", { "text-anchor": "middle", "font-size": 22, class: "num" });
   T(g, x(hi), y0 + 62, `says ${A.code} →`, { "text-anchor": "end", "font-size": 22, fill: css("--drvA") });
   T(g, x(lo), y0 + 62, `← says ${B.code}`, { "text-anchor": "start", "font-size": 22, fill: css("--drvB") });
   [[A, css("--drvA"), -1], [B, css("--drvB"), 1]].forEach(([dr, color, side], k) => {
     const gg = E("g", { class: "pop", style: `--del:${1.2 + k * .35}s` }, g);
-    E("circle", { cx: x(dr.s), cy: y0, r: 15, fill: color, stroke: "#000", "stroke-width": 2 }, gg);
-    T(gg, x(dr.s), y0 + side * 46 + (side < 0 ? 0 : 14), `s(${dr.code} lap) = ${dr.s > 0 ? "+" : ""}${dr.s.toFixed(1)}`, { "text-anchor": "middle", "font-size": 24, fill: "#fff", class: "num" });
+    E("circle", { cx: x(dr.s), cy: y0, r: 15, fill: color, stroke: css("--bg"), "stroke-width": 2 }, gg);
+    T(gg, x(dr.s), y0 + side * 46 + (side < 0 ? 0 : 14), `s(${dr.code} lap) = ${dr.s > 0 ? "+" : ""}${dr.s.toFixed(1)}`, { "text-anchor": "middle", "font-size": 24, fill: css("--text"), class: "num" });
   });
   // the pair comparison bracket, shown at step 2
   const br = E("g", { class: "pairbr" }, g);
@@ -350,10 +350,10 @@ DRAW.controls = (box, sl) => {
   C.forEach((r, i) => {
     if (r.group !== prev) { yy += 12; T(g, 0, yy + 8, r.group.toUpperCase(), { "font-size": 16, "letter-spacing": 2, fill: css("--red") }); yy += 28; prev = r.group; }
     const del = .15 + i * .12, row = E("g", { class: "fade", style: `--del:${del}s` }, g);
-    T(row, 24, yy + 8, r.label, { "font-size": 23, fill: "#fff" });
+    T(row, 24, yy + 8, r.label, { "font-size": 23, fill: css("--text") });
     E("line", { x1: L, x2: R, y1: yy, y2: yy, stroke: css("--line") }, row);
     const dot = (v, lo, hi, color, dy) => { if (v == null) return; E("line", { x1: x(lo), x2: x(hi), y1: yy + dy, y2: yy + dy, stroke: color, "stroke-width": 3 }, row);
-      E("circle", { cx: x(v), cy: yy + dy, r: 9, fill: color, stroke: "#000", "stroke-width": 1.5 }, row); };
+      E("circle", { cx: x(v), cy: yy + dy, r: 9, fill: color, stroke: css("--bg"), "stroke-width": 1.5 }, row); };
     dot(r.c, r.c_lo, r.c_hi, r.base ? css("--base") : css("--classical"), -7); dot(r.m, r.m_lo, r.m_hi, css("--modern"), 7);
     T(row, R + 30, yy + 8, (100 * r.c).toFixed(1), { "font-size": 21, class: "num", fill: r.base ? css("--base") : css("--classical") });
     T(row, R + 150, yy + 8, r.m == null ? "n/a" : (100 * r.m).toFixed(1), { "font-size": 21, class: "num", fill: r.m == null ? css("--dim") : css("--modern") });
@@ -368,10 +368,10 @@ function hbars(box, rows, { W = 1728, H = 640, L = 640, lo = .4, color = () => c
   E("line", { x1: x(.5), x2: x(.5), y1: 0, y2: H - 70, stroke: css("--muted"), "stroke-dasharray": "6 6" }, g);
   rows.forEach((r, i) => {
     const y = 10 + i * rh, del = del0 + i * .15, c = color(r);
-    T(g, L - 20, y + rh / 2 + 8, r.label, { "text-anchor": "end", "font-size": 24, fill: "#fff" });
+    T(g, L - 20, y + rh / 2 + 8, r.label, { "text-anchor": "end", "font-size": 24, fill: css("--text") });
     E("rect", { x: L, y: y + 8, width: x(r.v) - L, height: rh - 22, fill: c, class: "growx", style: `--del:${del}s` }, g);
-    if (r.lo != null) E("line", { x1: x(r.lo), x2: x(r.hi), y1: y + rh / 2 - 3, y2: y + rh / 2 - 3, stroke: "#000", "stroke-width": 3, "stroke-opacity": .6, class: "fade", style: `--del:${del + .8}s` }, g);
-    T(g, x(r.v) + 14, y + rh / 2 + 6, (100 * r.v).toFixed(1) + "%", { "font-size": 24, "font-weight": 700, class: "num fade", fill: "#fff", style: `--del:${del + .6}s` });
+    if (r.lo != null) E("line", { x1: x(r.lo), x2: x(r.hi), y1: y + rh / 2 - 3, y2: y + rh / 2 - 3, stroke: css("--bg"), "stroke-width": 3, "stroke-opacity": .6, class: "fade", style: `--del:${del + .8}s` }, g);
+    T(g, x(r.v) + 14, y + rh / 2 + 6, (100 * r.v).toFixed(1) + "%", { "font-size": 24, "font-weight": 700, class: "num fade", fill: css("--text"), style: `--del:${del + .6}s` });
   });
   kick(s); return s;
 }
@@ -401,7 +401,7 @@ DRAW.seat = (box, sl) => {
   P.forEach((r, i) => {
     const y = 30 + i * rh, del = .2 + i * .15;
     E("rect", { x: 0, y: y - 18, width: 6, height: 36, fill: r.color }, g);
-    T(g, 20, y + 8, `${r.label} · ${r.team} ${r.year}`, { "font-size": 22, fill: "#fff" });
+    T(g, 20, y + 8, `${r.label} · ${r.team} ${r.year}`, { "font-size": 22, fill: css("--text") });
     E("line", { x1: x(r.placebo), x2: x(r.real), y1: y, y2: y, stroke: css("--line2"), "stroke-width": 4, class: "draw", pathLength: 1, style: `--dur:.7s;--del:${del + .3}s` }, g);
     E("circle", { cx: x(r.placebo), cy: y, r: 11, fill: css("--base"), class: "pop", style: `--del:${del}s` }, g);
     E("circle", { cx: x(r.real), cy: y, r: 11, fill: css("--green"), class: "pop", style: `--del:${del + .9}s` }, g);
@@ -417,22 +417,22 @@ DRAW.attention = (box, sl) => {
   const sc = Math.min(600 / (maxx - minx), 560 / (maxy - miny)), px = v => 200 + (v - minx) * sc, py = v => 600 - (v - miny) * sc;
   const pts = xs.map((v, i) => [px(v), py(ys[i])]);
   E("path", { d: path(pts) + "Z", fill: "none", stroke: css("--line2"), "stroke-width": 16, "stroke-linejoin": "round" }, g);
-  E("path", { d: path(pts) + "Z", fill: "none", stroke: "#fff", "stroke-width": 2.5, opacity: .6 }, g);
+  E("path", { d: path(pts) + "Z", fill: "none", stroke: css("--text"), "stroke-width": 2.5, opacity: .6 }, g);
   const smax = Math.max(...A.zones.map(z => z.share)), fact = A.facts[0];
   A.zones.forEach((z, i) => {
     const p = pts[z.at], hot = fact && fact.zone === z.idx, del = .3 + i * .18;
     E("circle", { cx: p[0], cy: p[1], r: 12 + 26 * z.share / smax, fill: hot ? css("--yellow") : css("--red"), opacity: .35, class: "pop", style: `--del:${del}s` }, g);
-    E("circle", { cx: p[0], cy: p[1], r: 9, fill: "#fff", class: "pop", style: `--del:${del}s` }, g);
-    T(g, p[0] + 22 + 26 * z.share / smax, p[1] + 8, `T${z.corner}`, { "font-size": 22, "font-weight": 700, fill: hot ? css("--yellow") : "#fff", class: "fade", style: `--del:${del + .2}s` });
+    E("circle", { cx: p[0], cy: p[1], r: 9, fill: css("--text"), class: "pop", style: `--del:${del}s` }, g);
+    T(g, p[0] + 22 + 26 * z.share / smax, p[1] + 8, `T${z.corner}`, { "font-size": 22, "font-weight": 700, fill: hot ? css("--yellow") : css("--text"), class: "fade", style: `--del:${del + .2}s` });
   });
   // bars: share of the attribution per braking zone
   const bx = 900, bw = 700, by = 40, bh = 58, bmax = Math.max(smax, .25);
   T(g, bx, by - 8, "SHARE OF THE CNN'S ATTRIBUTION · LEC vs SAI, MONTRÉAL 2023", { "font-size": 16, "letter-spacing": 2 });
   [...A.zones].sort((a, b) => b.share - a.share).forEach((z, i) => {
     const y = by + 20 + i * bh, hot = fact && fact.zone === z.idx;
-    T(g, bx, y + 30, `T${z.corner}`, { "font-size": 24, "font-weight": 700, fill: hot ? css("--yellow") : "#fff" });
+    T(g, bx, y + 30, `T${z.corner}`, { "font-size": 24, "font-weight": 700, fill: hot ? css("--yellow") : css("--text") });
     const r = E("rect", { x: bx + 70, y: y + 8, width: bw * z.share / bmax, height: 32, fill: hot ? css("--yellow") : css("--red"), class: "growx", style: `--del:${.4 + i * .1}s` }, g);
-    T(g, bx + 80 + bw * z.share / bmax, y + 32, pct(z.share), { "font-size": 20, class: "num", fill: "#fff" });
+    T(g, bx + 80 + bw * z.share / bmax, y + 32, pct(z.share), { "font-size": 20, class: "num", fill: css("--text") });
   });
   if (A.outside != null) {
     const y = by + 20 + A.zones.length * bh;
@@ -449,12 +449,12 @@ DRAW.portability = (box, sl) => {
   axisX(g, x, H - 110, [0, .25, .5, .75, 1], v => (100 * v).toFixed(0) + "%", "share of the same-pair, same-season accuracy that survives (above chance)");
   P.forEach((r, i) => {
     const y = 40 + i * rh, del = .2 + i * .35;
-    T(g, 0, y + 14, r.rung.replace(/\s*\(.*\)/, ""), { "font-size": 27, "font-weight": 700, fill: "#fff" });
+    T(g, 0, y + 14, r.rung.replace(/\s*\(.*\)/, ""), { "font-size": 27, "font-weight": 700, fill: css("--text") });
     T(g, 0, y + 48, `${r.model === "M1" ? "CNN" : "log. regression"} · ${r.pairs} pairs · ${r.score.toFixed(3)} of ${r.bound.toFixed(3)}`, { "font-size": 19 });
-    E("rect", { x: L, y: y - 6, width: R - L, height: 50, fill: "rgba(255,255,255,.03)", stroke: css("--line") }, g);
+    E("rect", { x: L, y: y - 6, width: R - L, height: 50, fill: css("--fill"), stroke: css("--line") }, g);
     E("rect", { x: L, y: y - 6, width: x(r.share) - L, height: 50, fill: i < 2 ? css("--green") : css("--yellow"), class: "growx", style: `--del:${del}s` }, g);
-    E("line", { x1: x(r.lo), x2: x(r.hi), y1: y + 19, y2: y + 19, stroke: "#000", "stroke-width": 3, opacity: .7, class: "fade", style: `--del:${del + .8}s` }, g);
-    T(g, x(r.share) + 14, y + 32, pct(r.share, 0), { "font-size": 34, "font-weight": 700, class: "num fade", fill: "#fff", style: `--del:${del + .6}s` });
+    E("line", { x1: x(r.lo), x2: x(r.hi), y1: y + 19, y2: y + 19, stroke: css("--bg"), "stroke-width": 3, opacity: .7, class: "fade", style: `--del:${del + .8}s` }, g);
+    T(g, x(r.share) + 14, y + 32, pct(r.share, 0), { "font-size": 34, "font-weight": 700, class: "num fade", fill: css("--text"), style: `--del:${del + .6}s` });
     if (r.tc != null) {
       E("circle", { cx: x(r.tc), cy: y + 62, r: 9, fill: "none", stroke: css("--purple"), "stroke-width": 3, class: "pop", style: `--del:${del + 1.2}s` }, g);
       T(g, x(r.tc) + 16, y + 69, `team-centred input: ${pct(r.tc, 0)}`, { "font-size": 19, fill: css("--purple"), class: "fade", style: `--del:${del + 1.3}s` });
@@ -470,9 +470,9 @@ DRAW.follow = (box, sl) => {
   E("line", { x1: x(.5), x2: x(.5), y1: 0, y2: H - 70, stroke: css("--muted"), "stroke-dasharray": "6 6" }, g);
   A.forEach((r, i) => {
     const y = 50 + i * rh, del = .15 + i * .08;
-    T(g, L - 20, y + 7, `${r.pair.replace("/", "–")} ${r.season} · d${r.dist}`, { "text-anchor": "end", "font-size": 19, fill: "#ddd" });
+    T(g, L - 20, y + 7, `${r.pair.replace("/", "–")} ${r.season} · d${r.dist}`, { "text-anchor": "end", "font-size": 19, fill: css("--text2") });
     E("line", { x1: L, x2: R, y1: y, y2: y, stroke: css("--line") }, g);
-    if (r.t1 != null) E("line", { x1: x(r.t1), x2: x(r.t1), y1: y - 13, y2: y + 13, stroke: "#fff", "stroke-width": 3, class: "fade", style: `--del:${del + .6}s` }, g);
+    if (r.t1 != null) E("line", { x1: x(r.t1), x2: x(r.t1), y1: y - 13, y2: y + 13, stroke: css("--text"), "stroke-width": 3, class: "fade", style: `--del:${del + .6}s` }, g);
     E("circle", { cx: x(r.acc), cy: y, r: 9, fill: r.t1 == null ? css("--dim") : css("--modern"), class: "pop", style: `--del:${del}s` }, g);
   });
   T(g, L, H - 6, "● CNN on a pairing it never saw     | the same pair's own accuracy (T1)", { "font-size": 17 });
@@ -485,9 +485,9 @@ DRAW.follow = (box, sl) => {
   lab.forEach((r, i) => {
     const del = .8 + i * .1;
     E("line", { x1: X0, x2: X1, y1: y2(r.t1), y2: y2(r.acc), stroke: css("--modern"), "stroke-width": 3, pathLength: 1, class: "draw", style: `--dur:.9s;--del:${del}s` }, g);
-    E("circle", { cx: X0, cy: y2(r.t1), r: 6, fill: "#fff" }, g); E("circle", { cx: X1, cy: y2(r.acc), r: 7, fill: css("--modern"), class: "pop", style: `--del:${del + .8}s` }, g);
+    E("circle", { cx: X0, cy: y2(r.t1), r: 6, fill: css("--text") }, g); E("circle", { cx: X1, cy: y2(r.acc), r: 7, fill: css("--modern"), class: "pop", style: `--del:${del + .8}s` }, g);
     const ly = Math.max(y2(r.acc) + 6, lastY + 22); lastY = ly;
-    T(g, X1 + 16, ly, r.pair.replace("/", "–"), { "font-size": 18, fill: "#ddd", class: "fade", style: `--del:${del + .9}s` });
+    T(g, X1 + 16, ly, r.pair.replace("/", "–"), { "font-size": 18, fill: css("--text2"), class: "fade", style: `--del:${del + .9}s` });
   });
   kick(s);
 };
@@ -498,7 +498,7 @@ DRAW.rain = (box, sl) => {
   T(g, R, 16, "○ dry races   ● wet races", { "text-anchor": "end", "font-size": 20 });
   Rn.forEach((r, i) => {
     const y = 60 + i * rh, del = .2 + i * .25, cnn = r.label.startsWith("CNN");
-    T(g, 0, y + 8, r.label, { "font-size": 25, fill: "#fff", "font-weight": 600 });
+    T(g, 0, y + 8, r.label, { "font-size": 25, fill: css("--text"), "font-weight": 600 });
     T(g, 0, y + 36, r.seeds > 1 ? `mean of ${r.seeds} seeds` : "one seed", { "font-size": 17 });
     E("line", { x1: L, x2: R, y1: y, y2: y, stroke: css("--line") }, g);
     if (r.dry != null) {
@@ -506,7 +506,7 @@ DRAW.rain = (box, sl) => {
       E("circle", { cx: x(r.dry), cy: y, r: 12, fill: css("--bg"), stroke: cnn ? css("--modern") : css("--classical"), "stroke-width": 3, class: "pop", style: `--del:${del}s` }, g);
     }
     E("circle", { cx: x(r.wet), cy: y, r: 12, fill: cnn ? css("--modern") : css("--classical"), class: "pop", style: `--del:${del + .9}s` }, g);
-    T(g, x(r.wet) + (r.dry != null && r.dry < r.wet ? 22 : -22), y - 18, (100 * r.wet).toFixed(1), { "text-anchor": r.dry != null && r.dry < r.wet ? "start" : "end", "font-size": 21, class: "num fade", fill: "#fff", style: `--del:${del + 1}s` });
+    T(g, x(r.wet) + (r.dry != null && r.dry < r.wet ? 22 : -22), y - 18, (100 * r.wet).toFixed(1), { "text-anchor": r.dry != null && r.dry < r.wet ? "start" : "end", "font-size": 21, class: "num fade", fill: css("--text"), style: `--del:${del + 1}s` });
   });
   kick(s);
 };
@@ -539,11 +539,11 @@ DRAW.cost = (box, sl) => {
   const nameOf = m => { for (const k of Object.keys(short).sort((a, b) => b.length - a.length)) if (m.startsWith(k)) return short[k]; return m; };
   C.forEach((c, i) => {
     const cx = x(lx(c.minutes)), cy = y(c.acc), cnn = c.model.startsWith("M1:"), nm = nameOf(c.model);
-    E("circle", { cx, cy, r: cnn ? 18 : 12, fill: cnn ? css("--purple") : css("--modern"), stroke: "#000", "stroke-width": 2, class: "pop", style: `--del:${.2 + i * .1}s` }, g);
+    E("circle", { cx, cy, r: cnn ? 18 : 12, fill: cnn ? css("--purple") : css("--modern"), stroke: css("--bg"), "stroke-width": 2, class: "pop", style: `--del:${.2 + i * .1}s` }, g);
     const place = { "LSTM, stride-4 stem": [0, -16], "GRU": [0, -6], "InceptionTime-lite": [1, -14], "Transformer": [1, 7], "pretrained": [1, -14] }[nm];
     const left = place ? place[0] === 1 : cx > R - 260, up = place ? place[1] : 7;
     T(g, cx + (left ? -22 : 24), cy + up, nm + "  " + (100 * c.acc).toFixed(1), { "text-anchor": left ? "end" : "start", "font-size": cnn ? 26 : 20,
-      fill: cnn ? "#fff" : "#ccc", "font-weight": cnn ? 700 : 400, class: "fade", style: `--del:${.4 + i * .1}s` });
+      fill: cnn ? css("--text") : "#ccc", "font-weight": cnn ? 700 : 400, class: "fade", style: `--del:${.4 + i * .1}s` });
   });
   kick(s);
 };
@@ -574,9 +574,9 @@ DRAW.metrics = (box, sl) => {
   axisX(g, x, H - 80, [.5, .6, .7, .8, .9, 1], v => (100 * v).toFixed(0) + "%", "single-lap (balanced) accuracy");
   T(g, 24, 40, "macro-F1", { "font-size": 20 });
   E("line", { x1: x(.45), y1: y(.45), x2: x(1), y2: y(1), stroke: css("--muted"), "stroke-dasharray": "6 6" }, g);
-  L.forEach((r, i) => E("circle", { cx: x(r.v), cy: y(r.f1), r: 10, fill: { cl: css("--classical"), mo: css("--modern"), base: css("--base") }[r.fam], stroke: "#000", class: "pop", style: `--del:${.2 + i * .06}s` }, g));
+  L.forEach((r, i) => E("circle", { cx: x(r.v), cy: y(r.f1), r: 10, fill: { cl: css("--classical"), mo: css("--modern"), base: css("--base") }[r.fam], stroke: css("--bg"), class: "pop", style: `--del:${.2 + i * .06}s` }, g));
   const c0 = L.find(r => r.fam === "base");
-  T(g, x(c0.v) + 18, y(c0.f1) + 8, "lap time only", { "font-size": 20, fill: "#fff" });
+  T(g, x(c0.v) + 18, y(c0.f1) + 8, "lap time only", { "font-size": 20, fill: css("--text") });
   kick(s);
 };
 
@@ -591,10 +591,46 @@ DRAW.cnn = (box, sl) => {
   step(); if (!PRINT) every(sl, 40, step);
 };
 
+/* ---------- colour schemes ---------- */
+const THEMES = [["carbon", "Carbon"], ["white", "White · best in a bright room"], ["night", "Night race"], ["green", "Racing green"], ["projector", "Projector · maximum contrast"]];
+let toastT;
+function curTheme() { return document.documentElement.dataset.theme || "carbon"; }
+function setTheme(t, announce) {
+  if (!THEMES.some(([k]) => k === t)) t = "carbon";
+  if (t === "carbon") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+  const name = THEMES.find(([k]) => k === t)[1];
+  const b = document.getElementById("b-theme"); if (b) b.querySelector("span").innerHTML = `<i class="swatch"></i>colours: ${t}`;
+  try { localStorage.setItem("f1-deck-theme", t); } catch (e) {}
+  if (announce) {
+    const el = document.getElementById("toast"); el.textContent = `Colour scheme: ${name}  ·  press C to change`;
+    el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), 1800);
+  }
+}
+function cycleTheme() {
+  const i = THEMES.findIndex(([k]) => k === curTheme());
+  setTheme(THEMES[(i + 1) % THEMES.length][0], true);
+  redraw();                                           // charts read their colours when drawn
+}
+function redraw() {
+  if (document.body.classList.contains("overview")) drawAll(); else show(cur, step, true);
+}
+function drawAll() {                                  // every slide in its final state (overview and print)
+  slides.forEach(sl => { const f = DRAW[sl.dataset.draw]; sl._step = null; if (f) f(sl.querySelector(".fig"), sl); applyStep(sl, nsteps(sl)); });
+}
+(() => {
+  const q = /[?&]theme=([a-z]+)/.exec(location.search); let saved = null;
+  try { saved = localStorage.getItem("f1-deck-theme"); } catch (e) {}
+  setTheme(q ? q[1] : saved || "carbon", false);
+})();
+
 /* ---------- navigation ---------- */
 const slides = [...document.querySelectorAll(".slide")];
 let cur = 0, step = 0;
-function fit() { document.documentElement.style.setProperty("--s", Math.min(innerWidth / 1920, innerHeight / 1080)); }
+function fit() {
+  const r = document.documentElement.style;
+  r.setProperty("--s", Math.min(innerWidth / 1920, innerHeight / 1080));
+  r.setProperty("--ov", Math.max(.1, (document.documentElement.clientWidth - 48 - 3 * 18) / 4 / 1920));   // overview: 4 per row
+}
 function chrome() {
   slides.forEach((sl, i) => {
     const part = +sl.dataset.part;
@@ -622,29 +658,45 @@ function show(i, k = 0, replay = true) {
   }
   cur = i; step = k; applyStep(sl, k);
   history.replaceState(null, "", "#" + (i + 1));
+  const cnt = document.getElementById("count");
+  if (cnt) cnt.innerHTML = `LAP <b>${String(i + 1).padStart(2, "0")}</b>/${String(slides.length).padStart(2, "0")}`;
   const nb = document.getElementById("notesbox"), notes = sl.querySelector(".notes");
   nb.innerHTML = `<h3>Notes · slide ${i + 1}${k ? " · build " + k : ""}</h3>` + (notes ? notes.innerHTML : "<p>—</p>");
 }
 function next() { if (step < nsteps(slides[cur])) show(cur, step + 1, false); else if (cur < slides.length - 1) show(cur + 1, 0); }
 function prev() { if (step > 0) show(cur, step - 1, false); else if (cur > 0) show(cur - 1, nsteps(slides[cur - 1])); }
 
+function toggleOverview(force) {
+  const onNow = document.body.classList.toggle("overview", force);
+  document.getElementById("b-over").setAttribute("aria-pressed", onNow);
+  if (onNow) { drawAll(); slides[cur].scrollIntoView({ block: "center" }); } else show(cur, step, true);
+}
+function toggleFull() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+function toggleNotes() { const on = document.getElementById("notesbox").classList.toggle("on"); document.getElementById("b-notes").setAttribute("aria-pressed", on); }
+
 chrome(); fit(); addEventListener("resize", fit);
 if (PRINT) {
   document.body.classList.add("print");
-  slides.forEach(sl => { sl.classList.add("active"); const f = DRAW[sl.dataset.draw]; if (f) f(sl.querySelector(".fig"), sl); applyStep(sl, nsteps(sl)); });
+  slides.forEach(sl => sl.classList.add("active")); drawAll();
 } else {
   addEventListener("keydown", e => {
     if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); next(); }
     else if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); prev(); }
-    else if (e.key === "n" || e.key === "N") document.getElementById("notesbox").classList.toggle("on");
-    else if (e.key === "o" || e.key === "O") document.body.classList.toggle("overview");
-    else if (e.key === "f" || e.key === "F") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    else if (e.key === "n" || e.key === "N") toggleNotes();
+    else if (e.key === "o" || e.key === "O" || (e.key === "Escape" && document.body.classList.contains("overview"))) toggleOverview();
+    else if (e.key === "f" || e.key === "F") toggleFull();
+    else if (e.key === "c" || e.key === "C") cycleTheme();
     else if (e.key === "Home") show(0); else if (e.key === "End") show(slides.length - 1);
   });
   document.querySelector(".stage").addEventListener("click", e => {
     if (document.body.classList.contains("overview")) {
-      const sl = e.target.closest(".slide"); if (sl) { document.body.classList.remove("overview"); show(slides.indexOf(sl)); }
+      const sl = e.target.closest(".slide"); if (sl) { toggleOverview(false); show(slides.indexOf(sl)); }
     } else next();
   });
+  let uiT;                                            // the control bar shows while the mouse moves, then hides
+  addEventListener("mousemove", () => { document.body.classList.add("ui"); clearTimeout(uiT); uiT = setTimeout(() => document.body.classList.remove("ui"), 2500); });
+  const on = (id, f) => { const b = document.getElementById(id); if (b) b.addEventListener("click", e => { e.stopPropagation(); f(); b.blur(); }); };
+  on("b-prev", prev); on("b-next", next); on("b-over", () => toggleOverview()); on("b-theme", cycleTheme); on("b-full", toggleFull); on("b-notes", toggleNotes);
+  document.addEventListener("fullscreenchange", () => document.getElementById("b-full").setAttribute("aria-pressed", !!document.fullscreenElement));
   show((parseInt(location.hash.slice(1)) || 1) - 1);
 }

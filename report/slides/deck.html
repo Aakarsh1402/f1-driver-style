@@ -26,7 +26,7 @@
 .score-card { display: grid; grid-template-columns: 150px 1fr auto; align-items: center; gap: 12px; padding: 10px 14px; min-height: 92px;
   background: var(--panel); border: 1px solid var(--line); opacity: 0; transform: rotateX(80deg); transform-origin: top; }
 .drawn .score-card { opacity: 1; transform: none; transition: opacity .3s ease var(--del), transform .5s cubic-bezier(.2,.9,.3,1) var(--del); }
-.score-card .sid { font-size: 17px; color: var(--muted); } .score-card .sclaim { font: 400 19px/1.25 var(--sans); color: #ddd; }
+.score-card .sid { font-size: 17px; color: var(--muted); } .score-card .sclaim { font: 400 19px/1.25 var(--sans); color: var(--text2); }
 .score-card .sv { font: 700 15px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; padding: 7px 9px; border: 2px solid; white-space: nowrap; }
 .s-close .close-wrap { position: absolute; left: 140px; right: 140px; top: 170px; }
 .s-close .close-title { margin-top: 18px; font: italic 900 110px/1 var(--sans); text-transform: uppercase; letter-spacing: -.02em; }
@@ -36,7 +36,7 @@
 .s-close .takeaways li::before { content: counter(t); position: absolute; left: 0; top: -4px; font: 700 48px/1 var(--mono); color: var(--red); }
 .s-close .takeaways b { color: var(--text); }
 .s-close .close-q { margin-top: 50px; font: 700 44px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--yellow); }
-.s-close { background: repeating-conic-gradient(rgba(255,255,255,.035) 0 25%, transparent 0 50%) 0 0 / 80px 80px, var(--bg); }
+.s-close { background: repeating-conic-gradient(var(--weave2) 0 25%, transparent 0 50%) 0 0 / 80px 80px, var(--bg); }
 
 .s-title .lights { position: absolute; left: 50%; top: 150px; transform: translateX(-50%); display: flex; gap: 26px;
   padding: 26px 34px; background: #070709; border: 1px solid var(--line); }
@@ -97,7 +97,7 @@
 .fold-grid { margin-top: 34px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; }
 .fchip { height: 62px; display: flex; align-items: center; padding: 0 18px; background: var(--panel); border: 1px solid var(--line);
   font: 600 23px/1 var(--sans); color: var(--dim); transition: all .35s ease; }
-.fchip.test { background: rgba(225,6,0,.16); border-color: var(--red); color: #fff; box-shadow: inset 6px 0 0 var(--red); }
+.fchip.test { background: rgba(225,6,0,.16); border-color: var(--red); color: var(--text); box-shadow: inset 6px 0 0 var(--red); }
 .s-folds .legend { position: absolute; left: 0; bottom: 0; display: flex; gap: 40px; font: 400 25px/1.4 var(--sans); color: var(--muted); }
 
 .s-pace .fig { position: absolute; left: 0; top: -20px; }
@@ -122,7 +122,7 @@
 .tw-row.best { background: linear-gradient(90deg, rgba(177,76,255,.22), transparent 70%); }
 .tw-row.best > span:first-child { color: var(--purple); }
 .tw-row .bar { position: relative; height: 30px; }
-.tw-row .bar .ci { position: absolute; top: 13px; height: 4px; background: rgba(255,255,255,.5); }
+.tw-row .bar .ci { position: absolute; top: 13px; height: 4px; background: var(--ci); }
 .tw-row .bar .pt { position: absolute; top: 6px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; border: 2px solid #000; }
 .tw-row b.val { font-size: 21px; color: var(--text); text-align: right; }
 .tw-row span.mono { font-size: 20px; color: var(--muted); }
@@ -246,7 +246,7 @@
   <div class="body">
     <div class="fold-head"><div class="fold-lab">FOLD 1 / 5</div><div class="fold-dots"><i></i><i></i><i></i><i></i><i></i></div></div>
     <div class="fig"></div>
-    <div class="legend"><span><b style="color:#fff">Red:</b> test circuits of this fold</span><span>3 of the others choose the settings (validation), the rest train</span><span>Each circuit is tested exactly once</span></div>
+    <div class="legend"><span><b style="color:var(--text)">Red:</b> test circuits of this fold</span><span>3 of the others choose the settings (validation), the rest train</span><span>Each circuit is tested exactly once</span></div>
   </div>
   <aside class="notes"><p>Five folds split by circuit, not by lap. A random lap split would let the model memorise the track: a lap from the same race would be in training.</p>
   <p class="q">Q: Why not split by season? A: We do that too, in part 3 (portability). Within a season the circuit split is the hardest fair test.</p></aside>
@@ -448,6 +448,16 @@
 </section>
 </div>
 <div id="notesbox"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<nav class="controls" aria-label="Slide controls">
+  <button type="button" id="b-prev" aria-label="Previous"><span>←</span></button>
+  <span class="count" id="count">LAP 01/01</span>
+  <button type="button" id="b-next" aria-label="Next"><span>→</span></button>
+  <button type="button" id="b-over" aria-pressed="false" title="Overview (O)"><span>overview</span></button>
+  <button type="button" id="b-theme" title="Colour scheme (C)"><span>colours</span></button>
+  <button type="button" id="b-notes" aria-pressed="false" title="Speaker notes (N)"><span>notes</span></button>
+  <button type="button" id="b-full" aria-pressed="false" title="Full screen (F)"><span>full screen</span></button>
+</nav>
 <script src="data.js"></script>
 <script>
   // numbers that sit in the markup, filled from data.js before the deck starts
