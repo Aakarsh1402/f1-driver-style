@@ -14,6 +14,7 @@ aren't committed: run `python scripts/10_classical.py --exp E09 --folds 0` first
 Accuracy numbers come only from results/summary.csv or from evaluate.pair_table on the prediction files.
 """
 import argparse
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -40,8 +41,11 @@ LADDER = [("lap time only (C0)", "E01", "C0", "style", "base"), ("logistic regre
           ("random forest", "E01", "C1-RF", "style", "cl"), ("one global model (C2)", "E02", "C2", "style", "cl"),
           ("logistic regression + corners", "E08", "C1-LR", "style_zf", "cl"),
           ("global model + corners", "E08", "C2", "style_zf", "cl"),
-          ("eigen-braking-zones (C3)", "E09", "C3", "pca8", "cl"), ("1D CNN (M1)", "E03", "M1", None, "mo"),
-          ("patch Transformer (M2)", "E04", "M2", None, "mo"), ("InceptionTime-lite (M1b)", "E04", "M1b", None, "mo")]
+          ("eigen-braking-zones (C3)", "E09", "C3", "pca8", "cl"), ("1D CNN (M1)", "E03", "M1", "all", "mo"),
+          ("bidirectional GRU", "E04", "M7-GRU", "all", "mo"), ("bidirectional LSTM", "E04", "M7-LSTM", "all_stem1", "mo"),
+          ("patch Transformer (M2)", "E04", "M2", "all_uncapped", "mo"),
+          ("M2, first try: 25 laps per session", "E04", "M2", "all", "mo"),
+          ("InceptionTime-lite (M1b)", "E04", "M1b", "all", "mo")]          # T26: the RNNs and the uncapped M2 (T06)
 COLOR = {"cl": plots.CLASSICAL, "mo": plots.MODERN, "base": plots.BASE}
 # V4: groups of (label, C1-LR key, M1 key); a key is (exp, model, variant, split), or a string for a cell that is empty
 # by design (drawn as "n/a"). A key whose run is missing is an error, never a blank (T03b).
@@ -71,7 +75,7 @@ V5_LABELS = {"HAM": (8, 0, "left", "center"), "ALO": (4, 6, "left", "bottom"), "
 V2_MIN_GAP = 5                 # % points; smaller throttle gaps sit on the straights (pedal calibration, not style)
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--fig", nargs="+", choices=["V1", "V2", "V3", "V4", "V5", "V6", "F22", "F24"], required=True)
+ap.add_argument("--fig", nargs="+", choices=["V1", "V2", "V3", "V4", "V5", "V6", "F1", "F22", "F24"], required=True)
 ap.add_argument("--target", choices=["slide", "report"], default="slide")
 ap.add_argument("--subset", choices=["pilot"])
 ap.add_argument("--quick", action="store_true", help="72 dpi, no animation, output discarded")
@@ -102,19 +106,25 @@ def v6_answer():
     sz = plots.use_style(args.target)
     rows = []
     for label, exp, model, variant, fam in LADDER:
-        r, p = (ev.report_row(S, exp, model, variant, "R", m) for m in ("single", "pairs"))
+        r, p, f = (ev.report_row(S, exp, model, variant, "R", m) for m in ("single", "pairs", "f1"))
         if r is not None:
-            rows.append(dict(label=label, exp=exp, fam=fam, v=r.value, lo=r.ci_lo, hi=r.ci_hi, pairs=p.value))
+            rows.append(dict(label=label, exp=exp, fam=fam, v=r.value, lo=r.ci_lo, hi=r.ci_hi, pairs=p.value,
+                             f1=f.value if f is not None else np.nan))
     T = pd.DataFrame(rows).sort_values("v").reset_index(drop=True)
     best = T.iloc[-1]
-    fig = plt.figure(figsize=sz["fig"] if slide else (6.5, 3.6))
+    fig = plt.figure(figsize=sz["fig"] if slide else (6.5, 4.6))      # 15 rows since T26
     title(fig, "One lap is enough to tell teammates apart on an unseen circuit")
-    ax = fig.add_axes([0.57, 0.13, 0.40, 0.66] if slide else [0.36, 0.14, 0.60, 0.74])
+    ax = fig.add_axes([0.57, 0.13, 0.35, 0.66] if slide else [0.36, 0.11, 0.52, 0.72])   # room on the right for macro-F1
     for i, r in T.iterrows():
         plots.dot_ci(ax, i, r.v, r.lo, r.hi, COLOR[r.fam], size=10 if slide else 6)
         plots.dot_ci(ax, i, r.pairs, None, None, COLOR[r.fam], hollow=True, size=10 if slide else 6)
     for i in (0, len(T) - 1):                         # values only at the extremes
         ax.text(T.v[i], i + 0.3, f"{T.v[i]:.3f}", ha="center", va="bottom", fontsize=sz["note"], color=plots.INK)
+    for i, r in T.iterrows():                         # macro-F1 (T02) as a number column, so the two metrics sit side by side
+        ax.text(1.02, i, "–" if np.isnan(r.f1) else f"{r.f1:.3f}", transform=ax.get_yaxis_transform(), va="center",
+                ha="left", fontsize=sz["note"] - 1, color=plots.INK2)
+    ax.text(1.02, len(T) - 0.35, "macro-F1", transform=ax.get_yaxis_transform(), va="bottom", ha="left",
+            fontsize=sz["note"] - 1, color=plots.INK3)
     ax.axvline(0.5, color=plots.BASE, lw=0.8, zorder=0)
     ax.text(0.505, len(T) - 0.5, "chance", color=plots.INK3, fontsize=sz["tick"], va="bottom")
     ax.set_yticks(range(len(T)), T.label); ax.set_ylim(-0.6, len(T) + 0.1)
@@ -764,6 +774,35 @@ def f24_zone():
     save(fig, "F24_zone_features")
 
 
+def f1_pipeline():
+    """F1 (T26): the pipeline as six boxes, with the counts read from BUILD_INFO.json and the T1 folds."""
+    sz = plots.use_style(args.target)
+    info = json.loads((proc(args.subset) / "BUILD_INFO.json").read_text())
+    folds = len(json.loads((Path(__file__).resolve().parent.parent / "splits" / "t1_folds.json").read_text()))
+    steps = [("FastF1 telemetry", f"{info['sessions']} sessions, 2018–2025:\nraces, sprints, qualifying"),
+             ("Clean laps", f"{info['relaxed']:,} laps, {info['clean']:,}\nafter the lap filters (F2)"),
+             ("One lap, two views", "speed, throttle, brake, gear, RPM\non 1024 distance points, and\n12 lap features; centred per session"),
+             ("Unseen circuits", f"{info['pair_seasons']} teammate pair-seasons;\n{folds} folds, each tested on circuits\nthe model never trained on"),
+             ("Models", "classical: lap time, LR, LDA, SVM,\nRF, one global model; deep: CNN,\nGRU, LSTM, Transformer"),
+             ("Score", "which teammate drove this lap?\naccuracy and macro-F1,\n95% CI over circuits")]
+    fig = plt.figure(figsize=sz["fig"] if slide else (6.5, 3.0))
+    title(fig, "From telemetry to one question: which teammate drove this lap?")
+    ax = fig.add_axes([0.02, 0.03, 0.96, 0.80] if slide else [0.0, 0.0, 1.0, 1.0]); ax.set_axis_off()
+    ax.set_xlim(0, 3); ax.set_ylim(0, 2)
+    w, h, top, bot = 0.88, 0.70, 1.24, 0.06
+    for i, (head, body) in enumerate(steps):
+        x, y = 0.06 + (i % 3), top if i < 3 else bot
+        ax.add_patch(plt.Rectangle((x, y), w, h, fc="white", ec=plots.INK3, lw=0.8))
+        ax.text(x + 0.04, y + h - 0.07, f"{i + 1}  {head}", fontsize=sz["note"], color=plots.INK, va="top", weight="bold")
+        ax.text(x + 0.04, y + h - 0.25, body, fontsize=sz["note"] - 2, color=plots.INK2, va="top", linespacing=1.35)
+        if i % 3 < 2:
+            ax.annotate("", (x + w + 0.11, y + h / 2), (x + w + 0.01, y + h / 2),
+                        arrowprops=dict(arrowstyle="-|>", color=plots.INK3, lw=0.8))
+    mid = (top + bot + h) / 2                         # box 3 down, left along the gap, down into box 4
+    ax.plot([2.06 + w / 2, 2.06 + w / 2, 0.06 + w / 2], [top - 0.01, mid, mid], color=plots.INK3, lw=0.8)
+    ax.annotate("", (0.06 + w / 2, bot + h + 0.01), (0.06 + w / 2, mid), arrowprops=dict(arrowstyle="-|>", color=plots.INK3, lw=0.8))
+    save(fig, "F1_pipeline")
+
 for f in args.fig:
     {"V1": v1_duel, "V2": v2_fingerprints, "V3": v3_pairs, "V4": v4_controls, "V5": v5_eigen, "V6": v6_answer,
-     "F22": f22_pace, "F24": f24_zone}[f]()
+     "F22": f22_pace, "F24": f24_zone, "F1": f1_pipeline}[f]()

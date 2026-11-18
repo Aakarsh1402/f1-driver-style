@@ -2582,3 +2582,18 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
   the LAW/VER tick.
 - E18 and E19 were left as committed: rescoring them only moved random draws (they share one
   generator with E17), and neither uses an E03 bound.
+
+## 18 Nov 2026: T26 report figures, and what "from results/ only" can mean
+
+- P10.2 wants every figure rebuilt "from `results/` only". No figure script does that: all load
+  the lap table in `data/processed/`, and 18 of the 30 report figures are drawn at the end of the
+  run that trains their model. `notebooks/07_final_figures.ipynb` keeps the rule that matters,
+  no training: it redraws the 12 figures whose scripts only read files (F1, F4-F6, F10, F14,
+  F22-F24, F26-F28, 13 min) and checks that the other 18 exist, naming the run that rebuilds each.
+- Run on 18 Nov: every redrawn figure and table came out byte-identical to the committed one,
+  apart from the new F1 and the changed V6. So the committed figures match the frozen results.
+- F4 is V6's report version. Its ladder gained the GRU (3 seeds, 0.940), the no-stem LSTM, the
+  uncapped M2 and the capped M2 as a first attempt, plus a macro-F1 column. The GRU is now the
+  hero number, but its interval overlaps the CNN's (0.932), so the report calls them level.
+- F5 is V3 and F6 is V4 (they replaced the mid-eval F5 and F6). `tiers.md` replaces Table 1's
+  ranking.
