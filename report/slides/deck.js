@@ -46,7 +46,7 @@ function timeOnGrid(speed, length) {          // seconds since the line at each 
   const dx = length / speed.length; let t = 0;
   return speed.map(v => (t += dx / Math.max(v, 1) * 3.6));
 }
-function every(sl, ms, fn) { const id = setInterval(() => sl.classList.contains("active") ? fn() : clearInterval(id), ms); return id; }
+function every(sl, ms, fn) { const id = setInterval(() => sl.classList.contains("active") ? fn() : clearInterval(id), ms); (sl._iv ||= []).push(id); return id; }
 
 /* ---------- the charts, one per slide (data-draw) ---------- */
 const DRAW = {};
@@ -63,7 +63,6 @@ DRAW.title = (box, sl) => {
   // Real F1 start: the five columns come on one at a time, one second apart (both
   // reds in a column together), then after a random hold of 0.2-3 s they all go
   // out at once. The hold is random so nobody can time the start.
-  (sl._t || []).forEach(clearTimeout);
   const cols = [...sl.querySelectorAll(".housing")], t0 = 700, hold = 200 + Math.random() * 2800;
   sl._t = cols.map((c, i) => setTimeout(() => c.querySelectorAll(".light").forEach(l => l.classList.add("on")), t0 + i * 1000));
   sl._t.push(setTimeout(() => { lights.forEach(l => l.classList.remove("on")); title.classList.add("on"); }, t0 + 4 * 1000 + hold));
@@ -110,9 +109,9 @@ DRAW.duel = (box, sl) => {
   const at = (t, tt) => { let i = tt.findIndex(v => v >= t); if (i < 1) return i < 0 ? n - 1 : 0; return i - 1 + (t - tt[i - 1]) / (tt[i] - tt[i - 1]); };
   const place = (dot, f) => { const i = Math.floor(f), u = f - i, p = pts[i], q = pts[Math.min(i + 1, n - 1)]; dot.setAttribute("cx", p[0] + u * (q[0] - p[0])); dot.setAttribute("cy", p[1] + u * (q[1] - p[1])); };
   const gapEl = sl.querySelector(".live-gap"), posEl = sl.querySelector(".live-km"), names = ["A", "B"];
-  const speedUp = 6, t0 = performance.now() + 2400;
+  const speedUp = 6, t0 = performance.now() + 2400, gen = sl._gen;
   const loop = now => {
-    if (!sl.classList.contains("active")) return;
+    if (!sl.classList.contains("active") || sl._gen !== gen) return;     // a redraw started a newer loop
     const t = Math.max(0, ((now - t0) / 1000 * speedUp) % (A.lap_time + 2));
     const fa = at(Math.min(t, A.lap_time), tA), fb = at(Math.min(t, B.lap_time), tB);
     place(dotA, fa); place(dotB, fb);
@@ -157,8 +156,8 @@ DRAW.race = (box, sl) => {
   const rate = .55;                                   // accuracy per second
   const frame = t => bars.forEach(b => { const v = Math.min(b.v, t * rate); b.bar.setAttribute("width", x(v) - X0); b.num.setAttribute("x", x(v) + 14); b.num.textContent = (100 * v).toFixed(1) + "%"; });
   if (PRINT) { frame(9); return; }
-  const t0 = performance.now() + 700;
-  const loop = now => { const t = Math.max(0, (now - t0) / 1000); frame(t); if (t * rate < 1 && sl.classList.contains("active")) requestAnimationFrame(loop); };
+  const t0 = performance.now() + 700, gen = sl._gen;
+  const loop = now => { const t = Math.max(0, (now - t0) / 1000); frame(t); if (t * rate < 1 && sl.classList.contains("active") && sl._gen === gen) requestAnimationFrame(loop); };
   frame(0); requestAnimationFrame(loop);
 };
 
@@ -250,8 +249,8 @@ DRAW.pair = (box, sl) => {
   E("line", { x1: x(lo), x2: x(hi), y1: y0, y2: y0, stroke: css("--line2"), "stroke-width": 3 }, g);
   E("line", { x1: x(0), x2: x(0), y1: y0 - 30, y2: y0 + 30, stroke: css("--text"), "stroke-width": 2 }, g);
   T(g, x(0), y0 + 62, "0", { "text-anchor": "middle", "font-size": 22, class: "num" });
-  T(g, x(hi), y0 + 62, `says ${A.code} →`, { "text-anchor": "end", "font-size": 22, fill: css("--drvA") });
-  T(g, x(lo), y0 + 62, `← says ${B.code}`, { "text-anchor": "start", "font-size": 22, fill: css("--drvB") });
+  T(g, x(hi), y0 + 104, `says ${A.code} →`, { "text-anchor": "end", "font-size": 22, fill: css("--drvA") });
+  T(g, x(lo), y0 + 104, `← says ${B.code}`, { "text-anchor": "start", "font-size": 22, fill: css("--drvB") });
   [[A, css("--drvA"), -1], [B, css("--drvB"), 1]].forEach(([dr, color, side], k) => {
     const gg = E("g", { class: "pop", style: `--del:${1.2 + k * .35}s` }, g);
     E("circle", { cx: x(dr.s), cy: y0, r: 15, fill: color, stroke: css("--bg"), "stroke-width": 2 }, gg);
@@ -572,14 +571,14 @@ DRAW.score = (box, sl) => {
   });
   kick(box);
   const c = k => D.scorecard.filter(h => h.verdict === k).length;
-  sl.querySelector(".score-sum").textContent = `${c("met")} met · ${c("partly")} partly · ${c("not met")} not met`;
+  sl.querySelector(".score-sum").textContent = `${c("met")} met · ${c("partly")} partly · ${c("not met")} not met · ${c("as expected")} failed as expected`;
 };
 
 DRAW.metrics = (box, sl) => {
-  const L = D.ladder, W = 860, H = 620, s = svg(box, W, H), g = E("g", {}, s), x = lin(.45, 1, 90, W - 30), y = lin(.45, 1, H - 80, 20);
+  const L = D.ladder, W = 860, H = 620, s = svg(box, W, H), g = E("g", {}, s), x = lin(.45, 1, 90, W - 30), y = lin(.45, 1, H - 80, 64);
   gridY(g, y, 90, W - 30, [.5, .6, .7, .8, .9, 1], v => (100 * v).toFixed(0) + "%");
   axisX(g, x, H - 80, [.5, .6, .7, .8, .9, 1], v => (100 * v).toFixed(0) + "%", "single-lap (balanced) accuracy");
-  T(g, 24, 40, "macro-F1", { "font-size": 20 });
+  T(g, 24, 26, "macro-F1", { "font-size": 20 });
   E("line", { x1: x(.45), y1: y(.45), x2: x(1), y2: y(1), stroke: css("--muted"), "stroke-dasharray": "6 6" }, g);
   L.forEach((r, i) => E("circle", { cx: x(r.v), cy: y(r.f1), r: 10, fill: { cl: css("--classical"), mo: css("--modern"), base: css("--base") }[r.fam], stroke: css("--bg"), class: "pop", style: `--del:${.2 + i * .06}s` }, g));
   const c0 = L.find(r => r.fam === "base");
@@ -628,7 +627,7 @@ function miniDots(box, rows, { lo = .45, hi = 1, refs = [], W = 980, Lw = 380 })
 }
 // a sign test drawn as n cells, k of them filled: what the hypothesis predicted, against half (what chance gives)
 function miniSigns(box, rows, W = 980) {
-  const rh = 92, H = rows.length * rh + 10, s = svg(box, W, H), g = E("g", {}, s), L = 0, R = W - 300;
+  const rh = 92, H = rows.length * rh + 26, s = svg(box, W, H), g = E("g", {}, s), L = 0, R = W - 300;
   rows.forEach((r, i) => {
     const y = i * rh + 30, sig = r.p < .05, c = sig ? css("--green") : css("--muted"), cw = (R - L) / r.n;
     T(g, L, y, r.label, { "font-size": 21, fill: css("--text2") });
@@ -636,7 +635,7 @@ function miniSigns(box, rows, W = 980) {
       class: "pop", style: `--del:${.1 + i * .25 + j * (.6 / r.n)}s` }, g);
     const xh = L + (R - L) / 2;
     E("line", { x1: xh, x2: xh, y1: y + 6, y2: y + 56, stroke: css("--yellow"), "stroke-width": 2, "stroke-dasharray": "4 4" }, g);
-    if (i === 0) T(g, xh + 6, y + 70, "half: what chance gives", { "font-size": 15, fill: css("--yellow") });
+    if (i === rows.length - 1) T(g, xh + 6, y + 72, "half: what chance gives", { "font-size": 15, fill: css("--yellow") });
     T(g, R + 20, y + 40, `${r.k} of ${r.n}`, { "font-size": 24, "font-weight": 700, class: "num", fill: css("--text") });
     T(g, R + 160, y + 40, pT(r.p), { "font-size": 19, class: "num", fill: sig ? css("--green") : css("--red") });
   });
@@ -834,8 +833,13 @@ function cycleTheme() {
 function redraw() {
   if (document.body.classList.contains("overview")) drawAll(); else show(cur, step, true);
 }
+function paint(sl) {                                  // (re)draw one slide, stopping its old timers first so
+  (sl._iv || []).forEach(clearInterval); (sl._t || []).forEach(clearTimeout);   // a redraw (theme, overview)
+  sl._iv = []; sl._t = []; sl._gen = (sl._gen || 0) + 1; sl._step = null;      // never runs two animations
+  const f = DRAW[sl.dataset.draw]; if (f) f(sl.querySelector(".fig"), sl);
+}
 function drawAll() {                                  // every slide in its final state (overview and print)
-  slides.forEach(sl => { const f = DRAW[sl.dataset.draw]; sl._step = null; if (f) f(sl.querySelector(".fig"), sl); applyStep(sl, nsteps(sl)); });
+  slides.forEach(sl => { paint(sl); applyStep(sl, nsteps(sl)); });
 }
 (() => {
   const q = /[?&]theme=([a-z]+)/.exec(location.search); let saved = null;
@@ -856,7 +860,7 @@ function chrome() {
     const part = +sl.dataset.part;
     if (sl.dataset.chrome === "none") return;
     const top = document.createElement("div"); top.className = "chrome-top";
-    top.innerHTML = `<span class="tag">${sl.dataset.tag || ((part ? "Part " + part + " · " : "") + PARTS[part])}</span><span class="lap">LAP <b>${String(i + 1).padStart(2, "0")}</b>/${String(slides.length).padStart(2, "0")}</span>`;
+    top.innerHTML = `<span class="tag">${(PRINT && sl.dataset.tagPrint) || sl.dataset.tag || ((part ? "Part " + part + " · " : "") + PARTS[part])}</span><span class="lap">LAP <b>${String(i + 1).padStart(2, "0")}</b>/${String(slides.length).padStart(2, "0")}</span>`;
     const sec = document.createElement("div"); sec.className = "sectors";
     sec.innerHTML = PARTS.slice(1).map((p, k) => `<div class="${k + 1 < part ? "done" : k + 1 === part ? "now" : ""}"><span>${p}</span></div>`).join("");
     sl.prepend(top); sl.appendChild(sec);
@@ -871,11 +875,7 @@ function show(i, k = 0, replay = true) {
   i = Math.max(0, Math.min(slides.length - 1, i));
   const sl = slides[i];
   slides.forEach((x, j) => x.classList.toggle("active", j === i));
-  if (replay) {
-    sl._step = null;
-    const f = DRAW[sl.dataset.draw];
-    if (f) f(sl.querySelector(".fig"), sl);
-  }
+  if (replay) paint(sl);
   cur = i; step = k; applyStep(sl, k);
   history.replaceState(null, "", "#" + (i + 1));
   const cnt = document.getElementById("count");
