@@ -161,7 +161,7 @@ e16 = {(m, v): acc("E16", m, v)["value"] for m in ("C2", "M1") for v in ("style"
 e17 = {(m, v): row("E17.md", model=m, variant=v, split="R") for m in ("C2", "M1") for v in ("full", "car_agnostic")}
 e25 = {(m, v): row("E25.md", group="continuing", model=m, variant=v, split="R") for m in ("C2", "M1") for v in ("full", "car_agnostic")}
 e25ft = {(m, v): row("E25.md", group="first-time", model=m, variant=v, split="R") for m in ("C2", "M1") for v in ("full", "car_agnostic")}
-ig_len, ig_mass = map(float, grab("E20.md", r"cover ([\d.]+)% of the lap on average and get ([\d.]+)% of each lap's \|IG\|"))
+ig_len, ig_null, ig_mass = map(float, grab("E20.md", r"cover ([\d.]+)% of the lap; the input deviation .*? has ([\d.]+)% of its mass in them; \|IG\| has ([\d.]+)%"))
 rho, rho_pos, rho_n, rho_share, rho_p = grab("E22.md", r"Spearman ρ: median ([+-][\d.]+) .*?ρ > 0 in (\d+) of (\d+) cells \((\d+)%\), sign test p = ([\d.]+e-\d+)")
 zone_med = float(grab("E21.md", r"median single-zone accuracy ([\d.]+)"))
 wet = {m: (acc("E30", m, "pooled", "R_wet")["value"], acc("E30", m, "pooled", "R_dry")["value"]) for m in ("C2", "M1")}
@@ -195,8 +195,8 @@ L = ["# Classical or modern? The five axes (T21 step 2, Q5)", "",
      f"car-agnostic | **Modern**, and both are well below the CNN's accuracy on the same pairs in 2025 ({e25['M1', 'full']['t1_2025']}) | E25.md |",
      f"| Interpretability (E20-E22) | The features are the explanation: one braking zone alone separates teammates with "
      f"median accuracy {zone_med:.3f}, and E21_differences.md reads as sentences (who brakes later, by how many metres) | "
-     f"Needs integrated gradients: the zone windows are {ig_len:.1f}% of the lap and get {ig_mass:.1f}% of the attribution (the "
-     f"baseline for that share is being corrected, TODO T36) | **Classical.** The two views agree, but weakly: Spearman ρ "
+     f"Needs integrated gradients: the zone windows are {ig_len:.1f}% of the lap and get {ig_mass:.1f}% of |IG|, against "
+     f"{ig_null:.1f}% of the input deviation itself (T36) | **Classical.** The two views agree, but weakly: Spearman ρ "
      f"median {rho}, positive in {rho_share}% of {int(rho_n):,} cells | E20.md, E21.md, E22.md |",
      f"| Weather (E30, race laps, one pooled model; {acc('E30', 'M1', 'pooled', 'R_wet')['n_pair_seasons']} pair-seasons have enough wet laps, "
      f"{acc('E30', 'M1', 'pooled', 'R_dry')['n_pair_seasons']} enough dry) | C2 {wet['C2'][0]:.3f} wet, "
@@ -253,7 +253,7 @@ H = [  # (id, the claim, the threshold as written on 8 Oct, measured, verdict, s
      "; ".join(f"{n} {cell(v)}" for n, v in qual.items()), yes(min(v["value"] for v in qual.values()) >= 0.75), "E06"),
     ("H1′ the car", "The signal isn't only gear and RPM", "CNN on speed, throttle and brake only ≥ 0.75",
      f"CNN {cell(stb)}; C1-LR on the pedal features {cell(ped)}. The other half: the CNN on gear and RPM alone gets {cell(acc('E07', 'M1', 'gear_rpm'))}, "
-     "more than on the pedals", yes(stb["value"] >= 0.75) + "; but gear and RPM carry more than the pedals do (TODO T35)", "E07"),
+     "more than on the pedals", yes(stb["value"] >= 0.75) + f"; but gear and RPM carry more than the pedals do (gear alone {cell(acc('E07', 'M1', 'gear'))}, T35)", "E07"),
     ("H1′ N-way", "Among all drivers of the season, errors land on the teammate (so the car is a strong signal, which is why T1 compares teammates)",
      "reported, no threshold", f"CNN: {nway['M1'][0]:.1%} of errors name the teammate, against {nway['M1'][1]:.1%} by chance; C2 {nway['C2'][0]:.1%}",
      "as expected", "E10"),
@@ -274,8 +274,9 @@ H = [  # (id, the claim, the threshold as written on 8 Oct, measured, verdict, s
      f"{e25['M1', 'full']['t1_2025']}. First-time: {e25ft['M1', 'full']['pairs_n']} pairs only, no test possible",
      ("met" if max(p25.values()) < 0.05 else "not met") + " for continuing pairs; first-time pairs can't be tested", "E25"),
     ("H4 where", "The signature is in the braking zones, not on the straights", "reported",
-     f"the zone windows are {ig_len:.1f}% of the lap and get {ig_mass:.1f}% of the CNN's attribution; one zone alone: median accuracy {zone_med:.3f}",
-     "partly: the direction holds; how much above an even spread it is waits for the corrected baseline (TODO T36)", "E20, E21"),
+     f"the zone windows are {ig_len:.1f}% of the lap (each point counted once) and hold {ig_null:.1f}% of the input deviation and "
+     f"{ig_mass:.1f}% of the CNN's |IG|; one zone alone: median accuracy {zone_med:.3f}",
+     yes(ig_mass > ig_null) + f": |IG| is {ig_mass - ig_null:+.1f} points above where the input deviation alone puts it (T36)", "E20, E21"),
     ("H4 agreement", "The CNN's attributions and the single-corner classifier agree on which corners matter", "a positive rank correlation across corners",
      f"Spearman ρ median {rho}, positive in {rho_pos} of {rho_n} cells ({rho_share}%), sign test p = {rho_p}", yes(float(rho) > 0) + ", weakly", "E22"),
     ("H4 readable", "Differences read as sentences (\"A brakes 15 ± 3 m later than B into turn 1\")", "reported",

@@ -2625,3 +2625,13 @@ prediction files and the lap data. Its write-up and scripts are on machine A, ou
 - The controls slide gains E35's matched-tyres row (seed 0, read from E35.md, which has no
   summary.csv row). The cost chart shows the GRU's 3-seed mean, as the ladder does.
 
+
+## 2026-11-21: 62_compare rerun after B1 and T36
+
+- T36 reworded E20, so 62_compare's regex stopped matching and hypotheses.md, five_axes.md and
+  E24.md were last written on 16 Nov. The parse now reads the counted-once coverage (64.8%), the
+  input-deviation null (79.0%) and |IG| (94.4%).
+- H4 where: partly → met, since |IG| sits 15.4 points above the null (the check T36 was for).
+  The rerun also picked up what landed after 16 Nov: the GRU's 3 seeds (0.940 ± 0.003), E30's
+  seeds 1-2 (CNN wet 0.908, dry 0.930) and E25's corrected T1 bound (0.974, 17 Nov). No model
+  was retrained.
