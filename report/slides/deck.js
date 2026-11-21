@@ -60,8 +60,13 @@ DRAW.title = (box, sl) => {
               pathLength: 1, class: "draw", style: "--dur:4.5s" }, s);
   kick(s);
   if (PRINT) { title.classList.add("on"); return; }
-  lights.forEach((l, i) => setTimeout(() => l.classList.add("on"), 500 + i * 600));
-  setTimeout(() => { lights.forEach(l => l.classList.remove("on")); title.classList.add("on"); }, 500 + 5 * 600 + 900);
+  // Real F1 start: the five columns come on one at a time, one second apart (both
+  // reds in a column together), then after a random hold of 0.2-3 s they all go
+  // out at once. The hold is random so nobody can time the start.
+  (sl._t || []).forEach(clearTimeout);
+  const cols = [...sl.querySelectorAll(".housing")], t0 = 700, hold = 200 + Math.random() * 2800;
+  sl._t = cols.map((c, i) => setTimeout(() => c.querySelectorAll(".light").forEach(l => l.classList.add("on")), t0 + i * 1000));
+  sl._t.push(setTimeout(() => { lights.forEach(l => l.classList.remove("on")); title.classList.add("on"); }, t0 + 4 * 1000 + hold));
 };
 
 DRAW.duel = (box, sl) => {
