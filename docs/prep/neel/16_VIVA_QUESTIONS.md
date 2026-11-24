@@ -1,7 +1,8 @@
 # 16 · Viva questions (with short answers)
 
-Practise these out loud. Cover the answer, say yours, then compare. With Aakarsh on Mon 30, ask each other
-these at random. Answers are deliberately short: say this much, then stop and let them ask more.
+Practise these out loud on Fri 27. Cover the answer, say yours, then compare. On the morning of 1 Dec, ask
+Aakarsh ten of his (his chapter 06) and let him ask you ten of these. Answers are deliberately short: say this
+much, then stop and let them ask more.
 
 ---
 

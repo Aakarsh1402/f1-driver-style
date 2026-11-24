@@ -1,7 +1,8 @@
 # 06 · Questions for you (with short answers)
 
-The questions most likely to land on you, during or after slides 1–10. Practise out loud; cover the answer,
-say yours, compare. On Mon 30 Neel asks you these at random, and you ask him his (his chapter 16).
+The questions most likely to land on you, during or after slides 1–10. Practise out loud on Sun 29 and Mon 30:
+cover the answer, say yours, compare (or have a friend read you the questions). On the morning of 1 Dec, Neel
+asks you ten of these and you ask him ten of his.
 
 ---
 
