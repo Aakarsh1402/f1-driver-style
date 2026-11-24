@@ -89,6 +89,10 @@ every result. By Mon night, every slide and the common questions without notes.
 | 23 | Close | Neel |
 | 24–27 + new backups | Backup: scorecard, metrics, negatives, the CNN's window | whoever is asked |
 
+Aakarsh is adding a "what you asked for at the mid-eval" slide after slide 3, plus backup slides on design
+decisions, the implementation and the models (his chapter 04). After that your slides are 12–24. Check his
+new slides on Sun 29: the design and implementation backups are yours to answer from.
+
 Questions on models, design and implementation are yours, even when they come up during Aakarsh's
 slides. Questions on the basics (what a same-lap pair is, why folds by circuit, why lap time fails) can be
 his.
