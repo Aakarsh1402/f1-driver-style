@@ -580,11 +580,11 @@ const SLIDE_NAME = { race: "the headline", ladder: "every model", pace: "lap tim
   seasons: "2026 cars", attention: "braking zones", cnn: "why a CNN", curves: "learning curves", tradeoff: "cost", negatives: "what didn't work", rain: "rain", rnn: "the RNN", transformer: "the Transformer" };
 
 // a dot per row with its 95% interval, and dashed reference lines (chance, the 8 Oct threshold)
-function miniDots(box, rows, { lo = .45, hi = 1, refs = [], W = 980, Lw = 380, step = .1 }) {
+function miniDots(box, rows, { lo = .45, hi = 1, refs = [], W = 980, Lw = 380, step = .1, tfmt = t => (100 * t).toFixed(0) + "%", vfmt = v => (100 * v).toFixed(1) }) {
   const rh = 38, H = 48 + rows.length * rh + 36, s = svg(box, W, H), g = E("g", {}, s), x = lin(lo, hi, Lw, W - 90);
   const ticks = []; for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) ticks.push(+v.toFixed(3));
   const y0 = 48 + rows.length * rh;
-  ticks.forEach(t => { E("line", { x1: x(t), x2: x(t), y1: 40, y2: y0, stroke: css("--line") }, g); T(g, x(t), y0 + 28, (100 * t).toFixed(0) + "%", { "text-anchor": "middle", "font-size": 18, class: "num" }); });
+  ticks.forEach(t => { E("line", { x1: x(t), x2: x(t), y1: 40, y2: y0, stroke: css("--line") }, g); T(g, x(t), y0 + 28, tfmt(t), { "text-anchor": "middle", "font-size": 18, class: "num" }); });
   refs.forEach((r, k) => { E("line", { x1: x(r.v), x2: x(r.v), y1: 22 + (r.dy || 0), y2: y0, stroke: r.c || css("--muted"), "stroke-width": 2, "stroke-dasharray": "6 5" }, g);
     T(g, x(r.v) + (r.left ? -8 : 8), 16 + (r.dy || 0), r.label, { "text-anchor": r.left ? "end" : "start", "font-size": 17, fill: r.c || css("--muted") }); });
   rows.forEach((r, i) => {
@@ -592,7 +592,7 @@ function miniDots(box, rows, { lo = .45, hi = 1, refs = [], W = 980, Lw = 380, s
     T(g, Lw - 18, y + 7, r.label, { "text-anchor": "end", "font-size": 21, fill: r.strong ? css("--text") : css("--text2"), "font-weight": r.strong ? 600 : 400 });
     if (r.lo != null) E("line", { x1: x(r.lo), x2: x(r.hi), y1: y, y2: y, stroke: c, "stroke-width": 3, "stroke-opacity": .55, class: "fade", style: `--del:${del + .3}s` }, g);
     E("circle", { cx: x(r.v), cy: y, r: r.strong ? 11 : 9, fill: c, stroke: css("--bg"), "stroke-width": 2, class: "pop", style: `--del:${del}s` }, g);
-    T(g, x(r.hi ?? r.v) + 16, y + 7, (100 * r.v).toFixed(1), { "font-size": 20, "font-weight": 700, class: "num fade", fill: css("--text"), style: `--del:${del + .3}s` });
+    T(g, x(r.hi ?? r.v) + 16, y + 7, vfmt(r.v), { "font-size": 20, "font-weight": 700, class: "num fade", fill: css("--text"), style: `--del:${del + .3}s` });
   });
   kick(s);
 }
@@ -979,8 +979,13 @@ DRAW.also = (box, sl) => {
     ["The 2026 cars, within their own season", `${P1(S26.m1)}, inside 2018–25's range of ${P1(Math.min(...old))}–${P1(Math.max(...old))}.`],
     ["Eigen-braking-zones (PCA)", `${P1(lad("Eigen-braking-zones").v)}, below every other classical model.`],
     ["Best wet drive: Turkey 2021", `VER beat PER on ${R.wet.share}% of their wet laps, and all of his gain came in the braking zones.`]];
+  const go = ["xdrift", "xconverge", "xsteady", "xrisk", "xpretrain", "xdtw", "xtriplet", "xclip", "xseasons", "xeigen", "xturkey"];
   box.innerHTML = ""; const g = document.createElement("div"); g.className = "also"; box.appendChild(g);
-  rows.forEach((r, i) => { const e = document.createElement("div"); e.style.setProperty("--del", `${.1 + i * .06}s`); e.innerHTML = `<div class="aq">${r[0]}</div><div class="aa">${r[1]}</div>`; g.appendChild(e); });
+  rows.forEach((r, i) => {
+    const e = document.createElement("div"); e.style.setProperty("--del", `${.1 + i * .06}s`); e.innerHTML = `<div class="aq">${r[0]}</div><div class="aa">${r[1]}</div>`;
+    e.addEventListener("click", ev => { if (document.body.classList.contains("overview")) return; ev.stopPropagation(); const k = slideOf(go[i]); if (k >= 0) jumpTo(k); });
+    g.appendChild(e);
+  });
   kick(g);
 };
 
@@ -1013,6 +1018,115 @@ DRAW.future = (box, sl) => {
     <div class="askline" style="margin-top:12px"><b>Our ask:</b> GPU hours for the runs we cut, and an introduction to anyone working on motorsport data.</div>`;
   kick(box.querySelector(".dtab"));
 };
+
+
+/* ---------- detail slides: each item on slide 22 opens one (no number; → or B goes back) ---------- */
+const HIDDEN = sl => sl.dataset.hidden === "1";
+const sideOf = (sl, html) => { sl.querySelector(".side").innerHTML = html; };
+
+DRAW.xdrift = (box, sl) => {
+  const dr = D.rq.drift;
+  miniSigns(box, [
+    { label: "Pair-seasons where the other half of the season costs accuracy", k: dr.k, n: dr.n, p: dr.p },
+    { label: "Drivers closer to their own other seasons than to their teammate", k: dr.self_k, n: dr.self_n, p: dr.self_p }], 1000);
+  sideOf(sl, `<div class="big">−${(100 * dr.v).toFixed(1)}</div><p>points when a model is trained on one half of a season and tested on the other, compared with one trained on alternate races: <b>[−${(100 * dr.hi).toFixed(1)}, −${(100 * dr.lo).toFixed(1)}]</b>.</p>
+    <h3>How we measured it</h3><p>A logistic regression per pair-season, trained on the early races and tested on the late ones (and the reverse), against one trained on odd races and tested on even ones. The difference is the drift.</p>
+    <h3>A year later</h3><p>A pair's classifier reused the next season keeps <b>${P1(dr.ret.v)}</b> ${ciT(dr.ret)} of its accuracy (${dr.ret_n} pairs).</p>
+    <h3>Not shown</h3><p>Drivers aren't clearly closer to their own other seasons than to their teammate: ${dr.self_k} of ${dr.self_n}, ${pT(dr.self_p)}.</p>`);
+};
+
+DRAW.xconverge = (box, sl) => {
+  const C = D.rq.converge;
+  miniSigns(box, C.map((m, i) => ({ label: `Pairs whose ${["logistic-regression accuracy falls", "style distance shrinks", "CNN accuracy falls"][i]} over the years`, k: m.k, n: m.n, p: m.p })), 1000);
+  sideOf(sl, `<div class="big">No</div><p>On none of three measures do long-term teammates become harder to tell apart.</p>
+    <h3>How we measured it</h3><p>Pairs who stayed together for two or more seasons. For each pair, the slope of each measure against seasons together. Converging would make the slopes negative; a sign test asks whether most pairs go that way.</p>
+    <h3>Closest to a trend</h3><p>The style distance: ${C[1].k} of ${C[1].n} pairs move closer, ${pT(C[1].p)}. Not enough.</p>
+    <h3>Why even a trend wouldn't prove copying</h3><p>Years together also bring car changes and experience; the 2022 rule change falls inside VER–PER and LEC–SAI.</p>`);
+};
+
+DRAW.xsteady = (box, sl) => {
+  const St = D.rq.steady;
+  miniSigns(box, St.map(m => ({ label: `Pair-seasons where the faster driver is ${m.what}`, k: m.k, n: m.n, p: m.p })), 1000);
+  sideOf(sl, `<div class="big">No</div><p>The faster teammate is the steadier one in about half the pair-seasons, which is what chance gives.</p>
+    <h3>How we measured it</h3><p>Faster: the lower median lap time in the race. Steadier lap to lap: a smaller spread of his clean-air race lap times. Steadier corner to corner: a smaller spread of his times through each braking zone.</p>
+    <h3>The result</h3><p>${St[0].k} of ${St[0].n} (${pT(St[0].p)}) and ${St[1].k} of ${St[1].n} (${pT(St[1].p)}): neither is below 0.05.</p>`);
+};
+
+DRAW.xrisk = (box, sl) => {
+  const A = D.since.auc_all, R = D.rq;
+  miniDots(box, [
+    { ...R.auc, label: "Qualifying, laps deleted at pace", c: css("--purple"), strong: true },
+    { ...A.q, label: "Qualifying, every deleted lap", c: css("--base") },
+    { ...A.rs, label: "Races and sprints, every deleted lap", c: css("--base") }],
+    { lo: .2, hi: .7, step: .1, W: 1000, Lw: 400, refs: [{ v: .5, label: "0.5 = no relation", c: css("--yellow") }], tfmt: t => t.toFixed(1), vfmt: v => v.toFixed(3) });
+  sideOf(sl, `<h3 style="margin-top:0">What the index is</h3><p>For each lap, two parts. <b>Commitment:</b> how late it brakes, how fast it carries through the apex and how early it gets back on the throttle, compared with the session's other laps at each corner. <b>Corrections:</b> quick lifts of the throttle that few drivers make at that spot. Risk is their average.</p>
+    <h3>The check we wrote first</h3><p>Laps the stewards deleted for track limits should score higher on risk. The AUC is the chance a deleted lap outscores a kept one; 0.5 means no relation.</p>
+    <h3>It failed</h3><p>Every version is at or below 0.5. Most deleted laps are abandoned, so slow; the fair test, laps deleted while still pushing, gives <b>${R.auc.v.toFixed(3)}</b>: no relation. So we claim nothing from the index, including that the faster driver usually scores higher on it (lower in only ${R.risk[0]} of ${R.risk[1]} pair-seasons).</p>`);
+};
+
+DRAW.xpretrain = (box, sl) => {
+  const Cv = D.curves, keep = [["M1", "CNN from scratch", css("--modern"), 5], ["M4 fine", "Pretrained, then fine-tuned", css("--yellow"), 3.5], ["M4 probe", "Pretrained, frozen", css("--base"), 3.5]];
+  lineChart(box, { xs: Cv.ks, xlab: Cv.ks, ylo: .55, yhi: 1, W: 1000, H: 600, xlabel: "training laps per driver and pair-season",
+    lines: keep.map(([k, name, color, w], i) => ({ name, color, w, dy: [-12, 14, 0][i], pts: Cv.lines.find(l => l.model.startsWith(k)).pts.map(p => ({ v: p[0], lo: p[1], hi: p[2] })) })) });
+  const g = k => Cv.lines.find(l => l.model.startsWith(k)).pts, sc = g("M1"), ft = g("M4 fine"), fr = g("M4 probe"), last = sc.length - 1;
+  sideOf(sl, `<h3 style="margin-top:0">What we tried</h3><p>First train the CNN without labels: hide stretches of a lap and make it fill them in. Then fine-tune it to name the driver. The idea is that it learns what laps look like first, which should help when labelled laps are few.</p>
+    <h3>What happened</h3><p>It stays below training from scratch at every size: <b>${P1(ft[0][0])}</b> against ${P1(sc[0][0])} with 10 laps per driver, <b>${P1(ft[last][0])}</b> against ${P1(sc[last][0])} with every lap. Frozen (only the last layer trained): ${P1(fr[last][0])}.</p>
+    <h3>Our best explanation</h3><p>Filling in a lap rewards learning what every lap shares, the circuit and the car, not the small differences between two drivers.</p>
+    <p class="small">One seed: two more would have cost about ${D.since.compute.e11_cut_h} hours to confirm a negative.</p>`);
+};
+
+DRAW.xdtw = (box, sl) => {
+  const d = D.rq.where.dtw;
+  miniDots(box, [
+    { ...d[0], label: "Nearest neighbour on speed, no warping", c: css("--classical"), strong: true },
+    { ...d[1], label: "… with up to ±250 m of warping", c: css("--base") },
+    { ...lad("1D CNN"), label: "1D CNN, for reference", c: css("--modern") }], { lo: .5, hi: 1, step: .1, W: 1000, Lw: 400, refs: [{ v: .5, label: "chance" }] });
+  sideOf(sl, `<h3 style="margin-top:0">What DTW is</h3><p>Dynamic time warping compares two sequences that may be out of step, by stretching and squeezing one along the track so that its corners line up with the other's. "Nearest neighbour with DTW" is a classic strong baseline for time series.</p>
+    <h3>What happened</h3><p>Allowing warping lowers nearest neighbour from <b>${P1(d[0].v)}</b> to <b>${P1(d[1].v)}</b>.</p>
+    <h3>Why</h3><p>Lining corners up moves them, and that hides exactly what separates two drivers: where each one brakes. So we kept DTW as a probe of this one idea, and dropped the warping augmentations our proposal planned.</p>`);
+};
+
+DRAW.xtriplet = (box, sl) => {
+  const t = lad("Triplet embedding"), v = D.since.vs_cnn["M5: triplet embedding + prototypes"];
+  miniDots(box, [
+    { ...t, label: "Triplet embedding, 1 seed", c: css("--purple"), strong: true },
+    { ...lad("Bidirectional GRU"), label: "GRU, 3 seeds", c: css("--modern") },
+    { ...lad("1D CNN"), label: "1D CNN, 3 seeds", c: css("--modern") }], { lo: .9, hi: .97, step: .01, W: 1000, Lw: 360 });
+  sideOf(sl, `<div class="big">${P1(t.v)}</div><p>of single laps, and ${P1(t.pairs)} on same-lap pairs.</p>
+    <h3>How it works</h3><p>A CNN trained on three laps at a time: an anchor, another lap by the same driver, and a lap by someone else. It learns to put the first two close together and the third further away. Each driver's <b>prototype</b> is the average of his laps in that space; a new lap goes to the nearer of the two teammates' prototypes.</p>
+    <h3>How sure are we?</h3><p>Against the CNN, paired over circuits: <b>${sgn(v.v)} points [${sgn(v.lo)}, ${sgn(v.hi)}]</b>, clearly above. But it's one seed, and we didn't time it.</p>
+    <h3>Why it's interesting</h3><p>Deciding by distance to a prototype is exactly what you'd need to recognise a driver the model has never seen (slide 24).</p>`);
+};
+
+DRAW.xclip = (box, sl) => {
+  const c = l => D.carriers.find(r => r.label === l);
+  hbars(box, [{ label: "Everything", v: c("Everything").v }, { label: "Throttle clipped at 100", v: c("Everything, throttle clipped at 100").v },
+    { label: "Sensor quirks only", v: c("The car's sensor quirks only (log. regression)").v, art: true }], { W: 1000, H: 380, L: 330, color: r => r.art ? css("--base") : css("--modern") });
+  sideOf(sl, `<h3 style="margin-top:0">Why we tested it</h3><p>Some cars log full throttle as slightly more or less than 100. If the model used such quirks, it would be reading the car, not the driver.</p>
+    <h3>What we did</h3><p>Capped every throttle value at 100 and retrained the CNN.</p>
+    <h3>What happened</h3><p>No drop: <b>${P1(c("Everything, throttle clipped at 100").v)}</b> against ${P1(c("Everything").v)}. And a model given only the sensor quirks gets ${P1(c("The car's sensor quirks only (log. regression)").v)} (slide 10).</p>`);
+};
+
+DRAW.xeigen = (box, sl) => {
+  miniDots(box, ["Lap time only", "Eigen-braking-zones", "Logistic regression", "1D CNN"].map(l => {
+    const r = lad(l); return { ...r, label: l, c: l === "Eigen-braking-zones" ? css("--purple") : r.fam === "mo" ? css("--modern") : r.fam === "cl" ? css("--classical") : css("--base"), strong: l === "Eigen-braking-zones" }; }),
+    { lo: .45, hi: 1, step: .1, W: 1000, Lw: 330, refs: [{ v: .5, label: "chance" }] });
+  sideOf(sl, `<h3 style="margin-top:0">What it is</h3><p>PCA (principal component analysis) on the braking-zone traces: it finds the few shapes that explain most of the variation across all laps (the "eigen-zones"). Each lap is then described by 8 numbers, how much of each shape it has, and a logistic regression uses those.</p>
+    <h3>What happened</h3><p><b>${P1(lad("Eigen-braking-zones").v)}</b>, below every other classical model.</p>
+    <h3>Why</h3><p>The biggest shapes of variation are the ones every driver shares, like how sharp the corner is. The small differences between two teammates are not among them.</p>`);
+};
+
+DRAW.xturkey = (box, sl) => {
+  const W = D.rq.wet;
+  box.innerHTML = `<div class="turk"><div><b>${W.share}%</b><span>of the wet laps they both drove, Verstappen was faster</span></div>
+    <div><b>${W.mean.toFixed(3)} s</b><span>his mean advantage per lap</span></div>
+    <div><b>+${W.zones.toFixed(3)} s</b><span>gained in the braking zones alone: more than the whole gap, so he lost a little elsewhere</span></div></div>`;
+  sideOf(sl, `<h3 style="margin-top:0">How the race was chosen</h3><p>By a rule fixed before we looked at any model: the race where one teammate pair had the most wet laps that passed our wet-lap filter. That was Turkey 2021, Pérez and Verstappen.</p>
+    <h3>What it shows</h3><p>On a wet track the same picture holds as in the dry: the difference between the two drivers lives in the braking zones.</p>
+    <h3>Careful</h3><p>It's one race, a case study to make the wet result concrete, not a test.</p>`);
+};
+
+DRAW.xseasons = (box, sl) => DRAW.seasons(box, sl);
 
 function toast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), 2200); }
 
@@ -1067,7 +1181,7 @@ function chrome() {
     const part = +sl.dataset.part;
     if (sl.dataset.chrome === "none") return;
     const lap = document.createElement("div"); lap.className = "lapc";
-    lap.innerHTML = i < MAIN ? `LAP <b>${String(i + 1).padStart(2, "0")}</b>/${String(MAIN).padStart(2, "0")}` : "BACKUP";
+    lap.innerHTML = i < MAIN ? `LAP <b>${String(i + 1).padStart(2, "0")}</b>/${String(MAIN).padStart(2, "0")}` : HIDDEN(sl) ? "DETAIL" : "BACKUP";
     const sec = document.createElement("div"); sec.className = "sectors";
     sec.innerHTML = PARTS.slice(1).map((p, k) => `<div class="${k + 1 < part ? "done" : k + 1 === part ? "now" : ""}"><span>${p}</span></div>`).join("");
     sl.appendChild(sec); sl.appendChild(lap);
@@ -1088,15 +1202,26 @@ function show(i, k = 0, replay = true) {
   cur = i; step = k; applyStep(sl, k);
   history.replaceState(null, "", "#" + (i + 1));
   const cnt = document.getElementById("count");
-  if (cnt) cnt.innerHTML = `LAP <b>${String(i + 1).padStart(2, "0")}</b>/${String(slides.length).padStart(2, "0")}`;
+  if (cnt) cnt.innerHTML = i < MAIN ? `LAP <b>${String(i + 1).padStart(2, "0")}</b>/${String(MAIN).padStart(2, "0")}` : HIDDEN(sl) ? "DETAIL" : "BACKUP";
   const nb = document.getElementById("notesbox"), notes = sl.querySelector(".notes");
   nb.innerHTML = `<h3>Notes · slide ${i + 1}${k ? " · build " + k : ""}</h3>` + (notes ? notes.innerHTML : "<p>—</p>");
 }
 let jumpBack = null;                                   // a click-through (feedback, a question's evidence) remembers where it came from
 function jumpTo(k) { jumpBack = { i: cur, k: step, to: k }; show(k); toast("→ at the end, or B, comes back"); }
 function goBack() { if (!jumpBack) return false; const j = jumpBack; jumpBack = null; show(j.i, j.k); return true; }
-function next() { if (step < nsteps(slides[cur])) show(cur, step + 1, false); else if (!goBack() && cur < slides.length - 1) show(cur + 1, 0); }
-function prev() { if (step > 0) show(cur, step - 1, false); else if (cur > 0) show(cur - 1, nsteps(slides[cur - 1])); }
+function next() {
+  if (step < nsteps(slides[cur])) return show(cur, step + 1, false);
+  if (goBack()) return;
+  if (HIDDEN(slides[cur])) { const a = slideOf("also"); return show(a, nsteps(slides[a])); }   // a detail slide opened some other way
+  let j = cur + 1; while (j < slides.length && HIDDEN(slides[j])) j++;
+  if (j < slides.length) show(j, 0);
+}
+function prev() {
+  if (step > 0) return show(cur, step - 1, false);
+  if (HIDDEN(slides[cur])) { if (!goBack()) { const a = slideOf("also"); show(a, nsteps(slides[a])); } return; }
+  let j = cur - 1; while (j >= 0 && HIDDEN(slides[j])) j--;
+  if (j >= 0) show(j, nsteps(slides[j]));
+}
 
 function toggleOverview(force) {
   const onNow = document.body.classList.toggle("overview", force);
@@ -1121,7 +1246,7 @@ if (PRINT) {
     else if (e.key === "q" || e.key === "Q") { const k = slides.findIndex(s => s.dataset.draw === "rq"); if (k >= 0 && k !== cur) jumpTo(k); }
     else if (e.key === "b" || e.key === "B") goBack();
     else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && slides[cur]._pick) { e.preventDefault(); slides[cur]._pick(e.key === "ArrowUp" ? -1 : 1); }
-    else if (e.key === "Home") show(0); else if (e.key === "End") show(slides.length - 1);
+    else if (e.key === "Home") show(0); else if (e.key === "End") { let j = slides.length - 1; while (j > 0 && HIDDEN(slides[j])) j--; show(j); }
   });
   document.querySelector(".stage").addEventListener("click", e => {
     if (document.body.classList.contains("overview")) {

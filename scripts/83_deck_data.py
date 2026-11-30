@@ -384,7 +384,10 @@ def since():
     # T21's tiers table: each model's tier and its paired difference against the CNN (column 4), for the trade-off slide
     vs_cnn = {r[1]: dict(tier=int(r[0]), **(dict(zip(("v", "lo", "hi"), ci_cell(r[3].replace("−", "-")))) if r[3] not in ("–", "-") else {}))
               for r in md_rows("tiers") if r[0].isdigit()}
+    # E29's validation, all deleted laps (Q, and R and S): a deleted lap should carry the higher risk (0.5 = no relation)
+    e29 = re.search(r"higher risk with AUC (\d\.\d+) \[(\d\.\d+), (\d\.\d+)\].*?in R and S, (\d\.\d+) \[(\d\.\d+), (\d\.\d+)\]", (TAB / "E29.md").read_text())
     return dict(
+        auc_all=dict(q=dict(v=float(e29[1]), lo=float(e29[2]), hi=float(e29[3])), rs=dict(v=float(e29[4]), lo=float(e29[5]), hi=float(e29[6]))),
         design=dict(grid200=v("E23", "M1", "grid200"), grid1024=v("E03", "M1", "all"),
                     uncentred=v("E07", "M1", "all_uncentred"), centred=v("E03", "M1", "all"),
                     lr_uncentred=v("E07", "C1-LR", "style_uncentred"), lr_centred=v("E01", "C1-LR", "style"),

@@ -202,6 +202,15 @@
   color: var(--text); background: var(--ui-bg); border: 1px solid var(--ui-edge); padding: 9px 13px; cursor: pointer; }
 #backlink.on { display: block; } #backlink:hover { border-color: var(--red); color: var(--red); }
 @media print { #backlink { display: none !important; } }
+
+.s-detail .side .big { font-size: 72px; }
+.turk { display: flex; flex-direction: column; gap: 34px; margin-top: 10px; }
+.turk b { display: block; font: 700 96px/1 var(--mono); letter-spacing: -.03em; color: var(--text); }
+.turk span { display: block; margin-top: 8px; font: 400 24px/1.35 var(--sans); color: var(--muted); max-width: 900px; }
+.also > div { cursor: pointer; }
+.also > div:hover .aq { color: var(--red); }
+.also .aq::after { content: "  →"; color: var(--dim); font-weight: 400; }
+body.overview .slide[data-hidden="1"] { display: none; }
 </style>
 </head>
 <body>
@@ -587,6 +596,88 @@
   <h1>What didn't work, or didn't show</h1>
   <div class="body"><div class="fig"></div></div>
   <aside class="notes"><p>Kept on purpose: each was a reasonable idea with a written prediction. Q7 (convergence) and Q8 (the risk index) are here rather than in the talk.</p></aside>
+</section>
+
+<!-- detail (opened only from slide 22) · xdrift -->
+<section class="slide s-model s-detail" data-part="6" data-draw="xdrift" data-hidden="1">
+  <h1>A driver's style drifts a little within a season, and most of it is still there a year later</h1>
+  <div class="body"><div class="fig"></div><div class="side"></div></div>
+  <aside class="notes"><p>Detail slide, opened from slide 22. → or B goes back. Q6, experiment E27. Logistic regression per pair-season; drift = alternate-race training minus half-season training.</p></aside>
+</section>
+
+<!-- detail (opened only from slide 22) · xconverge -->
+<section class="slide s-model s-detail" data-part="6" data-draw="xconverge" data-hidden="1">
+  <h1>Teammates who stay together for years don't become harder to tell apart</h1>
+  <div class="body"><div class="fig"></div><div class="side"></div></div>
+  <aside class="notes"><p>Detail slide, opened from slide 22. → or B goes back. Q7, experiment E28. 25 pairs together for two or more seasons; slopes per pair, sign test over pairs.</p></aside>
+</section>
+
+<!-- detail (opened only from slide 22) · xsteady -->
+<section class="slide s-model s-detail" data-part="6" data-draw="xsteady" data-hidden="1">
+  <h1>The faster teammate isn't reliably the steadier one</h1>
+  <div class="body"><div class="fig"></div><div class="side"></div></div>
+  <aside class="notes"><p>Detail slide, opened from slide 22. → or B goes back. Q8, experiment E29, first half. Robust spread of clean-air race lap times and of braking-zone times.</p></aside>
+</section>
+
+<!-- detail (opened only from slide 22) · xrisk -->
+<section class="slide s-model s-detail" data-part="6" data-draw="xrisk" data-hidden="1">
+  <h1>Our per-lap risk index failed its own check, so we claim nothing from it</h1>
+  <div class="body"><div class="fig"></div><div class="side"></div></div>
+  <aside class="notes"><p>Detail slide, opened from slide 22. → or B goes back. Q8, experiment E29, second half. The validation rule was written before the run.</p></aside>
+</section>
+
+<!-- detail (opened only from slide 22) · xpretrain -->
+<section class="slide s-model s-detail" data-part="6" data-draw="xpretrain" data-hidden="1">
+  <h1>Pretraining on unlabelled laps didn't help at any amount of data</h1>
+  <div class="body"><div class="fig"></div><div class="side"></div></div>
+  <aside class="notes"><p>Detail slide, opened from slide 22. → or B goes back. Experiments E11 and E12. Masked reconstruction, then fine-tuning; one seed.</p></aside>
+</section>
+
+<!-- detail (opened only from slide 22) · xdtw -->
+<section class="slide s-model s-detail" data-part="6" data-draw="xdtw" data-hidden="1">
+  <h1>Letting corners shift makes nearest-neighbour worse, because it hides where a driver brakes</h1>
+  <div class="body"><div class="fig"></div><div class="side"></div></div>
+  <aside class="notes"><p>Detail slide, opened from slide 22. → or B goes back. Experiment E15. 1-nearest-neighbour on the speed trace, with and without a warping window.</p></aside>
+</section>
+
+<!-- detail (opened only from slide 22) · xtriplet -->
+<section class="slide s-model s-detail" data-part="6" data-draw="xtriplet" data-hidden="1">
+  <h1>A triplet embedding gives our best single number, but on only one seed</h1>
+  <div class="body"><div class="fig"></div><div class="side"></div></div>
+  <aside class="notes"><p>Detail slide, opened from slide 22. → or B goes back. Experiment E13. Triplet loss, then the nearer of the two teammates' prototypes.</p></aside>
+</section>
+
+<!-- detail (opened only from slide 22) · xclip -->
+<section class="slide s-model s-detail" data-part="6" data-draw="xclip" data-hidden="1">
+  <h1>Clipping the throttle at 100 changes nothing, so the car's throttle readings aren't the signal</h1>
+  <div class="body"><div class="fig"></div><div class="side"></div></div>
+  <aside class="notes"><p>Detail slide, opened from slide 22. → or B goes back. T38. The CNN retrained on throttle capped at 100.</p></aside>
+</section>
+
+<!-- detail (opened only from slide 22) · the 2026 cars within each season -->
+<section class="slide s-chart" data-part="6" data-draw="xseasons" data-hidden="1">
+  <h1>The new 2026 cars haven't made teammates harder to tell apart, yet</h1>
+  <div class="body"><div class="fig"></div>
+    <div class="side" style="left:1260px"><div class="note-line">A CNN trained and tested <b>within each season</b>, on unseen circuits.</div>
+    <div class="note-line" style="margin-top:22px">2026: <b class="v-m26"></b>, inside the 2018–25 range of <b class="v-mrange"></b>.</div>
+    <div class="note-line" style="margin-top:22px">Whiskers: 95% interval over pairs.</div>
+    <div class="note-line" style="margin-top:22px">The 2026 cars clip far more (median share of the lap in qualifying <b class="v-clipq"></b>), but clipping alone separates teammates at <b class="v-clipacc"></b>: <b>the car clips, not the driver.</b></div></div></div>
+  <aside class="notes"><p>E34 (T37). 2026 is half a standard error above 2020, the lowest year. By the two-SE rule fixed before looking, no clear change.</p>
+  <p>Not the same question as 2022: E27 asks whether an old classifier still works a season later; across 2021→2022 it kept <span class="v-ret22"></span>, no worse than other years.</p></aside>
+</section>
+
+<!-- detail (opened only from slide 22) · xeigen -->
+<section class="slide s-model s-detail" data-part="6" data-draw="xeigen" data-hidden="1">
+  <h1>The main patterns of the braking zones separate teammates worse than any other classical model</h1>
+  <div class="body"><div class="fig"></div><div class="side"></div></div>
+  <aside class="notes"><p>Detail slide, opened from slide 22. → or B goes back. Experiment E09 (eigen-braking-zones, C3): PCA with 8 components, then logistic regression.</p></aside>
+</section>
+
+<!-- detail (opened only from slide 22) · xturkey -->
+<section class="slide s-model s-detail" data-part="6" data-draw="xturkey" data-hidden="1">
+  <h1>In the wet 2021 Turkish Grand Prix, all of Verstappen's advantage over Pérez came in the braking zones</h1>
+  <div class="body"><div class="fig"></div><div class="side"></div></div>
+  <aside class="notes"><p>Detail slide, opened from slide 22. → or B goes back. E30 case study. Race picked by a fixed rule: the most wet-clean laps for one pair.</p></aside>
 </section>
 </div>
 <div id="notesbox"></div>
