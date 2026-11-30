@@ -371,9 +371,40 @@ def rq():
                          share=int(case[1]), mean=float(case[3]), zones=float(zones_case)))
 
 
+def since():
+    """The 1 Dec restructure: the feedback slides, the design-decision evidence and the limitations slide.
+    Accuracies come from summary.csv or our own tables like everything else; the project facts at the end
+    (compute hours, the data sign-in) are dated notes from the mid-eval deck and docs/, not results."""
+    v = lambda *k: r3(row(*k).value)
+    pace = (TAB / "E01_pace.md").read_text()
+    sd, glo, ghi = re.search(r"median SD of (\d\.\d+) s.*?between (\d\.\d+) and (\d\.\d+) s", pace, re.S).groups()
+    tv = re.search(r"TSU–VER 2025 \(gap \+(\d\.\d+) s\) (\d\.\d+) single, (\d\.\d+) pairs", pace).groups()
+    p26 = pd.read_csv(TAB / "E01_pace_2026.csv").set_index("pair_season").loc["2026_RBR_HAD_VER"]
+    gru = next(r for r in md_rows("tiers") if r[1].startswith("M7-GRU"))[3]          # the 3-seed GRU − CNN paired difference
+    # T21's tiers table: each model's tier and its paired difference against the CNN (column 4), for the trade-off slide
+    vs_cnn = {r[1]: dict(tier=int(r[0]), **(dict(zip(("v", "lo", "hi"), ci_cell(r[3].replace("−", "-")))) if r[3] not in ("–", "-") else {}))
+              for r in md_rows("tiers") if r[0].isdigit()}
+    return dict(
+        design=dict(grid200=v("E23", "M1", "grid200"), grid1024=v("E03", "M1", "all"),
+                    uncentred=v("E07", "M1", "all_uncentred"), centred=v("E03", "M1", "all"),
+                    lr_uncentred=v("E07", "C1-LR", "style_uncentred"), lr_centred=v("E01", "C1-LR", "style"),
+                    teamid=v("E10b", "M1", "all", "R", "top1"), teamid_chance=v("E10b", "M1", "all", "R", "chance_top1")),
+        gru_cnn=dict(zip(("v", "lo", "hi"), ci_cell(gru.replace("−", "-")))), vs_cnn=vs_cnn,
+        transformer=dict(capped=v("E04", "M2", "all"), uncapped=v("E04", "M2", "all_uncapped"), cnn=v("E03", "M1", "all")),
+        pace=dict(sd=float(sd), gap_lo=float(glo), gap_hi=float(ghi), tv_gap=float(tv[0]), tv_single=float(tv[1]), tv_pairs=float(tv[2]),
+                  vh_gap=r3(p26["gap"]), vh_single=r3(p26["C0 lap time|single"]), vh_pairs=r3(p26["C0 lap time|pairs"]),
+                  c0_f1=v("E01", "C0", "style", "R", "f1")),
+        # mid-eval deck p11 (measured then): Neel 18.5 h of deep-model training and tuning, Aakarsh 13.5 h (13 h of it
+        # the download). docs/TODO.md §5: about 60 h of CPU planned after the mid-eval (an estimate, not a log).
+        compute=dict(mid_neel=18.5, mid_aakarsh=13.5, after_est=60, e11_cut_h=14, cnn_5fold_min=next(c for c in cost() if c["model"].startswith("M1:"))["minutes"]),
+        # docs/decisions.md 11-12 Nov: FastF1 3.9.0 (24 Oct) needs an F1TV Access sign-in; the token lasts about 4 days.
+        # TODO.md §5: E11's two extra seeds (~14 h) were cut. PLAN: car data (throttle, brake) comes at about 4 Hz.
+        data_access=dict(service="F1TV Access", since="October 2026", token_days=4, price=None, sample_hz=4, blocked="weather, race-control messages and the 2026 sessions"))
+
+
 DECK = dict(meta=meta(), ladder=ladder(), trap=trap(), duel=duel(), pace=pace(), laps=laps_needed(), controls=controls(),
             seat=seat(), attention=attention(), portability=portability(), follow=follow(), rain=rain(), seasons=seasons(),
-            curves=curves(), cost=cost(), scorecard=scorecard(), carriers=carriers(), e18=e18(), extras=extras(), rq=rq())
+            curves=curves(), cost=cost(), scorecard=scorecard(), carriers=carriers(), e18=e18(), extras=extras(), rq=rq(), since=since())
 dst = ROOT / "report" / "slides" / "data.js"; dst.parent.mkdir(parents=True, exist_ok=True)
 dst.write_text("// written by scripts/83_deck_data.py; do not edit\nwindow.DECK = " + json.dumps(DECK, separators=(",", ":")) + ";\n")
 print(f"wrote {dst} ({dst.stat().st_size / 1024:.0f} kB): " + ", ".join(f"{k}" for k in DECK))

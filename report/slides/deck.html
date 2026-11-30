@@ -28,7 +28,7 @@
 .drawn .score-card { opacity: 1; transform: none; transition: opacity .3s ease var(--del), transform .5s cubic-bezier(.2,.9,.3,1) var(--del); }
 .score-card .sid { font-size: 17px; color: var(--muted); } .score-card .sclaim { font: 400 19px/1.25 var(--sans); color: var(--text2); }
 .score-card .sv { font: 700 15px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; padding: 7px 9px; border: 2px solid; white-space: nowrap; }
-.s-close .close-wrap { position: absolute; left: 140px; right: 140px; top: 170px; }
+.s-close .close-wrap { position: absolute; left: 140px; right: 140px; top: 150px; }
 .s-close .close-title { margin-top: 18px; font: italic 900 110px/1 var(--sans); text-transform: uppercase; letter-spacing: -.02em; }
 .s-close .close-title span { color: var(--red); display: block; }
 .s-close .takeaways { margin-top: 56px; list-style: none; counter-reset: t; }
@@ -39,12 +39,12 @@
 .s-close { background: repeating-conic-gradient(var(--weave2) 0 25%, transparent 0 50%) 0 0 / 80px 80px, var(--bg); }
 
 .s-title .lights { position: absolute; left: 50%; top: 150px; transform: translateX(-50%); display: flex; gap: 26px;
-  padding: 26px 34px; background: #070709; border: 1px solid var(--line); }
-.s-title .housing { display: flex; flex-direction: column; gap: 18px; padding: 16px; background: #111116; border-radius: 10px; }
-.s-title .light { width: 74px; height: 74px; border-radius: 50%; background: #2a0b0b; box-shadow: inset 0 0 18px #000; transition: background .03s, box-shadow .03s; }
+  padding: 26px 34px; background: var(--gantry); border: 1px solid var(--gantry-edge); border-radius: 14px; box-shadow: var(--gantry-shadow); }
+.s-title .housing { display: flex; flex-direction: column; gap: 18px; padding: 16px; background: var(--housing); border-radius: 10px; }
+.s-title .light { width: 74px; height: 74px; border-radius: 50%; background: var(--lamp-off); box-shadow: inset 0 0 18px #000; transition: background .03s, box-shadow .03s; }
 .s-title .light.on { background: radial-gradient(circle at 40% 35%, #ff6b5e, #e10600 55%, #8a0400); box-shadow: 0 0 40px 8px rgba(225,6,0,.55); }
 .s-title .title-block { position: absolute; left: 96px; right: 96px; top: 470px; opacity: 0; transform: translateX(-60px);
-  transition: opacity .5s ease, transform .6s cubic-bezier(.2,.9,.3,1); }
+  transition: opacity .3s ease, transform .4s cubic-bezier(.2,.9,.3,1); }
 .s-title .title-block.on { opacity: 1; transform: none; }
 .s-title .big { font: italic 900 168px/0.95 var(--sans); letter-spacing: -.02em; text-transform: uppercase; }
 .s-title .big span { color: var(--red); }
@@ -61,7 +61,7 @@
 .s-duel .verdict { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 26px; font: 400 28px/1.35 var(--sans); }
 .s-duel .verdict b { font-weight: 700; } .s-duel .verdict .ok { color: var(--green); font-weight: 700; }
 
-.s-duel h1 .ask { color: var(--yellow); }
+.s-duel h1 em, .s-duel h1 .ask { color: var(--text); }   /* heading in white only; the driver colours appear at build 1 */
 .s-duel svg .band { opacity: 0; transition: opacity .5s; }
 .s-race .fig { position: absolute; left: 0; right: 0; top: 10px; }
 .s-race .race-foot { position: absolute; left: 0; bottom: 0; }
@@ -97,7 +97,7 @@
 .fold-grid { margin-top: 34px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; }
 .fchip { height: 62px; display: flex; align-items: center; padding: 0 18px; background: var(--panel); border: 1px solid var(--line);
   font: 600 23px/1 var(--sans); color: var(--dim); transition: all .35s ease; }
-.fchip.test { background: rgba(225,6,0,.16); border-color: var(--red); color: var(--text); box-shadow: inset 6px 0 0 var(--red); }
+.fchip.test { background: rgba(225,6,0,.16); border-color: var(--red); color: var(--text); }
 .s-folds .legend { position: absolute; left: 0; bottom: 0; display: flex; gap: 40px; font: 400 25px/1.4 var(--sans); color: var(--muted); }
 
 .s-pace .fig { position: absolute; left: 0; top: -20px; }
@@ -127,6 +127,81 @@
 .tw-row b.val { font-size: 21px; color: var(--text); text-align: right; }
 .tw-row span.mono { font-size: 20px; color: var(--muted); }
 .tw-row.best span.mono { color: var(--text); }
+
+/* 1 Dec slides */
+.feat-line { margin-top: 18px; font: 400 22px/1.45 var(--sans); color: var(--muted); max-width: 1700px; }
+.feat-line b { color: var(--text); font-weight: 600; }
+.prog-body { top: 236px; bottom: 96px; }
+.prog { display: grid; grid-template-columns: 1fr 520px; gap: 40px; height: 100%; }
+.qgrid { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 116px; gap: 12px; align-content: start; }
+.qcard { all: unset; box-sizing: border-box; position: relative; display: flex; flex-direction: column; padding: 13px 16px 0;
+  background: var(--panel); border: 1px solid var(--line); cursor: pointer; }
+.qcard:hover { border-color: var(--line2); }
+.qcard .qh { display: grid; grid-template-columns: 40px 1fr; gap: 6px; font: 400 20px/1.22 var(--sans); color: var(--text2); }
+.qcard .qh b { font: 700 18px/1.3 var(--mono); color: var(--muted); }
+.qcard .qbar { margin-top: auto; height: 8px; background: var(--line); position: relative; }
+.qcard .qbar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--yellow);
+  transition: width 1.1s cubic-bezier(.3,.8,.3,1) var(--del, 0s), background .5s ease var(--del, 0s); }
+.qcard .qs { padding: 9px 0 11px; font: 400 17px/1.15 var(--sans); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qcard .qs b { color: var(--text); font-weight: 700; }
+.qcard.new { opacity: 0; transform: translateY(14px); pointer-events: none; }
+.qcard.new .qh b { color: var(--yellow); }
+.s-prog.now .qcard.new { opacity: 1; transform: none; pointer-events: auto; transition: opacity .45s ease var(--del), transform .45s ease var(--del); }
+.fb { display: flex; flex-direction: column; gap: 12px; }
+.fb .fbh { font: 400 22px/1.3 var(--sans); color: var(--muted); margin-bottom: 2px; }
+.fb button { all: unset; box-sizing: border-box; display: block; cursor: pointer; padding: 16px 20px 15px; background: var(--panel); border: 1px solid var(--line); }
+.fb button:hover { border-color: var(--line2); }
+.fb .fq { font: 600 23px/1.25 var(--sans); color: var(--text); }
+.fb .fa { margin-top: 8px; font: 400 19px/1.3 var(--sans); color: var(--muted); }
+.fb .fa b { color: var(--green); font-weight: 600; }
+.fb .fgo { margin-top: 8px; font: 600 15px/1 var(--mono); color: var(--dim); }
+.s-model .fig { position: absolute; left: 0; top: 0; width: 1000px; }
+.s-model .side, .s-trade .side { position: absolute; left: 1060px; right: 0; top: 0; }
+.side .big { font: 700 84px/1 var(--mono); letter-spacing: -.03em; color: var(--text); }
+.side p { font: 400 22px/1.4 var(--sans); color: var(--muted); margin: 0 0 16px; }
+.side p b { color: var(--text); font-weight: 600; }
+.side h3 { font: 700 23px/1.2 var(--sans); color: var(--text); margin: 22px 0 6px; }
+.arch { display: flex; align-items: stretch; gap: 0; margin-bottom: 26px; }
+.arch div { flex: 1; padding: 12px 12px; border: 1px solid var(--line2); border-right: none; font: 400 18px/1.25 var(--sans); color: var(--text2); background: var(--panel); }
+.arch div:last-child { border-right: 1px solid var(--line2); }
+.arch div b { display: block; font: 700 19px/1.2 var(--sans); color: var(--text); margin-bottom: 4px; }
+.s-cnnwhy .fig { position: absolute; left: 0; right: 0; top: -10px; }
+.cnn-why { position: absolute; left: 0; right: 0; top: 300px; display: grid; grid-template-columns: 640px 1fr; gap: 56px; }
+.cnn-why h3 { font: 700 24px/1.2 var(--sans); color: var(--text); margin-bottom: 10px; }
+.cnn-why p, .cnn-why li { font: 400 22px/1.4 var(--sans); color: var(--muted); }
+.cnn-why ul { list-style: none; } .cnn-why li { margin-bottom: 12px; } .cnn-why li b, .cnn-why p b { color: var(--text); font-weight: 600; }
+.s-trade .fig { position: absolute; left: 0; top: -20px; width: 1000px; }
+.rank { width: 100%; border-collapse: collapse; font: 400 20px/1.25 var(--sans); }
+.rank th { text-align: left; font: 600 16px/1.2 var(--sans); color: var(--muted); padding: 0 10px 8px 0; border-bottom: 1px solid var(--line2); }
+.rank td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); color: var(--text2); white-space: nowrap; }
+.rank td.n { font-family: var(--mono); text-align: right; }
+.rank tr.win td { color: var(--text); font-weight: 700; }
+.rank tr.tie td:first-child, .rank tr.win td:first-child { color: var(--green); }
+.dtab { width: 100%; border-collapse: collapse; font: 400 19px/1.3 var(--sans); }
+.dtab th { text-align: left; font: 600 17px/1.2 var(--sans); color: var(--muted); padding: 0 18px 10px 0; border-bottom: 1px solid var(--line2); }
+.dtab td { padding: 9px 18px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--muted); }
+.dtab td:first-child { color: var(--text); font-weight: 600; }
+.dtab td.ev { color: var(--text); }
+.dtab tr { opacity: 0; transform: translateY(8px); }
+.dtab.drawn tr { opacity: 1; transform: none; transition: opacity .35s ease var(--del, 0s), transform .35s ease var(--del, 0s); }
+.recipe { margin-top: 16px; font: 400 19px/1.4 var(--sans); color: var(--muted); }
+.recipe b { color: var(--text); font-weight: 600; }
+.also { display: grid; grid-template-columns: 1fr 1fr; column-gap: 64px; }
+.also > div { padding: 13px 0; border-bottom: 1px solid var(--line); opacity: 0; transform: translateY(8px); }
+.drawn.also > div { opacity: 1; transform: none; transition: opacity .35s ease var(--del, 0s), transform .35s ease var(--del, 0s); }
+.also .aq { font: 600 22px/1.25 var(--sans); color: var(--text); }
+.also .aa { margin-top: 5px; font: 400 20px/1.35 var(--sans); color: var(--muted); }
+.lims > div { display: grid; grid-template-columns: 300px 1fr; gap: 32px; padding: 14px 0; border-bottom: 1px solid var(--line); opacity: 0; }
+.drawn.lims > div { opacity: 1; transition: opacity .4s ease var(--del, 0s); }
+.lims .ll { font: 700 24px/1.25 var(--sans); color: var(--text); }
+.lims .lt { font: 400 21px/1.4 var(--sans); color: var(--muted); }
+.lims .lt b { color: var(--text); font-weight: 600; }
+.askline { margin-top: 22px; font: 400 23px/1.4 var(--sans); color: var(--muted); }
+.askline b { color: var(--text); }
+#backlink { position: fixed; left: 14px; bottom: 12px; z-index: 20; display: none; font: 600 13px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--text); background: var(--ui-bg); border: 1px solid var(--ui-edge); padding: 9px 13px; cursor: pointer; }
+#backlink.on { display: block; } #backlink:hover { border-color: var(--red); color: var(--red); }
+@media print { #backlink { display: none !important; } }
 </style>
 </head>
 <body>
@@ -148,7 +223,7 @@
   </div>
   <div class="bgtrace"></div>
   <div class="fig"></div>
-  <aside class="notes"><p>Wait for the lights to go out before speaking. Like a real start: five columns, one second apart, then a random 0.2-3 s hold.</p>
+  <aside class="notes"><p>Wait for the lights to go out before speaking (about 3 seconds). Like a real start, sped up: five columns half a second apart, then a short random hold.</p>
   <p>"Formula 1 cars log speed, throttle, brake and gear many times a second. Two teammates drive the same car. We asked whether one lap of that data is enough to say which of them was driving."</p></aside>
 </section>
 
@@ -172,20 +247,20 @@
   <p class="q">Q: Is this lap cherry-picked? A: It was picked as the example because the two times are 3 ms apart, not for its score. Montréal is a test circuit of fold 1, so the model never trained there, and the numbers that matter are averages over every scored race lap.</p></aside>
 </section>
 
-<!-- 3 · the payoff -->
-<section class="slide s-race" data-part="0" data-draw="race">
-  <h1>From one lap of telemetry, a model names the right teammate <em class="v-best"></em> of the time</h1>
+<!-- where we left off · the mid-eval headline -->
+<section class="slide s-race" data-part="1" data-draw="race">
+  <h1>At the mid-eval, one lap of telemetry already named the right teammate <em class="v-cnn"></em> of the time</h1>
   <div class="body">
     <div class="fig"></div>
     <div class="race-foot note-line">On circuits it never trained on · <span class="v-laps"></span> race laps · <span class="v-ps"></span> teammate pairs × season. Lap time alone is barely better than a coin.</div>
   </div>
-  <aside class="notes"><p>The whole talk in one picture. Grey: a model that only sees lap time. Purple: our best model on the telemetry of the same laps.</p>
-  <p>"The rest of the talk is about whether we should believe that number: is it really the driver, how far does it carry, and which model to use."</p></aside>
+  <aside class="notes"><p>Where we left off (mid-eval, 4 Nov). Grey: a model that sees only lap time. Blue: logistic regression on 12 numbers per lap. Green: the 1D CNN on the full traces. All three on the same laps, at circuits they never trained on.</p>
+  <p>"You've seen this: lap time is a coin flip, the telemetry isn't. Today is what we did after this slide."</p></aside>
 </section>
 
 <!-- 4 · the trap -->
-<section class="slide s-trap" data-part="0" data-draw="trap" data-steps="1">
-  <h1>Ask a model to name the driver, and it mostly <span class="r">names the car</span></h1>
+<section class="slide s-trap" data-part="1" data-draw="trap" data-steps="1">
+  <h1>Ask a model to name the driver, and it mostly names the car</h1>
   <div class="body">
     <div class="fig"></div>
     <div class="callout">
@@ -206,7 +281,7 @@
 </section>
 
 <!-- 4 · data and pipeline -->
-<section class="slide s-pipe" data-part="0" data-draw="pipeline">
+<section class="slide s-pipe" data-part="1" data-draw="pipeline">
   <h1>Every lap becomes the same shape: five traces at 1024 points along the distance</h1>
   <div class="body">
     <div class="stats">
@@ -216,10 +291,7 @@
       <div class="stat panel"><div class="n mono" data-count="0" id="st-ps"></div><div class="l">teammate pairs × season</div></div>
     </div>
     <div class="fig"></div>
-    <div class="chips"><span class="k" style="align-self:center;margin-right:10px">Or as 12 numbers per lap:</span>
-      <span class="chip">full throttle %</span><span class="chip">partial throttle %</span><span class="chip">coasting %</span><span class="chip">braking %</span>
-      <span class="chip">brake events / km</span><span class="chip">mean throttle</span><span class="chip">throttle jerk</span><span class="chip">upshift rpm</span>
-      <span class="chip">downshift rpm</span><span class="chip">mean deceleration</span><span class="chip">brake → throttle s</span><span class="chip">min gear</span></div>
+    <div class="feat-line"><b>Or as 12 numbers per lap</b> for the classical models: share of the lap at full throttle, at partial throttle, coasting and braking; brake events per km; mean throttle; throttle jerk; upshift and downshift RPM; mean deceleration; brake-to-throttle time; lowest gear.</div>
   </div>
   <aside class="notes"><p>One lap becomes 5 traces resampled to 1024 points along the lap distance, so laps of different length line up corner by corner. Everything is centred per session, which removes the circuit and the day.</p>
   <p class="q">Q: Why resample by distance, not time? A: So the same corner sits at the same index for both drivers; time would shift with speed.</p></aside>
@@ -252,24 +324,86 @@
   <p class="q">Q: Why not split by season? A: We do that too, in part 3 (portability). Within a season the circuit split is the hardest fair test.</p></aside>
 </section>
 
-<!-- 7 · lap time is not enough -->
-<section class="slide s-pace" data-part="1" data-draw="pace" data-steps="1">
-  <h1>Lap time alone gets <span class="r v-c0"></span>: it only works when one teammate is much faster</h1>
-  <div class="body">
-    <div class="fig"></div>
+<!-- since the mid-eval · the plan then and now, and the feedback (click one) -->
+<section class="slide s-prog" data-part="2" data-draw="progress" data-steps="1">
+  <h1 class="prog-title"></h1>
+  <div class="body prog-body"><div class="fig"></div></div>
+  <aside class="notes"><p>Build 0 is the status slide we showed on 4 Nov, word for word (frozen 29 Oct). Click, and every bar fills to today: the nine questions are answered and six new ones appear, each from the 15 Nov review of what a careful examiner would ask.</p>
+  <p>Right: the four points of feedback from the mid-eval. Click one to open its slide, then → or B comes back here. If we run short of time, skip them: they are also at the end of the deck.</p>
+  <p>Click a question card to jump to its evidence; Q opens the full questions slide.</p></aside>
+</section>
+
+<!-- 11 · controls -->
+<section class="slide s-wide" data-part="3" data-draw="controls">
+  <h1>Take away pace, traffic, tyres, gears or the race itself: teammates stay far above chance</h1>
+  <div class="body"><div class="fig"></div></div>
+  <aside class="notes"><p>Each row removes or changes one thing the model could be using. Blue: logistic regression on the 12 numbers. Green: the CNN.</p>
+  <p>Same tyres (E35, seed 0): only laps where the teammate ran the same compound within 3 laps of tyre age in the same race; nothing moves.</p>
+  <p>Pedals only still gets 85%; tested on qualifying after training on races, 86%. Adding pace doesn't help, so pace isn't what it uses.</p>
+  <p class="q">Q: Gears and RPM alone get 92% for the CNN? A: Yes, and that is a real finding: gear choice and shift points are driving decisions. T35 shows gear alone is 82%.</p></aside>
+</section>
+
+<!-- 11b · what carries it -->
+<section class="slide s-wide" data-part="3" data-draw="carriers">
+  <h1>Gear choice carries much of it; the car's sensor quirks alone get only <span class="v-art"></span></h1>
+  <div class="body"><div class="fig"></div></div>
+  <aside class="notes"><p>The viva question we expect: "gear and RPM are the car's channels". Speed alone is weak; adding gear lifts it a lot, so when and into which gear a driver shifts is a big part of the fingerprint. RPM adds a bit more on top of speed and gear (gear + RPM beats speed + gear): where in the rev range a driver shifts is also a choice.</p>
+  <p>Grey: a logistic regression on five features that describe only how a car's sensors read (e.g. full throttle logged as 99 instead of 100). It can't get near the real models. Clipping throttle at 100 changes nothing for the CNN.</p>
+  <p class="q">Q: Is gear choice the driver or the team's setup? A: Both teammates share the car and its gear ratios, so the difference between them is the driver's choice.</p></aside>
+</section>
+
+<!-- 12 · seat placebo -->
+<section class="slide s-chart" data-part="3" data-draw="seat">
+  <h1>A new driver in the same seat is spotted; the same driver across the two periods mostly isn't</h1>
+  <div class="body"><div class="fig"></div>
     <div class="side">
-      <div class="key"><i style="background:var(--base)"></i>lap time only, one lap</div>
-      <div class="key" data-step="1"><i style="background:var(--modern)"></i>the CNN on the telemetry, same pairs</div>
-      <div class="note-line" style="margin-top:30px">One dot per teammate pair and season. A pace gap of 0.1–0.4 s per lap drowns in fuel, tyres and traffic.</div>
-      <div class="note-line" data-step="1" style="margin-top:24px"><b>The telemetry doesn't need a gap.</b> Pairs with identical pace are told apart almost as well as pairs a second apart.</div>
-    </div>
-  </div>
-  <aside class="notes"><p>C0 is a logistic regression on lap time alone. Its 52% is the floor every other model must beat.</p>
-  <p class="q">Q: Did you correct lap time for fuel and tyres? A: Yes, in the controls (part 2): still near chance.</p></aside>
+      <div class="key"><i style="background:var(--green)"></i>real: driver 1's laps against driver 2's, same seat</div>
+      <div class="key"><i style="background:var(--base)"></i>placebo: the teammate who stayed, before against after</div>
+      <div style="margin-top:30px"><span class="bignum seat-real" style="font-size:96px;color:var(--green)"></span><div class="note-line">real, mean of the seat pairs</div></div>
+      <div style="margin-top:18px"><span class="bignum seat-plac" style="font-size:96px;color:var(--base)"></span><div class="note-line">placebo: the car's development and the calendar alone</div></div>
+    </div></div>
+  <aside class="notes"><p>E32. When a driver is replaced mid-season, the car, the circuits and the weather all change too. The placebo measures exactly that change on the teammate who stayed.</p>
+  <p>Real minus placebo is positive in 6 of 6 team-years (sign test p = 0.031, the smallest possible with 6).</p></aside>
+</section>
+
+<!-- 13 · where style lives -->
+<section class="slide s-wide" data-part="3" data-draw="attention">
+  <h1>The CNN looks where the drivers brake</h1>
+  <div class="body"><div class="fig"></div>
+    <div class="att-box panel"><div class="k">Read as a sentence (E21)</div><div class="att-fact" style="margin-top:10px"></div></div></div>
+  <aside class="notes"><p>Integrated gradients (E20) for the CNN on LEC vs SAI at Montréal 2023. Circles and bars: the share of the attribution in each braking zone.</p>
+  <p>Across all pairs, counting each grid point once (T36): the zone windows cover 64.8% of the lap and get 94.4% of the attribution, 15.4 points more than the input's own deviation there (79.0%), on 99.9% of laps and at every circuit.</p>
+  <p class="q">Q: Is the sentence significant? A: |t| > 3 over the race's laps; across all pairs, 27% of zone-feature cells pass |t| > 3.</p></aside>
+</section>
+
+<!-- 14 · portability -->
+<section class="slide s-wide" data-part="4" data-draw="portability">
+  <h1>Most of the fingerprint survives a new season; about <span class="v-p17"></span> survives a new teammate</h1>
+  <div class="body"><div class="fig"></div></div>
+  <aside class="notes"><p>Share kept = (accuracy − 0.5) / (same-pair, same-season accuracy − 0.5), with the 95% interval over pairs. Each rung is a separate experiment.</p>
+  <p>Read top to bottom: next season same pair (E19), later seasons on unseen circuits (E16), a first-time pairing predicted through the teammate graph (E17), the 2026 cars (E25).</p>
+  <p class="q">Q: Is the order established? A: The first two rungs keep most of it; the last two lose a lot. The intervals of the last two overlap each other.</p></aside>
+</section>
+
+<!-- 14b · car or teammate -->
+<section class="slide s-wide" data-part="4" data-draw="e18">
+  <h1>A new teammate hurts more than a new team: the fingerprint is a difference between two people</h1>
+  <div class="body"><div class="fig"></div>
+    <div class="note-line" style="position:absolute;left:0;bottom:0;max-width:1500px">A classifier trained on driver d against one teammate, reused the next season. If the signal were the car, moving team would hurt most. It doesn't: a new person in the other seat hurts most.</div></div>
+  <aside class="notes"><p>E18. Rows are driver-seasons. The bootstrap over drivers gives moved − new teammate = +0.134 [+0.002, +0.276]: the lower end touches zero, so "only just".</p>
+  <p class="q">Q: Is it confounded? A: Yes, by who the new teammate is. That's why the main portability test (previous slide) predicts through the teammate graph instead.</p></aside>
+</section>
+
+<!-- 15 · follow the driver -->
+<section class="slide s-wide" data-part="4" data-draw="follow">
+  <h1>On teammates it has never seen together, the model is still mostly right</h1>
+  <div class="body"><div class="fig"></div></div>
+  <aside class="notes"><p>Left: each first-time pairing, ordered by how far apart the two drivers are in the teammate graph. The white tick is what a model trained on that pair gets. Grey dot: LAW–VER 2025 has no bound (too few laps).</p>
+  <p>Right: the continuing 2026 pairs, from their 2025 accuracy to a 2018–25 CNN on the 2026 cars.</p></aside>
 </section>
 
 <!-- 8 · the headline -->
-<section class="slide s-ladder" data-part="1" data-draw="ladder">
+<section class="slide s-ladder" data-part="5" data-draw="ladder">
   <h1>Every deep model beats every classical one; two share the top tier</h1>
   <div class="body">
     <div class="hero">
@@ -284,10 +418,18 @@
   <p class="q">Q: Is 94% vs 93% meaningful? A: No; three seeds each, intervals overlap. We call them tied.</p></aside>
 </section>
 
+<!-- which model · why a small 1D CNN -->
+<section class="slide s-cnnwhy" data-part="5" data-draw="cnn">
+  <h1>A small 1D CNN suits this problem, because driving style is local and repeats at every corner</h1>
+  <div class="body"><div class="fig"></div><div class="cnn-why"></div></div>
+  <aside class="notes"><p>The red window is what one output of the last convolution sees, sliding along LEC's Montréal lap. The head averages all the outputs, then compares the two teammates.</p>
+  <p>Training: AdamW, learning rate 0.002, weight decay 0.01, batches of 256, at most 15 epochs, early stopping when validation accuracy stops improving for 2 epochs. Width 32 kept: width 64 was slightly better on validation but much slower, inside the noise.</p>
+  <p class="q">Q: Why a CNN for a time series? A: The lap is a 1D signal along distance, like audio or an ECG. A 1D CNN is the standard first model there: same idea as images, one axis instead of two.</p></aside>
+</section>
 
 <!-- 10 · laps needed -->
-<section class="slide s-chart" data-part="1" data-draw="laps">
-  <h1>Pool three laps from one race and the best model goes from <em class="v-l1"></em> to <em class="v-l3"></em></h1>
+<section class="slide s-chart" data-part="5" data-draw="laps">
+  <h1>Pool three laps from one race and the best model goes from <span class="v-l1"></span> to <span class="v-l3"></span></h1>
   <div class="body"><div class="fig"></div>
     <div class="side" style="left:1260px"><div class="note-line">Each decision averages the scores of <b>n laps in a row</b> by one driver in one race.</div>
     <div class="note-line" style="margin-top:22px">Lap time alone stays at <b class="v-c0n"></b> however many laps are pooled: the information isn't there.</div></div></div>
@@ -295,87 +437,123 @@
   <p class="q">Q: Why does it saturate? A: Laps in a row are correlated; three of them carry most of what one race says.</p></aside>
 </section>
 
-<!-- 11 · controls -->
-<section class="slide s-wide" data-part="2" data-draw="controls">
-  <h1>Take away pace, traffic, tyres, gears or the race itself: teammates stay far above chance</h1>
+<!-- 19 · learning curves -->
+<section class="slide s-chart" data-part="5" data-draw="curves">
+  <h1>The CNN wins at every training size, even with 10 laps per driver; pretraining didn't help</h1>
   <div class="body"><div class="fig"></div></div>
-  <aside class="notes"><p>Each row removes or changes one thing the model could be using. Blue: logistic regression on the 12 numbers. Green: the CNN.</p>
-  <p>Same tyres (E35, seed 0): only laps where the teammate ran the same compound within 3 laps of tyre age in the same race; nothing moves.</p>
-  <p>Pedals only still gets 85%; tested on qualifying after training on races, 86%. Adding pace doesn't help, so pace isn't what it uses.</p>
-  <p class="q">Q: Gears and RPM alone get 92% for the CNN? A: Yes, and that is a real finding: gear choice and shift points are driving decisions. T35 shows gear alone is 82%.</p></aside>
+  <aside class="notes"><p>E12. We expected hand-built features to win with little data (H5). They never do. Self-supervised pretraining (E11) followed by fine-tuning stays below training from scratch; the frozen probe is far below.</p></aside>
 </section>
 
-<!-- 11b · what carries it -->
-<section class="slide s-wide" data-part="2" data-draw="carriers">
-  <h1>Gear choice carries much of it; the car's sensor quirks alone get only <span class="r v-art"></span></h1>
-  <div class="body"><div class="fig"></div></div>
-  <aside class="notes"><p>The viva question we expect: "gear and RPM are the car's channels". In a known gear RPM is just speed, so gear + RPM is speed plus gear choice. Speed alone is weak; adding gear lifts it a lot (yellow). So when and into which gear a driver shifts is a big part of the fingerprint.</p>
-  <p>Grey: a logistic regression on five features that describe only how a car's sensors read (e.g. full throttle logged as 99 instead of 100). It can't get near the real models. Clipping throttle at 100 changes nothing for the CNN.</p>
-  <p class="q">Q: Is gear choice the driver or the team's setup? A: Both teammates share the car and its gear ratios, so the difference between them is the driver's choice.</p></aside>
+<!-- which model · accuracy against cost -->
+<section class="slide s-trade" data-part="5" data-draw="tradeoff">
+  <h1 class="trade-title"></h1>
+  <div class="body"><div class="fig"></div><div class="side"></div></div>
+  <aside class="notes"><p>E24. Training time for all five folds on one laptop (at most 8 CPU threads); inference in milliseconds per lap. The ranking rule: a model counts as tied with the CNN when its paired difference with the CNN includes zero; ties go to the cheaper model.</p>
+  <p class="q">Q: Why not just take the GRU, it's the most accurate? A: It's level with the CNN within the noise, takes nearly twice as long to train and twice as long per lap. If one point mattered and compute didn't, the GRU.</p></aside>
 </section>
 
-<!-- 12 · seat placebo -->
-<section class="slide s-chart" data-part="2" data-draw="seat">
-  <h1>A new driver in the same seat is spotted; the same driver across the two periods mostly isn't</h1>
-  <div class="body"><div class="fig"></div>
+<!-- which model · the choices that went against the usual recipe -->
+<section class="slide s-design" data-part="5" data-draw="design">
+  <h1>Seven of our choices went against the usual recipe, and here is what each one bought us</h1>
+  <div class="body"><div class="fig"></div></div>
+  <aside class="notes"><p>Each row: what we did, what most people would do, why we didn't, and the number that shows it mattered. Every evidence number is on unseen circuits.</p>
+  <p class="q">Q: Isn't session centring leakage? A: No labels are used: it subtracts the average lap of everyone in that session, which works the same on a new circuit.</p></aside>
+</section>
+
+<!-- limits and next · smaller questions -->
+<section class="slide s-also" data-part="6" data-draw="also">
+  <h1>We also ran these, and most of them came back no</h1>
+  <div class="body"><div class="fig"></div></div>
+  <aside class="notes"><p>Each had a written prediction before it ran; we report the misses as they came. The backup slides have the details (questions slide: press Q).</p></aside>
+</section>
+
+<!-- limits -->
+<section class="slide s-limits" data-part="6" data-draw="limits">
+  <h1>Two laptop CPUs, a paid data sign-in and few wet races set our limits</h1>
+  <div class="body"><div class="fig"></div></div>
+  <aside class="notes"><p>Compute: the mid-eval figures were measured; the later figure is our plan's estimate (TODO §5), not a log.</p>
+  <p>Data: FastF1 3.9.0 (24 Oct) added the sign-in after F1 closed its timing API. The password went straight to F1's own login, never through a tool.</p></aside>
+</section>
+
+<!-- next steps, and the ask -->
+<section class="slide s-future" data-part="6" data-draw="future">
+  <h1>Next we would recognise drivers the model has never seen, and our results say it can work</h1>
+  <div class="body"><div class="fig"></div></div>
+  <aside class="notes"><p>Each direction comes with the result of ours that makes us think it is feasible. The last line is our ask.</p></aside>
+</section>
+
+<!-- 21 · close -->
+<section class="slide s-close" data-part="0" data-chrome="none" data-draw="close">
+  <div class="close-wrap">
+    <div class="close-title">Who's driving? <span>One lap tells you.</span></div>
+    <ol class="takeaways">
+      <li data-step="0"><b class="v-best"></b> of single laps go to the right teammate on unseen circuits. Lap time alone: <b class="v-c0b"></b>.</li>
+      <li data-step="0"><b>It's the driver:</b> it survives every control, a seat placebo, and it looks at the braking zones.</li>
+      <li data-step="0"><b>It travels, partly:</b> <span class="v-p19"></span> kept a season later, <span class="v-p17b"></span> with a new teammate, <span class="v-p25"></span> in the 2026 cars.</li>
+    </ol>
+    <div class="close-q">Questions?</div>
+  </div>
+  <aside class="notes"><p>Three lines, then questions. The backup slides follow: the four feedback slides, the questions slide (Q), 2026 within each season, the scorecard, the metrics and what didn't work.</p></aside>
+</section>
+
+<!-- feedback · try an RNN -->
+<section class="slide s-model" data-part="2" data-draw="rnn">
+  <h1>You asked for an RNN, and a bidirectional GRU ties our CNN without beating it</h1>
+  <div class="body"><div class="fig"></div><div class="side"></div></div>
+  <aside class="notes"><p>Feedback point 1. We built a bidirectional LSTM and GRU, tuned learning rate × hidden size on fold 0's validation circuits, ran 5 folds, and the GRU at 3 seeds.</p>
+  <p>Gradient clipping at 1.0 for the RNNs only (recurrent gradients can blow up); the rest of the recipe is the CNN's.</p>
+  <p class="q">Q: Why bidirectional? A: A braking point means more once you know the exit that follows; reading both ways gives every step both sides of the corner.</p>
+  <p class="q">Q: Why mean and max, not the last state? A: The last state forgets the start of a 256-step lap; it did worse on validation, so we kept it only as the first attempt.</p></aside>
+</section>
+
+<!-- feedback · the lap-time baseline -->
+<section class="slide s-pace" data-part="2" data-draw="pace" data-steps="1">
+  <h1>Lap time alone scores <span class="v-c0f1"></span> in macro-F1, and it only works when one teammate is about a second faster</h1>
+  <div class="body">
+    <div class="fig"></div>
     <div class="side">
-      <div class="key"><i style="background:var(--green)"></i>real: driver 1's laps against driver 2's, same seat</div>
-      <div class="key"><i style="background:var(--base)"></i>placebo: the teammate who stayed, before against after</div>
-      <div style="margin-top:30px"><span class="bignum seat-real" style="font-size:96px;color:var(--green)"></span><div class="note-line">real, mean of the seat pairs</div></div>
-      <div style="margin-top:18px"><span class="bignum seat-plac" style="font-size:96px;color:var(--base)"></span><div class="note-line">placebo: the car's development and the calendar alone</div></div>
-    </div></div>
-  <aside class="notes"><p>E32. When a driver is replaced mid-season, the car, the circuits and the weather all change too. The placebo measures exactly that change on the teammate who stayed.</p>
-  <p>Real minus placebo is positive in 6 of 6 team-years (sign test p = 0.031, the smallest possible with 6).</p></aside>
+      <div class="key"><i style="background:var(--base)"></i>lap time only, one lap</div>
+      <div class="key" data-step="1"><i style="background:var(--modern)"></i>the CNN on the telemetry, same pairs</div>
+      <div class="note-line" style="margin-top:30px">One dot per teammate pair and season. Within one race a driver's own laps spread by <b class="v-sd"></b>; half the teammate gaps are only <b class="v-gaps"></b>.</div>
+      <div class="note-line" style="margin-top:20px">Where the gap is big it works: <b class="v-tv"></b>.</div>
+      <div class="note-line" data-step="1" style="margin-top:24px"><b>The telemetry doesn't need a gap.</b> Pairs with identical pace are told apart almost as well as pairs a second apart.</div>
+    </div>
+  </div>
+  <aside class="notes"><p>Feedback point 2. C0 is a logistic regression on lap time alone. Balanced accuracy <span class="v-c0s"></span>, macro-F1 <span class="v-c0f"></span>: it leans towards one driver, which macro-F1 punishes. For every telemetry model the two metrics agree to the third decimal.</p>
+  <p>Why it fails: one lap's time moves with fuel burn, tyre wear and traffic by more than the gap between teammates. Correcting lap time for fuel and tyres (pace_adj) barely helps.</p>
+  <p class="q">Q: Where does it work? A: Big gaps only: TSU–VER 2025, and VER–HAD in 2026 (<span class="v-vh"></span>).</p></aside>
 </section>
 
-<!-- 13 · where style lives -->
-<section class="slide s-wide" data-part="2" data-draw="attention">
-  <h1>The CNN looks where the drivers brake</h1>
+<!-- feedback · weather, routed -->
+<section class="slide s-wide" data-part="2" data-draw="rain">
+  <h1>Sending each lap to a wet or a dry model added <span class="v-routed"></span> points, which is nothing</h1>
   <div class="body"><div class="fig"></div>
-    <div class="att-box panel"><div class="k">Read as a sentence (E21)</div><div class="att-fact" style="margin-top:10px"></div></div></div>
-  <aside class="notes"><p>Integrated gradients (E20) for the CNN on LEC vs SAI at Montréal 2023. Circles and bars: the share of the attribution in each braking zone.</p>
-  <p>Across all pairs, counting each grid point once (T36): the zone windows cover 64.8% of the lap and get 94.4% of the attribution, 15.4 points more than the input's own deviation there (79.0%), on 99.9% of laps and at every circuit.</p>
-  <p class="q">Q: Is the sentence significant? A: |t| > 3 over the race's laps; across all pairs, 27% of zone-feature cells pass |t| > 3.</p></aside>
-</section>
-
-<!-- 14 · portability -->
-<section class="slide s-wide" data-part="3" data-draw="portability">
-  <h1>Most of the fingerprint survives a new season; about <em class="v-p17"></em> survives a new teammate</h1>
-  <div class="body"><div class="fig"></div></div>
-  <aside class="notes"><p>Share kept = (accuracy − 0.5) / (same-pair, same-season accuracy − 0.5), with the 95% interval over pairs. Each rung is a separate experiment.</p>
-  <p>Read top to bottom: next season same pair (E19), later seasons on unseen circuits (E16), a first-time pairing predicted through the teammate graph (E17), the 2026 cars (E25).</p>
-  <p class="q">Q: Is the order established? A: The first two rungs keep most of it; the last two lose a lot. The intervals of the last two overlap each other.</p></aside>
-</section>
-
-<!-- 14b · car or teammate -->
-<section class="slide s-wide" data-part="3" data-draw="e18">
-  <h1>A new teammate hurts more than a new team: the fingerprint is a difference between two people</h1>
-  <div class="body"><div class="fig"></div>
-    <div class="note-line" style="position:absolute;left:0;bottom:0;max-width:1500px">A classifier trained on driver d against one teammate, reused the next season. If the signal were the car, moving team would hurt most. It doesn't: a new person in the other seat hurts most.</div></div>
-  <aside class="notes"><p>E18. Rows are driver-seasons. The bootstrap over drivers gives moved − new teammate = +0.134 [+0.002, +0.276]: the lower end touches zero, so "only just".</p>
-  <p class="q">Q: Is it confounded? A: Yes, by who the new teammate is. That's why the main portability test (previous slide) predicts through the teammate graph instead.</p></aside>
-</section>
-
-<!-- 15 · follow the driver -->
-<section class="slide s-wide" data-part="3" data-draw="follow">
-  <h1>On teammates it has never seen together, the model is still mostly right</h1>
-  <div class="body"><div class="fig"></div></div>
-  <aside class="notes"><p>Left: each first-time pairing, ordered by how far apart the two drivers are in the teammate graph. The white tick is what a model trained on that pair gets. Grey dot: LAW–VER 2025 has no bound (too few laps).</p>
-  <p>Right: the continuing 2026 pairs, from their 2025 accuracy to a 2018–25 CNN on the 2026 cars.</p></aside>
-</section>
-
-<!-- 16 · rain -->
-<section class="slide s-wide" data-part="3" data-draw="rain">
-  <h1>Rain doesn't make teammates easier or harder to tell apart: <em class="v-rainsame"></em> points on the same pairs</h1>
-  <div class="body"><div class="fig"></div>
-    <div class="note-line" style="position:absolute;left:0;bottom:0">Dots: every dry race against every wet race, which are different pairs (a <span class="v-raindrop"></span>-point gap for the dry-trained CNN). Like for like, on the same <span class="v-rainn"></span> pair-seasons: <b class="v-rainci"></b>.</div></div>
+    <div class="note-line" style="position:absolute;left:0;bottom:0;max-width:1700px">A lap's condition comes from its tyres (intermediates or wets), which are known before the lap, so a router can use it. Routed against one pooled model: <b class="v-routedci"></b>. And rain doesn't change how far apart teammates are: like for like, on the same <span class="v-rainn"></span> pair-seasons, <b class="v-rainci"></b>.</div></div>
   <aside class="notes"><p>E30. The headline is like for like: wet against dry laps of the same pair-seasons (seed 0, E30 Q4). The dots pool every dry race and every wet race, so part of their gap is who happened to race in the wet. Fine-tuning on wet laps gets <span class="v-rainft"></span> on wet races.</p>
   <p>The condition is known before the lap (tyres and weather), so a router can send wet laps to a wet model. Training on wet laps alone fails: there are too few.</p>
   <p class="q">Q: Why not always use the pooled model? A: It's close; with three seeds the fine-tuned wet arm is level with or ahead of the dry arm on wet laps.</p></aside>
 </section>
 
+<!-- feedback · the right Transformer -->
+<section class="slide s-model" data-part="2" data-draw="transformer">
+  <h1>Our Transformer is a patch Transformer, and even with every lap it stays below the CNN</h1>
+  <div class="body"><div class="fig"></div><div class="side"></div></div>
+  <aside class="notes"><p>Feedback point 3b. Encoder-only, the patch design used for time series (PatchTST) and images (ViT): 64 patches of 16 points, a linear layer to 128 numbers plus a learned position, 3 layers of 4-head self-attention, dropout 0.1, average over patches, then the same teammate head as every model. Warm-up over the first epoch, learning rate 5e-4.</p>
+  <p>At the mid-eval it trained on at most 25 laps per driver and session to save time. Rerun on every lap it gains a point and a bit, still below the CNN. We asked the TA which type was meant; with no answer we didn't build a second one.</p>
+  <p class="q">Q: Is it overfitting? A: A little: on validation its accuracy flattens while its training loss keeps falling, and early stopping ends it. The bigger reason is that it has no built-in sense of "nearby", which the CNN has.</p></aside>
+</section>
+
+<!-- 20 · the research questions, clickable -->
+<section class="slide s-rq" data-part="0" data-draw="rq">
+  <h1>Style is real, lives in the braking zones and mostly travels; the extra questions came back no</h1>
+  <div class="body rq-body"><div class="fig"></div></div>
+  <aside class="notes"><p>Every question from research_questions.pdf (8 Oct; Q6–Q9 added 14 Oct). Click one, or ↑ ↓. Each answer quotes its thresholds as written then, and links to the slide with the evidence; Q comes back here from any slide.</p>
+  <p>Yes: Q1, Q1′, Q2, Q4. Partly: Q3 (above chance, far from intact), Q6 (a small drift). No: Q7, Q8, Q9. Q5: deep, the plain CNN.</p>
+  <p class="q">Q: Why is Q4 a yes if the agreement is weak? A: The location claim holds against the right null (79% → 94%); the corner-by-corner agreement is positive but weak (ρ ≈ 0.18), and we say so.</p></aside>
+</section>
+
 <!-- 17 · seasons -->
-<section class="slide s-chart" data-part="3" data-draw="seasons">
+<section class="slide s-chart" data-part="0" data-draw="seasons">
   <h1>The new 2026 cars haven't made teammates harder to tell apart, yet</h1>
   <div class="body"><div class="fig"></div>
     <div class="side" style="left:1260px"><div class="note-line">A CNN trained and tested <b>within each season</b>, on unseen circuits.</div>
@@ -386,58 +564,16 @@
   <p>Not the same question as 2022: E27 asks whether an old classifier still works a season later; across 2021→2022 it kept <span class="v-ret22"></span>, no worse than other years.</p></aside>
 </section>
 
-<!-- 18 · cost -->
-<section class="slide s-chart" data-part="4" data-draw="cost">
-  <h1>The CNN is the best value: the models above it buy about a point for <em class="v-costx"></em> the training time</h1>
-  <div class="body"><div class="fig"></div>
-    <div class="side" style="left:1340px"><div class="note-line">One global logistic regression trains in seconds and still gets <b class="v-c2"></b>.</div>
-    <div class="note-line" style="margin-top:22px">Inference is under a millisecond per lap for every model.</div>
-    <div class="note-line" style="margin-top:22px">The pretrained CNN's time includes its pretraining.</div></div></div>
-  <aside class="notes"><p>E24. Training times for all five folds on our laptop (at most 8 CPU threads, PLAN rule); the GRU row there is seed 0.</p></aside>
-</section>
-
-<!-- 19 · learning curves -->
-<section class="slide s-chart" data-part="4" data-draw="curves">
-  <h1>The CNN wins at every training size, even with 10 laps per driver; pretraining didn't help</h1>
-  <div class="body"><div class="fig"></div></div>
-  <aside class="notes"><p>E12. We expected hand-built features to win with little data (H5). They never do. Self-supervised pretraining (E11) followed by fine-tuning stays below training from scratch; the frozen probe is far below.</p></aside>
-</section>
-
-<!-- 20 · the research questions, clickable -->
-<section class="slide s-rq" data-part="4" data-draw="rq" data-tag="The questions · click one" data-tag-print="The questions">
-  <h1>Style is real, lives in the braking zones and mostly travels; the extra questions came back no</h1>
-  <div class="body rq-body"><div class="fig"></div></div>
-  <aside class="notes"><p>Every question from research_questions.pdf (8 Oct; Q6–Q9 added 14 Oct). Click one, or ↑ ↓. Each answer quotes its thresholds as written then, and links to the slide with the evidence; Q comes back here from any slide.</p>
-  <p>Yes: Q1, Q1′, Q2, Q4. Partly: Q3 (above chance, far from intact), Q6 (a small drift). No: Q7, Q8, Q9. Q5: deep, the plain CNN.</p>
-  <p class="q">Q: Why is Q4 a yes if the agreement is weak? A: The location claim holds against the right null (79% → 94%); the corner-by-corner agreement is positive but weak (ρ ≈ 0.18), and we say so.</p></aside>
-</section>
-
-<!-- 21 · close -->
-<section class="slide s-close" data-part="0" data-chrome="none" data-draw="close">
-  <div class="close-wrap">
-    <div class="k" style="color:var(--red)">Chequered flag</div>
-    <div class="close-title">Who's driving? <span>One lap tells you.</span></div>
-    <ol class="takeaways">
-      <li data-step="0"><b class="v-best"></b> of single laps go to the right teammate on unseen circuits. Lap time alone: <b class="v-c0b"></b>.</li>
-      <li data-step="0"><b>It's the driver:</b> it survives every control, a seat placebo, and it looks at the braking zones.</li>
-      <li data-step="0"><b>It travels, partly:</b> <span class="v-p19"></span> kept a season later, <span class="v-p17b"></span> with a new teammate, <span class="v-p25"></span> in the 2026 cars.</li>
-    </ol>
-    <div class="close-q">Questions?</div>
-  </div>
-  <aside class="notes"><p>Three lines, then hand over to questions. Backup slides follow: metrics, the CNN's receptive field.</p></aside>
-</section>
-
 <!-- backup · scorecard -->
-<section class="slide s-wide" data-part="0" data-tag="Backup" data-draw="score">
+<section class="slide s-wide" data-part="0" data-draw="score">
   <h1>What we predicted on 8 October, and what we found</h1>
   <div class="sub score-sum"></div>
   <div class="body" style="top:290px"><div class="fig"></div></div>
   <aside class="notes"><p>Thresholds written before any full-data result (hypotheses.md). Two clear misses, both in H5: hand-built features never win with little data, and pretraining doesn't help.</p></aside>
 </section>
 
-
 <!-- B1 · metrics -->
-<section class="slide s-chart" data-part="0" data-tag="Backup" data-draw="metrics">
+<section class="slide s-chart" data-part="0" data-draw="metrics">
   <h1>Balanced accuracy and macro-F1 agree everywhere except where a model is guessing</h1>
   <div class="body"><div class="fig"></div>
     <div class="side" style="left:1000px"><div class="note-line"><b>Single-lap accuracy</b> = ½ (laps of A called A / laps of A + laps of B called B / laps of B): balanced, so a driver with more laps doesn't count more.</div>
@@ -447,21 +583,15 @@
 </section>
 
 <!-- B3 · negatives -->
-<section class="slide s-wide" data-part="0" data-tag="Backup" data-draw="negatives">
+<section class="slide s-wide" data-part="0" data-draw="negatives">
   <h1>What didn't work, or didn't show</h1>
   <div class="body"><div class="fig"></div></div>
   <aside class="notes"><p>Kept on purpose: each was a reasonable idea with a written prediction. Q7 (convergence) and Q8 (the risk index) are here rather than in the talk.</p></aside>
 </section>
-
-<!-- B2 · the CNN's view -->
-<section class="slide s-wide" data-part="0" data-tag="Backup" data-draw="cnn">
-  <h1>What the CNN sees: a window of the lap, slid along it</h1>
-  <div class="body"><div class="fig"></div></div>
-  <aside class="notes"><p>Four convolution blocks with pooling, so each output covers a few hundred metres: about one corner with its braking and exit. Global pooling averages the outputs, which is why the model doesn't need the corners to line up exactly.</p></aside>
-</section>
 </div>
 <div id="notesbox"></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<button type="button" id="backlink"><span>← back (B)</span></button>
 <nav class="controls" aria-label="Slide controls">
   <button type="button" id="b-prev" aria-label="Previous"><span>←</span></button>
   <span class="count" id="count">LAP 01/01</span>
@@ -510,6 +640,13 @@
     set(".v-clipacc", X.clip_acc.split(" ")[0]); set(".v-ret22", X.ret22.replace(/^\d+ \(retention /, "").replace(")", "") + " of its accuracy");
     set(".v-c0b", pct(c0.v)); set(".v-c0n", pct(D.laps["C0 lap time"][D.laps["C0 lap time"].length - 1].v)); set(".v-c0s", c0.v.toFixed(3)); set(".v-c0f", c0.f1.toFixed(3));
     document.querySelector(".single-best").textContent = pct(L[0].v);
+    // the 1 Dec slides (D.since: feedback, design evidence, limits)
+    const XS = D.since, ss = v => (v >= 0 ? "+" : "−") + Math.abs(100 * v).toFixed(1);
+    set(".v-cnn", pct(L.find(r => r.label === "1D CNN").v)); set(".v-c0f1", pct(XS.pace.c0_f1));
+    set(".v-sd", XS.pace.sd.toFixed(2) + " s"); set(".v-gaps", XS.pace.gap_lo.toFixed(2) + "–" + XS.pace.gap_hi.toFixed(2) + " s a lap");
+    set(".v-tv", `TSU–VER 2025, ${XS.pace.tv_gap.toFixed(2)} s apart, ${pct(XS.pace.tv_single)} single and ${pct(XS.pace.tv_pairs)} on same-lap pairs`);
+    set(".v-vh", `${XS.pace.vh_gap.toFixed(2)} s apart, ${pct(XS.pace.vh_single)} single`);
+    const rt = D.rq.wet.routed; set(".v-routed", ss(rt.v)); set(".v-routedci", `${ss(rt.v)} points [${ss(rt.lo)}, ${ss(rt.hi)}]`);
   })();
 </script>
 <script src="deck.js"></script>

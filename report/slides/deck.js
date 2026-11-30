@@ -4,7 +4,7 @@
    in its final state for a PDF (Chrome: print to PDF, or headless --print-to-pdf). */
 "use strict";
 const D = window.DECK;
-const PARTS = ["The question", "Can you tell them apart?", "Is it the driver?", "How portable?", "Which approach?"];
+const PARTS = ["", "Where we left off", "Since the mid-eval", "Is it the driver?", "How far it carries", "Which model, and why", "Limits and next steps"];
 const NS = "http://www.w3.org/2000/svg";
 const PRINT = location.search.includes("print");
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -56,16 +56,17 @@ DRAW.title = (box, sl) => {
   lights.forEach(l => l.classList.remove("on")); title.classList.remove("on");
   const s = svg(sl.querySelector(".bgtrace"), 1920, 300), sp = D.duel.drivers[0].speed;
   const x = lin(0, sp.length - 1, 0, 1920), y = lin(0, 340, 290, 10);
-  E("path", { d: path(sp.map((v, i) => [x(i), y(v)])), fill: "none", stroke: css("--red"), "stroke-width": 3, opacity: .55,
-              pathLength: 1, class: "draw", style: "--dur:4.5s" }, s);
+  E("path", { d: path(sp.map((v, i) => [x(i), y(v)])), fill: "none", stroke: css("--red"), "stroke-width": 3,
+              pathLength: 1, class: "draw", style: "--dur:3s; opacity: var(--title-trace)" }, s);
   kick(s);
   if (PRINT) { title.classList.add("on"); return; }
-  // Real F1 start: the five columns come on one at a time, one second apart (both
-  // reds in a column together), then after a random hold of 0.2-3 s they all go
-  // out at once. The hold is random so nobody can time the start.
-  const cols = [...sl.querySelectorAll(".housing")], t0 = 700, hold = 200 + Math.random() * 2800;
-  sl._t = cols.map((c, i) => setTimeout(() => c.querySelectorAll(".light").forEach(l => l.classList.add("on")), t0 + i * 1000));
-  sl._t.push(setTimeout(() => { lights.forEach(l => l.classList.remove("on")); title.classList.add("on"); }, t0 + 4 * 1000 + hold));
+  // Modelled on a real F1 start: the five columns come on one at a time (both reds
+  // in a column together), then after a random hold they all go out at once. A real
+  // start is 1 s per column and a 0.2-3 s hold; I halved the gap and shortened the
+  // hold so the opening slide doesn't drag. Lights out lands at about 2.6-3.2 s.
+  const cols = [...sl.querySelectorAll(".housing")], t0 = 300, gap = 500, hold = 300 + Math.random() * 600;
+  sl._t = cols.map((c, i) => setTimeout(() => c.querySelectorAll(".light").forEach(l => l.classList.add("on")), t0 + i * gap));
+  sl._t.push(setTimeout(() => { lights.forEach(l => l.classList.remove("on")); title.classList.add("on"); }, t0 + 4 * gap + hold));
 };
 
 DRAW.duel = (box, sl) => {
@@ -127,16 +128,17 @@ DRAW.duel = (box, sl) => {
   sl._step = k => {
     nA.textContent = k >= 1 ? A.code : "DRIVER A"; nB.textContent = k >= 1 ? B.code : "DRIVER B";
     names[0] = k >= 1 ? A.code : "A"; names[1] = k >= 1 ? B.code : "B";
-    ask.textContent = k >= 1 ? `${A.code} is blue, ${B.code} orange.` : "One is Leclerc. Which one?";
+    ask.innerHTML = k >= 1 ? `<span style="color:var(--drvA)">${A.code} is blue</span>, <span style="color:var(--drvB)">${B.code} is orange</span>.` : "One is Leclerc. Which one?";
     band.style.opacity = k >= 1 ? 1 : 0;
   };
 };
 
 DRAW.race = (box, sl) => {
   // three lanes, all start together and grow at the same rate: lap time stops near the coin flip
-  const L = D.ladder, best = L[0], c0 = L.find(r => r.fam === "base"), lr = L.find(r => r.label === "Logistic regression");
-  const lanes = [[`Lap time only`, c0, css("--base")], [`12 numbers per lap · logistic regression`, lr, css("--classical")],
-                 [`The full traces · ${best.label}`, best, css("--purple")]];
+  // where we left off: the three models of the mid-eval headline, on the same laps
+  const L = D.ladder, cnn = L.find(r => r.label === "1D CNN"), c0 = L.find(r => r.fam === "base"), lr = L.find(r => r.label === "Logistic regression");
+  const lanes = [[`Lap time only`, c0, css("--base")], [`12 numbers per lap, logistic regression`, lr, css("--classical")],
+                 [`The full traces, 1D CNN`, cnn, css("--modern")]];
   const W = 1728, H = 560, X0 = 40, X1 = W - 40, x = lin(0, 1, X0, X1 - 190), s = svg(box, W, H);
   const defs = E("defs", {}, s), pat = E("pattern", { id: "chq", width: 16, height: 16, patternUnits: "userSpaceOnUse" }, defs);
   E("rect", { width: 16, height: 16, fill: "#fff" }, pat); E("rect", { width: 8, height: 8, fill: "#111" }, pat); E("rect", { x: 8, y: 8, width: 8, height: 8, fill: "#111" }, pat);
@@ -148,7 +150,7 @@ DRAW.race = (box, sl) => {
   const bars = lanes.map(([lab, r, color], k) => {
     const y = 30 + k * 150;
     E("rect", { x: X0, y, width: X1 - X0, height: 110, fill: css("--fill"), stroke: css("--line") }, s);
-    T(s, X0 + 20, y + 36, lab.toUpperCase(), { "font-size": 20, "letter-spacing": 2, fill: css("--muted") });
+    T(s, X0 + 20, y + 36, lab, { "font-size": 22, fill: css("--muted") });
     const bar = E("rect", { x: X0, y: y + 52, width: 0, height: 44, fill: color }, s);
     const num = T(s, X0 + 14, y + 85, "", { "font-size": 36, "font-weight": 700, class: "num", fill: css("--text") });
     return { bar, num, v: r.v };
@@ -295,8 +297,9 @@ DRAW.pace = (box, sl) => {
   sl._step = k => m1.classList.toggle("up", k >= 1);
 };
 
+const SHOWN = r => r.label !== "InceptionTime-lite";       // left out of the talk on purpose (1 Dec): it adds nothing to explain
 DRAW.ladder = (box, sl) => {
-  const L = D.ladder, best = L[0];
+  const L = D.ladder.filter(SHOWN), best = L[0];
   countUp(sl.querySelector(".hero-num"), best.v * 100, v => v.toFixed(1) + "%", 1600, 300);
   sl.querySelector(".hero-pairs").textContent = pct(best.pairs);
   sl.querySelector(".hero-meta").textContent = `${best.label} · ${fmtInt(best.laps)} race laps · ${best.ps} pair-seasons · ${best.seeds} seed${best.seeds > 1 ? "s" : ""}`;
@@ -533,27 +536,6 @@ DRAW.seasons = (box, sl) => {
   kick(s);
 };
 
-DRAW.cost = (box, sl) => {
-  const C = D.cost.filter(c => c.minutes != null && c.model.startsWith("M")), W = 1250, H = 640, s = svg(box, W, H), g = E("g", {}, s), L = 100, R = W - 60;
-  const lx = v => Math.log10(v), x = lin(lx(30), lx(600), L, R), y = lin(.89, .95, H - 90, 20);
-  gridY(g, y, L, R, [.89, .90, .91, .92, .93, .94, .95], v => (100 * v).toFixed(0) + "%");
-  axisX(g, v => x(lx(v)), H - 90, [30, 60, 120, 240, 480], v => v + " min", "training time for all 5 folds (log scale)");
-  const short = { "M1": "1D CNN", "M7-GRU": "GRU", "M7-LSTM, no stem": "LSTM, every point", "M7-LSTM, stride-4 stem": "LSTM, stride-4 stem",
-    "M2: patch Transformer, every lap": "Transformer", "M2: patch Transformer, <= 25 laps": "Transformer, capped", "M1b": "InceptionTime-lite", "M4": "pretrained" };
-  const nameOf = m => { for (const k of Object.keys(short).sort((a, b) => b.length - a.length)) if (m.startsWith(k)) return short[k]; return m; };
-  C.forEach((c0, i) => {
-    let c = c0;
-    if (c.model.startsWith("M7-GRU")) c = { ...c, acc: lad("Bidirectional GRU").v };   // E24 quotes seed 0; the ladder's 3-seed mean
-    const cx = x(lx(c.minutes)), cy = y(c.acc), cnn = c.model.startsWith("M1:"), nm = nameOf(c.model);
-    E("circle", { cx, cy, r: cnn ? 18 : 12, fill: cnn ? css("--purple") : css("--modern"), stroke: css("--bg"), "stroke-width": 2, class: "pop", style: `--del:${.2 + i * .1}s` }, g);
-    const place = { "LSTM, stride-4 stem": [0, -16], "GRU": [0, -6], "InceptionTime-lite": [1, -14], "Transformer": [1, 7], "pretrained": [1, -14] }[nm];
-    const left = place ? place[0] === 1 : cx > R - 260, up = place ? place[1] : 7;
-    T(g, cx + (left ? -22 : 24), cy + up, nm + "  " + (100 * c.acc).toFixed(1), { "text-anchor": left ? "end" : "start", "font-size": cnn ? 26 : 20,
-      fill: cnn ? css("--text") : "#ccc", "font-weight": cnn ? 700 : 400, class: "fade", style: `--del:${.4 + i * .1}s` });
-  });
-  kick(s);
-};
-
 DRAW.curves = (box, sl) => {
   const Cv = D.curves, col = [css("--classical"), "#8fc3ff", css("--modern"), css("--base"), css("--yellow")];
   const nm = ["C2 · 12 numbers", "C2 + corners", "CNN from scratch", "Pretrained, frozen", "Pretrained + tuned"];
@@ -566,12 +548,12 @@ DRAW.score = (box, sl) => {
   const color = { met: "var(--green)", partly: "var(--yellow)", "not met": "var(--red)", "as expected": "var(--muted)" };
   D.scorecard.forEach((h, i) => {
     const e = document.createElement("div"); e.className = "score-card"; e.style.setProperty("--del", `${.1 + i * .08}s`);
-    e.innerHTML = `<span class="sid mono">${h.id}</span><span class="sclaim">${h.claim}</span><span class="sv" style="color:${color[h.verdict] || "var(--muted)"};border-color:${color[h.verdict] || "var(--line2)"}">${h.verdict}</span>`;
+    e.innerHTML = `<span class="sid mono">${h.id}</span><span class="sclaim">${h.claim.replace(" and InceptionTime-lite", "")}</span><span class="sv" style="color:${color[h.verdict] || "var(--muted)"};border-color:${color[h.verdict] || "var(--line2)"}">${h.verdict}</span>`;
     grid.appendChild(e);
   });
   kick(box);
   const c = k => D.scorecard.filter(h => h.verdict === k).length;
-  sl.querySelector(".score-sum").textContent = `${c("met")} met · ${c("partly")} partly · ${c("not met")} not met · ${c("as expected")} failed as expected`;
+  sl.querySelector(".score-sum").textContent = `${c("met")} met · ${c("partly")} partly · ${c("not met")} not met · ${c("as expected")} as expected (a first attempt or a trap we predicted would fail)`;
 };
 
 DRAW.metrics = (box, sl) => {
@@ -586,17 +568,6 @@ DRAW.metrics = (box, sl) => {
   kick(s);
 };
 
-DRAW.cnn = (box, sl) => {
-  // backup: what one output of the CNN sees, a window sliding along the lap (receptive field ~350 m)
-  const A = D.duel.drivers[0], n = A.speed.length, W = 1728, H = 460, s = svg(box, W, H), x = lin(0, n - 1, 40, W - 40), y = lin(0, 340, 300, 30);
-  E("path", { d: path(A.speed.map((v, i) => [x(i), y(v)])), fill: "none", stroke: css("--drvA"), "stroke-width": 3 }, s);
-  const win = Math.round(350 / D.duel.length_m * n), r = E("rect", { y: 20, height: 290, width: x(win) - x(0), fill: "rgba(225,6,0,.18)", stroke: css("--red"), "stroke-width": 2 }, s);
-  const out = E("circle", { cy: 400, r: 14, fill: css("--red") }, s), ln = E("line", { y1: 310, y2: 386, stroke: css("--red"), "stroke-width": 2 }, s);
-  T(s, 40, 446, `one output of the last convolution sees ≈ 350 m of the ${(D.duel.length_m / 1000).toFixed(1)} km lap; the head averages all of them`, { "font-size": 22 });
-  let i = 0; const step = () => { const xx = x(i); r.setAttribute("x", xx); out.setAttribute("cx", xx + (x(win) - x(0)) / 2); ln.setAttribute("x1", xx + (x(win) - x(0)) / 2); ln.setAttribute("x2", xx + (x(win) - x(0)) / 2); i = (i + 1) % (n - win); };
-  step(); if (!PRINT) every(sl, 40, step);
-};
-
 /* ---------- the research questions, one click each (Q1-Q9 of research_questions.pdf, 8 Oct + 14 Oct) ---------- */
 const P1 = v => (100 * v).toFixed(1) + "%";
 const PT = v => (v >= 0 ? "+" : "−") + Math.abs(100 * v).toFixed(1);       // a difference, in points
@@ -606,12 +577,12 @@ const ctl = lab => D.controls.find(r => r.label === lab);
 const lad = lab => D.ladder.find(r => r.label === lab);
 const SLIDE_NAME = { race: "the headline", ladder: "every model", pace: "lap time", controls: "the controls", carriers: "what carries it",
   seat: "seat placebo", trap: "the car trap", folds: "unseen circuits", portability: "portability", e18: "new teammate", follow: "new pairings",
-  seasons: "2026 cars", attention: "braking zones", cnn: "the CNN's window", curves: "learning curves", cost: "cost", negatives: "what didn't work", rain: "rain" };
+  seasons: "2026 cars", attention: "braking zones", cnn: "why a CNN", curves: "learning curves", tradeoff: "cost", negatives: "what didn't work", rain: "rain", rnn: "the RNN", transformer: "the Transformer" };
 
 // a dot per row with its 95% interval, and dashed reference lines (chance, the 8 Oct threshold)
-function miniDots(box, rows, { lo = .45, hi = 1, refs = [], W = 980, Lw = 380 }) {
+function miniDots(box, rows, { lo = .45, hi = 1, refs = [], W = 980, Lw = 380, step = .1 }) {
   const rh = 38, H = 48 + rows.length * rh + 36, s = svg(box, W, H), g = E("g", {}, s), x = lin(lo, hi, Lw, W - 90);
-  const ticks = []; for (let v = Math.ceil(lo * 10) / 10; v <= hi + 1e-9; v += .1) ticks.push(+v.toFixed(1));
+  const ticks = []; for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) ticks.push(+v.toFixed(3));
   const y0 = 48 + rows.length * rh;
   ticks.forEach(t => { E("line", { x1: x(t), x2: x(t), y1: 40, y2: y0, stroke: css("--line") }, g); T(g, x(t), y0 + 28, (100 * t).toFixed(0) + "%", { "text-anchor": "middle", "font-size": 18, class: "num" }); });
   refs.forEach((r, k) => { E("line", { x1: x(r.v), x2: x(r.v), y1: 22 + (r.dy || 0), y2: y0, stroke: r.c || css("--muted"), "stroke-width": 2, "stroke-dasharray": "6 5" }, g);
@@ -726,7 +697,7 @@ function rqList() {
       facts: [`One braking zone on its own separates teammates <b>${P1(w.zone)}</b> of the time (median over ${w.zone_n} zones).`,
               `The CNN and a single-corner classifier agree, weakly: Spearman ρ = <b>+${w.rho.toFixed(2)}</b>, positive in ${Math.round(100 * w.rho_k / w.rho_n)}% of ${fmtInt(w.rho_n)} cells.`,
               `Readable: "<b>${att.text}</b>" into turn ${att.corner}, Montréal 2023. Letting corners shift in time (DTW) hurts: ${P1(w.dtw[0].v)} → ${P1(w.dtw[1].v)}.`] },
-    { id: "Q5", q: "Classical or deep: which would we use?", v: "deep", exps: "E04, E11–E13, E24", go: ["ladder", "curves", "cost"],
+    { id: "Q5", q: "Classical or deep: which would we use?", v: "deep", exps: "E04, E11–E13, E24", go: ["ladder", "curves", "tradeoff"],
       a: `Deep, and the plain 1D CNN: ${(100 * (best.v - cnn.v)).toFixed(1)} points behind the best model, and the fastest deep model to train (${cost("M1:")} min).`,
       pred: "deep wins on accuracy (met); hand-built features win with 10–50 laps (not met); pretraining narrows the gap (not met); a small CNN matches a Transformer (met).",
       chart: b => miniDots(b, ["Triplet embedding", "Bidirectional GRU", "1D CNN", "Patch Transformer", "LR + corner features", "Logistic regression", "One global model"].map(l => {
@@ -734,7 +705,7 @@ function rqList() {
         { lo: .8, hi: 1 }),
       facts: [`With 10 laps per driver the CNN still leads hand-built features by <b>${PT(cnnC[0][0] - c2C[0][0])}</b> points; the curves never cross.`,
               `Pretraining, then fine-tuning: <b>${PT(ftC[0][0] - cnnC[0][0])}</b> points at 10 laps, ${PT(ftC[ftC.length - 1][0] - cnnC[cnnC.length - 1][0])} with every lap.`,
-              `Transformer and InceptionTime-lite: ~2 points lower at <b>${(cost("M2: patch Transformer, every") / cost("M1:")).toFixed(1)}×</b> and <b>${(cost("M1b") / cost("M1:")).toFixed(1)}×</b> the CNN's training time.`] },
+              `The patch Transformer: ~2 points lower at <b>${(cost("M2: patch Transformer, every") / cost("M1:")).toFixed(1)}×</b> the CNN's training time.`] },
     { id: "Q6", q: "Does a driver's style drift over time?", v: "partly", exps: "E27", go: ["portability"],
       a: `A little. Trained on one half of a season, a model loses ${(100 * dr.v).toFixed(1)} points on the other half; a year later it keeps ${P1(dr.ret.v)} of its accuracy.`,
       pred: "sign tests at p < 0.05 (added 14 Oct). Drift within a season: met. Closer to their own other seasons than to their teammate: not met.",
@@ -755,7 +726,7 @@ function rqList() {
       pred: "sign test over pair-seasons, p < 0.05. Not met for steadiness; the risk result isn't claimed.",
       chart: b => miniSigns(b, R.steady.map(m => ({ label: `Pair-seasons where the faster driver is ${m.what}`, k: m.k, n: m.n, p: m.p }))),
       facts: [`Risk index (late braking, apex speed, early throttle, corrections): laps deleted at pace should score higher. AUC <b>${R.auc.v.toFixed(3)}</b> [${R.auc.lo.toFixed(3)}, ${R.auc.hi.toFixed(3)}], where 0.5 means no relation.`,
-              `So "the faster driver takes less risk" (${R.risk[0]} of ${R.risk[1]} pair-seasons) is not claimed.`] },
+              `On that index the faster driver usually scores <b>higher</b> (lower in only ${R.risk[0]} of ${R.risk[1]} pair-seasons), but since the index fails its check, we claim nothing either way.`] },
     { id: "Q9", q: "Is style clearer, or murkier, in the rain?", v: "no", vl: "no change", exps: "E30", go: ["rain"],
       a: `Neither, as far as we can see. On the same ${R.wet.same.n} pair-seasons, wet laps score ${PT(R.wet.same.v)} points against dry ${ciT(R.wet.same)}.`,
       pred: "descriptive only: there are few wet races.",
@@ -794,7 +765,7 @@ DRAW.rq = (box, sl) => {
       <div class="rq-chart"></div><ul class="rq-facts">${q.facts.map(f => `<li>${f}</li>`).join("")}</ul>
       <div class="rq-foot"><span class="mono rq-exps">${q.exps}</span>${go}</div>`;
     q.chart(panel.querySelector(".rq-chart"));
-    panel.querySelectorAll(".rq-go").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); rqBack = cur; show(+b.dataset.k); toast("Press Q to come back to the questions"); }));
+    panel.querySelectorAll(".rq-go").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); jumpTo(+b.dataset.k); }));
     panel.classList.remove("in"); void panel.offsetWidth; panel.classList.add("in");
   };
   Q.forEach((q, i) => {
@@ -807,7 +778,242 @@ DRAW.rq = (box, sl) => {
   sl._pick = d => pick(rqSel + d);
   pick(rqSel); kick(list);
 };
-let rqBack = null;
+
+/* ---------- 1 Dec: since the mid-eval, the three model slides, cost, choices, limits, next ---------- */
+const fmtMin = v => v < 1 ? `${Math.round(v * 60)} s` : v < 120 ? `${Math.round(v)} min` : `${(v / 60).toFixed(1)} h`;
+const sgn = v => (v >= 0 ? "+" : "−") + Math.abs(100 * v).toFixed(1);
+const costOf = k => D.cost.find(c => c.model.startsWith(k));
+const slideOf = d => slides.findIndex(s => s.dataset.draw === d);
+const WORD = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const ansHTML = a => { const [h, ...t] = a.split(" · "); return `<b>${h}</b>${t.length ? " · " + t.join(" · ") : ""}`; };
+
+DRAW.progress = (box, sl) => {
+  const R = D.rq, X = D.since, all = ctl("All lap information"), w = R.where, dr = R.drift, e17 = R.e17;
+  const seatM = k => D.seat.reduce((a, r) => a + r[k], 0) / D.seat.length;
+  const car = l => D.carriers.find(r => r.label === l).v, S26 = D.seasons.find(r => r.year === 2026), G3 = D.laps.GRU.find(p => p.n === 3);
+  // the mid-eval deck's status slide (frozen 29 Oct), as the professor saw it on 4 Nov: label and how far along
+  const Q = [
+    ["Q1", "Same car, same session: who drove this lap?", "Done", 1, `Yes · ${P1(all.m)} on unseen circuits`],
+    ["Q2", "Does it work on unseen circuits and seasons?", "Half done", .5, `Yes · ${P1(R.later.m1.v)} on later seasons`],
+    ["Q3", "Does style follow a driver to a new team?", "Next", 0, `Partly · ${P1(e17.full.v)} on new pairings`],
+    ["Q4", "Where on the lap does style live?", "First look", .25, `Braking zones · ${w.ig.toFixed(0)}% of attention`],
+    ["Q5", "Classical or modern?", "Half done", .5, "Deep · the CNN is best value"],
+    ["Q6", "Does a driver's style drift?", "Next", 0, `A little · −${(100 * dr.v).toFixed(1)} points in a season`],
+    ["Q7", "Do long-term teammates converge?", "Half done", .5, "No"],
+    ["Q8", "Is the faster teammate more consistent?", "Next", 0, "No · and the risk index failed"],
+    ["Q9", "Is style more or less distinct in the rain?", "Next", 0, `No change · ${sgn(R.wet.same.v)} points`]];
+  // added on 15 Nov: the questions a careful examiner would ask next
+  const NEW = [
+    ["N1", "Is it the seat rather than the driver?", `Driver · ${P1(seatM("real"))} vs placebo ${P1(seatM("placebo"))}`, "seat"],
+    ["N2", "Could the car's sensor quirks do it alone?", `No · ${P1(car("The car's sensor quirks only (log. regression)"))}`, "carriers"],
+    ["N3", "Is gear choice the car or the driver?", `Driver · gear alone ${P1(car("Gear only"))}`, "carriers"],
+    ["N4", "How many laps does it take?", `Three · ${P1(G3.v)} with three laps`, "laps"],
+    ["N5", "Are matched tyres a shortcut?", `No · ${P1(R.tyres.m.v)} on matched tyres`, "controls"],
+    ["N6", "Are the 2026 cars harder to read?", `Not yet · ${P1(S26.m1)} within 2026`, "seasons"]];
+  const FB = [
+    ["Try an RNN: it suits sequences", "rnn", `LSTM and GRU built; the GRU gets ${P1(lad("Bidirectional GRU").v)}, level with the CNN`],
+    ["Lap time: use F1, and show where it works", "pace", `macro-F1 ${P1(X.pace.c0_f1)}; it works only near a 1 s gap`],
+    ["Weather: a classifier per condition, routed", "rain", `routing adds ${sgn(R.wet.routed.v)} points ${ciT(R.wet.routed)}`],
+    ["Use the right type of Transformer", "transformer", `a patch Transformer: ${P1(X.transformer.uncapped)} on every lap`]];
+  const ids = rqList().map(q => q.id);
+  const cards = [...Q.map(q => ({ id: q[0], q: q[1], mid: q[2], f: q[3], now: q[4], go: () => { rqSel = ids.indexOf(q[0]); jumpTo(slideOf("rq")); } })),
+                 ...NEW.map(q => ({ id: q[0], q: q[1], now: q[2], isNew: true, go: () => jumpTo(slideOf(q[3])) }))];
+  box.innerHTML = "";
+  const wrap = document.createElement("div"); wrap.className = "prog"; box.appendChild(wrap);
+  const grid = document.createElement("div"); grid.className = "qgrid"; wrap.appendChild(grid);
+  const inOverview = () => document.body.classList.contains("overview");
+  cards.forEach(c => {
+    const b = document.createElement("button"); b.className = "qcard" + (c.isNew ? " new" : "");
+    b.innerHTML = `<div class="qh"><b>${c.id}</b><span>${c.q}</span></div><div class="qbar"><i></i></div><div class="qs"></div>`;
+    b.addEventListener("click", e => { if (inOverview()) return; e.stopPropagation(); b.blur(); c.go(); });
+    grid.appendChild(b); c.el = b;
+  });
+  const fb = document.createElement("div"); fb.className = "fb"; wrap.appendChild(fb);
+  fb.innerHTML = `<div class="fbh">Your feedback at the mid-eval. Click one for its slide.</div>`;
+  FB.forEach(f => {
+    const b = document.createElement("button"), k = slideOf(f[1]);
+    b.innerHTML = `<div class="fq">${f[0]}</div><div class="fa"></div><div class="fgo">→ slide ${k + 1}</div>`;
+    b.addEventListener("click", e => { if (inOverview()) return; e.stopPropagation(); b.blur(); jumpTo(k); });
+    fb.appendChild(b); f.el = b;
+  });
+  const nDone = Q.filter(q => q[3] >= 1).length, nZero = Q.filter(q => q[3] === 0).length;
+  const T0 = `At the mid-eval, ${WORD[nDone]} of our ${WORD[Q.length]} questions ${nDone === 1 ? "was" : "were"} answered and ${WORD[nZero]} hadn't started`;
+  const T1 = `Now all ${WORD[Q.length]} are answered, ${WORD[NEW.length]} more were added, and each piece of feedback has its own slide`;
+  const title = sl.querySelector(".prog-title");
+  sl._step = k => {
+    const now = k >= 1;
+    sl.classList.toggle("now", now); title.textContent = now ? T1 : T0;
+    cards.forEach((c, i) => {
+      const bar = c.el.querySelector(".qbar i"), st = c.el.querySelector(".qs");
+      c.el.style.setProperty("--del", `${now ? .05 + i * .06 : 0}s`);
+      if (now) { bar.style.width = "100%"; bar.style.background = "var(--green)"; st.innerHTML = ansHTML(c.now); }
+      else if (!c.isNew) { bar.style.width = `${100 * c.f}%`; bar.style.background = c.f >= 1 ? "var(--green)" : "var(--yellow)";
+        st.innerHTML = c.f ? `<b>${c.mid}</b>` : "Not started"; }
+    });
+    FB.forEach(f => f.el.querySelector(".fa").innerHTML = now ? `<b>Done:</b> ${f[2]}` : "To do");
+  };
+};
+
+DRAW.rnn = (box, sl) => {
+  const X = D.since, cnn = lad("1D CNN"), gru = lad("Bidirectional GRU"), lstm = lad("Bidirectional LSTM");
+  const ls4 = costOf("M7-LSTM, stride-4"), ls1 = costOf("M7-LSTM, no stem"), cg = costOf("M7-GRU"), cc = costOf("M1:");
+  box.innerHTML = `<div class="dots"></div><div class="arch" style="margin-top:28px"><div><b>Lap</b>10 channels × 1024 points</div><div><b>Stem</b>a stride-4 convolution: 256 steps of about 20 m</div>
+    <div><b>Read both ways</b>an LSTM or a GRU, 64 units each way</div><div><b>Pool</b>mean and max over the lap</div><div><b>Head</b>softmax over the two teammates</div></div>
+    <p class="note-line" style="font-size:21px">Both kinds of RNN: an <b>LSTM</b> keeps a separate memory cell with three gates; a <b>GRU</b> merges them into two gates, so it has fewer weights (${cg.params} against ${ls4.params}).</p>`;
+  miniDots(box.querySelector(".dots"), [
+    { ...cnn, label: "1D CNN, 3 seeds", c: css("--modern"), strong: true },
+    { ...gru, label: "GRU with the stem, 3 seeds", c: css("--purple"), strong: true },
+    { ...lstm, label: "LSTM over all 1024 points", c: css("--classical") },
+    { v: ls4.acc, label: "LSTM with the stem", c: css("--classical") }], { lo: .9, hi: .96, step: .01, W: 1000, Lw: 360 });
+  const g = X.gru_cnn;
+  sl.querySelector(".side").innerHTML = `<div class="big">${sgn(g.v)}</div>
+    <p>points, GRU minus CNN, paired over circuits: <b>[${sgn(g.lo)}, ${sgn(g.hi)}]</b>. Zero is inside, so they're level. Both LSTMs are level with the CNN too.</p>
+    <h3>Why they tie, here</h3><p>The stem is itself a small convolution, so it already finds the corner-sized patterns the CNN uses. Reading them in order adds little, because a driver's style repeats corner by corner rather than building up over the lap.</p>
+    <h3>Was it a good fit?</h3><p>Yes, but slow on a CPU without the stem. The LSTM over all 1024 points took <b>${fmtMin(ls1.minutes)}</b> to train, with the stem <b>${fmtMin(ls4.minutes)}</b>, for the same accuracy. The GRU took ${fmtMin(cg.minutes)} and ${cg.ms} ms a lap; the CNN ${fmtMin(cc.minutes)} and ${cc.ms} ms.</p>`;
+};
+
+DRAW.transformer = (box, sl) => {
+  const X = D.since.transformer, tu = costOf("M2: patch Transformer, every"), cc = costOf("M1:"), tr = lad("Patch Transformer"), cnn = lad("1D CNN");
+  const patchM = Math.round(16 / 1024 * D.duel.length_m / 10) * 10;
+  box.innerHTML = `<div class="arch"><div><b>Lap</b>10 channels × 1024 points</div><div><b>64 patches</b>16 points each, about ${patchM} m</div><div><b>Embed</b>linear to 128 numbers, plus position</div>
+    <div><b>3 layers</b>4-head self-attention</div><div><b>Average</b>over the patches</div><div><b>Head</b>softmax over the two teammates</div></div><div class="dots"></div>`;
+  miniDots(box.querySelector(".dots"), [
+    { ...cnn, label: "1D CNN, 3 seeds", c: css("--modern"), strong: true },
+    { ...tr, label: "Transformer, every lap", c: css("--purple"), strong: true },
+    { v: X.capped, label: "Transformer, ≤ 25 laps a session", c: css("--base") }], { lo: .88, hi: .95, step: .01, W: 1000, Lw: 360 });
+  sl.querySelector(".side").innerHTML = `<h3 style="margin-top:0">What kind</h3><p>An encoder-only <b>patch Transformer</b>, the design used for time series (PatchTST) and images (ViT). Each patch is one token, and every token can attend to every other.</p>
+    <h3>Why patches</h3><p>Attention compares every token with every other: over 1024 points that is ${fmtInt(1024 * 1024)} pairs per layer, over 64 patches ${fmtInt(64 * 64)}.</p>
+    <h3>Why it trails, here</h3><p>It starts with no sense of "nearby", which a CNN has built in, so it has to learn that from our laps. It has <b>${tu.params}</b> weights against the CNN's ${cc.params}, and on validation its accuracy flattens while its training loss keeps falling.</p>
+    <h3>Since the mid-eval</h3><p>Without the 25-lap cap it went from ${P1(X.capped)} to <b>${P1(X.uncapped)}</b>: more data helps it, but it took ${fmtMin(tu.minutes)} to train against the CNN's ${fmtMin(cc.minutes)}. We asked the TA which type was meant; with no answer yet, we didn't build a second one.</p>`;
+};
+
+DRAW.cnn = (box, sl) => {
+  // what one output of the last convolution sees, sliding along the lap. Receptive field of models.py's CNN:
+  // kernels 9, 7, 5, 5, 3 with strides 2, 2, 1, 2, 1 -> 69 of the 1024 points.
+  const K = [9, 7, 5, 5, 3], ST = [2, 2, 1, 2, 1]; let rf = 1, jump = 1; K.forEach((k, i) => { rf += (k - 1) * jump; jump *= ST[i]; });
+  const A = D.duel.drivers[0], n = A.speed.length, Lm = D.duel.length_m, rfM = Math.round(rf / 1024 * Lm / 10) * 10;
+  const W = 1728, H = 270, s = svg(box, W, H), x = lin(0, n - 1, 0, W), y = lin(0, 340, 225, 15);
+  E("path", { d: path(A.speed.map((v, i) => [x(i), y(v)])), fill: "none", stroke: css("--drvA"), "stroke-width": 3 }, s);
+  const win = Math.max(2, Math.round(rf / 1024 * n)), r = E("rect", { y: 5, height: 225, width: x(win) - x(0), fill: "rgba(225,6,0,.16)", stroke: css("--red"), "stroke-width": 2 }, s);
+  T(s, 0, 262, `LEC's speed around Montréal, 2023. Red: what one output sees, ${rf} of the 1024 points, about ${rfM} m.`, { "font-size": 20 });
+  let i = 0; const stepf = () => { r.setAttribute("x", x(i)); i = (i + 1) % (n - win); };
+  stepf(); if (!PRINT) every(sl, 40, stepf);
+  const m1 = costOf("M1:"), cnn = lad("1D CNN"), tr = costOf("M2: patch Transformer, every");
+  sl.querySelector(".cnn-why").innerHTML = `<div><h3>What it is, and what it scored</h3>
+    <p>Five convolution blocks slide small filters along the lap (9, 7, 5, 5 and 3 points wide), halving its length three times. An average over the whole lap gives 64 numbers, and a softmax over the two teammates picks one.</p>
+    <p style="margin-top:14px"><b>${P1(cnn.v)}</b> of single laps, 3 seeds. <b>${m1.params}</b> weights (the Transformer has ${tr.params}). <b>${fmtMin(m1.minutes)}</b> to train all five folds on a laptop, <b>${m1.ms} ms</b> a lap to run.</p></div>
+    <div><h3>Why it fits our data</h3><ul>
+    <li><b>Style is local.</b> One output sees about ${rfM} m: one corner's braking, turn-in and exit.</li>
+    <li><b>The same filter reads every corner,</b> so a habit learned at one corner counts at all of them, including at circuits it never saw.</li>
+    <li><b>Averaging over the lap</b> means corners don't have to line up between circuits.</li>
+    <li><b>Small and fast,</b> so three seeds and every control fitted on two laptops.</li>
+    <li><b>Its weak spot:</b> it never sees the whole lap at once. The RNNs and the Transformer do, and none did clearly better, so style here is mostly local.</li></ul></div>`;
+};
+
+DRAW.tradeoff = (box, sl) => {
+  // E24's timed models, minus InceptionTime (left out of the talk). Rule: a model is tied with the CNN when its paired
+  // difference with the CNN (T21's tiers) includes zero; ties go to the cheaper model; the rest follow by accuracy.
+  const V = D.since.vs_cnn;
+  const short = [["M1:", "1D CNN"], ["M7-GRU", "GRU"], ["M7-LSTM, no stem", "LSTM, all 1024 points"], ["M7-LSTM, stride-4", "LSTM with the stem"],
+    ["M2: patch Transformer, every", "Transformer"], ["M2: patch Transformer, <=", "Transformer, capped"], ["M4", "Pretrained CNN"], ["C2", "Global log. regression"]];
+  const nameOf = m => (short.find(([k]) => m.startsWith(k)) || [, m])[1];
+  const C = D.cost.filter(c => !c.model.startsWith("M1b") && c.minutes != null).map(c => {
+    const v = V[c.model] || {}, isCnn = c.model.startsWith("M1:");
+    return { ...c, acc: c.model.startsWith("M7-GRU") ? lad("Bidirectional GRU").v : c.acc, name: nameOf(c.model), cnn: isCnn,
+             tie: isCnn || (v.lo != null && v.lo <= 0 && v.hi >= 0) || v.lo > 0 };
+  });
+  const ranked = [...C.filter(c => c.tie).sort((a, b) => a.minutes - b.minutes), ...C.filter(c => !c.tie).sort((a, b) => b.acc - a.acc)], win = ranked[0];
+  const W = 1000, H = 640, s = svg(box, W, H), g = E("g", {}, s), L = 90, R = W - 30;
+  const lx = v => Math.log10(v), x = lin(lx(.1), lx(600), L, R), y = lin(.82, .95, H - 90, 20);
+  gridY(g, y, L, R, [.82, .85, .88, .91, .94], v => (100 * v).toFixed(0) + "%");
+  axisX(g, v => x(lx(v)), H - 90, [.1, 1, 10, 60, 300], fmtMin, "training time, all five folds (log scale)");
+  const front = [...C].sort((a, b) => a.minutes - b.minutes).reduce((f, c) => (!f.length || c.acc > f[f.length - 1].acc) ? [...f, c] : f, []);
+  E("path", { d: path(front.map(c => [x(lx(c.minutes)), y(c.acc)])), fill: "none", stroke: css("--line2"), "stroke-width": 2, "stroke-dasharray": "6 6", class: "fade", style: "--del:1.2s" }, g);
+  // each dot carries its rank from the table; only the winner and the cheap classical model get a name (the deep models sit close together)
+  ranked.forEach((c, i) => {
+    const cx = x(lx(c.minutes)), cy = y(c.acc), big = c === win, cl = c.model.startsWith("C");
+    E("circle", { cx, cy, r: big ? 16 : 11, fill: cl ? css("--classical") : big ? css("--purple") : c.tie ? css("--modern") : css("--base"),
+                  stroke: css("--bg"), "stroke-width": 2, class: "pop", style: `--del:${.2 + i * .08}s` }, g);
+    const lab = big ? `1 · ${c.name} ${(100 * c.acc).toFixed(1)}` : cl ? `${i + 1} · ${c.name} ${(100 * c.acc).toFixed(1)}` : String(i + 1);
+    T(g, big ? cx - 24 : cl ? cx + 20 : cx, big ? cy + 36 : cl ? cy + 7 : cy - 19, lab, { "text-anchor": big ? "end" : cl ? "start" : "middle",
+      "font-size": big ? 24 : 19, "font-weight": big || !cl ? 700 : 400, fill: big ? css("--text") : css("--text2"), class: "fade num", style: `--del:${.4 + i * .08}s` });
+  });
+  kick(s);
+  const tri = lad("Triplet embedding");
+  sl.querySelector(".side").innerHTML = `<table class="rank"><tr><th></th><th>Model</th><th style="text-align:right">Acc.</th><th style="text-align:right">Train</th><th style="text-align:right">ms/lap</th></tr>` +
+    ranked.map((c, i) => `<tr class="${c === win ? "win" : c.tie ? "tie" : ""}"><td class="n">${i + 1}</td><td>${c.name}</td><td class="n">${(100 * c.acc).toFixed(1)}</td><td class="n">${fmtMin(c.minutes)}</td><td class="n">${/^\d/.test(c.ms) ? c.ms : "–"}</td></tr>`).join("") +
+    `</table><p style="margin-top:18px"><b>How we rank:</b> the green rows are level with the CNN (their paired difference with it includes zero), and among those the cheapest wins. The rest follow by accuracy.</p>
+    <p>The triplet embedding (${P1(tri.v)}, one seed) is the one model clearly above the CNN; we didn't time it.</p>`;
+  sl.querySelector(".trade-title").textContent = win.cnn ? "Nothing we timed is clearly more accurate than the 1D CNN, and it trains fastest of the models it ties with"
+    : `${win.name} gives the best accuracy for its cost`;
+};
+
+DRAW.design = (box, sl) => {
+  const X = D.since, Dz = X.design, R = D.rq, e18 = g => D.e18.find(r => r.group === g).v;
+  const rows = [
+    ["Compare teammates only", "Name the driver among all twenty", "Among all drivers, a model mostly learns the car", `A CNN names the team from one lap ${P1(Dz.teamid)} of the time; chance is ${P1(Dz.teamid_chance)}`],
+    ["Put every lap on distance, at 1024 points", "Time steps, or the 200 points we first proposed", "Point k is then the same place on track in every lap", `CNN ${P1(Dz.grid200)} at 200 points, ${P1(Dz.grid1024)} at 1024`],
+    ["Subtract the session's average lap", "Feed the raw traces", "Removes the circuit, the weather and the day's grip, and uses no labels", `CNN ${P1(Dz.uncentred)} → ${P1(Dz.centred)}; logistic regression ${P1(Dz.lr_uncentred)} → ${P1(Dz.lr_centred)}`],
+    ["Hold out whole circuits", "A random split of laps", "Laps of one race share fuel, tyres and traffic, so a random split leaks", "Every number in this talk is on circuits never trained on"],
+    ["One shared model, a weight row per driver", "A separate classifier per pair", "Pools every pair's laps, and can score pairings it never saw", `New teammate: a pair classifier ${P1(e18("new teammate, same team"))}, the shared model ${P1(R.e17.full.v)}`],
+    ["Drop the DRS channel", "Keep every sensor", "In races DRS opens only within 1 s of the car ahead, so it encodes traffic", "Removes a leak, so nothing to measure"],
+    ["No time-warping", "Dynamic time warping as a baseline", "Warping lines corners up, which erases where a driver brakes", `Nearest neighbour ${P1(R.where.dtw[0].v)} → ${P1(R.where.dtw[1].v)} with ±250 m of warping`]];
+  box.innerHTML = `<table class="dtab"><tr><th style="width:22%">What we did</th><th style="width:19%">The usual way</th><th style="width:30%">Why we didn't</th><th>What it bought us</th></tr>${
+    rows.map((r, i) => `<tr style="--del:${.1 + i * .08}s"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="ev">${r[3]}</td></tr>`).join("")}</table>
+    <div class="recipe"><b>Training, the same for every deep model:</b> AdamW (learning rate 0.002 for the CNN, weight decay 0.01), batches of 256, at most 15 epochs, stopped once accuracy on three held-out validation circuits stopped improving for 2 epochs. Weight decay and early stopping are the regularisers, and stopping on unseen circuits aims at exactly what we test.</div>`;
+  kick(box.querySelector(".dtab"));
+};
+
+DRAW.also = (box, sl) => {
+  const R = D.rq, dr = R.drift, car = l => D.carriers.find(r => r.label === l).v, S26 = D.seasons.find(r => r.year === 2026);
+  const old = D.seasons.filter(r => r.year < 2026).map(r => r.m1), neg = w => D.extras.negatives.find(n => n.what.startsWith(w)).line;
+  const rows = [
+    ["Does style drift within a season?", `A little: the other half of the season costs ${(100 * dr.v).toFixed(1)} points, and a year on a pair's classifier keeps ${P1(dr.ret.v)} of its accuracy.`],
+    ["Do long-term teammates converge?", `No: ${R.converge[1].k} of ${R.converge[1].n} pairs move closer, ${pT(R.converge[1].p)}.`],
+    ["Is the faster teammate steadier?", `No: ${R.steady[0].k} of ${R.steady[0].n} pair-seasons, ${pT(R.steady[0].p)}.`],
+    ["A per-lap risk index", `It failed its own check: laps deleted at pace don't score higher (AUC ${R.auc.v.toFixed(2)}, where 0.5 means no relation).`],
+    ["Self-supervised pretraining", `No help: ${neg("Self-supervised")}.`],
+    ["Time-warping nearest neighbour (DTW)", `${P1(R.where.dtw[0].v)} → ${P1(R.where.dtw[1].v)} with warping, because it erases where you brake.`],
+    ["A triplet embedding with prototypes", `${P1(lad("Triplet embedding").v)}, our best single number (one seed).`],
+    ["Throttle clipped at 100", `${P1(car("Everything, throttle clipped at 100"))}: no drop, so the car's throttle quirks aren't the signal.`],
+    ["The 2026 cars, within their own season", `${P1(S26.m1)}, inside 2018–25's range of ${P1(Math.min(...old))}–${P1(Math.max(...old))}.`],
+    ["Eigen-braking-zones (PCA)", `${P1(lad("Eigen-braking-zones").v)}, below every other classical model.`],
+    ["Best wet drive: Turkey 2021", `VER beat PER on ${R.wet.share}% of their wet laps, and all of his gain came in the braking zones.`]];
+  box.innerHTML = ""; const g = document.createElement("div"); g.className = "also"; box.appendChild(g);
+  rows.forEach((r, i) => { const e = document.createElement("div"); e.style.setProperty("--del", `${.1 + i * .06}s`); e.innerHTML = `<div class="aq">${r[0]}</div><div class="aa">${r[1]}</div>`; g.appendChild(e); });
+  kick(g);
+};
+
+DRAW.limits = (box, sl) => {
+  const C = D.since.compute, A = D.since.data_access, R = D.rq, wet = D.rain.find(r => r.label === "CNN on wet laps only"), dry = D.rain.find(r => r.label === "CNN trained on dry laps");
+  const mid = C.mid_neel + C.mid_aakarsh, tot = Math.round((mid + C.after_est) / 10) * 10;
+  const rows = [
+    ["Compute: no GPU", `About <b>${tot} hours</b> of laptop CPU in all: ${mid} h measured by the mid-eval (Neel ${C.mid_neel} h training the deep models, Aakarsh ${C.mid_aakarsh} h, mostly the download) and about ${C.after_est} h planned since, at most 8 threads, mostly overnight. So most models have one seed, tuning used fold 0 only, and two pretraining seeds (~${C.e11_cut_h} h) were cut.`],
+    ["Data: a paid sign-in", `In ${A.since} F1 closed its timing feed, and FastF1 now needs an <b>${A.service}</b> account. We paid for a subscription${A.price ? ` (${A.price})` : ""} on Aakarsh's account; each sign-in lasts about ${A.token_days} days. Until then the ${A.blocked} were blocked.`],
+    ["Few wet races", `A CNN trained on wet laps alone gets ${P1(wet.wet)} on wet races, below the dry-trained CNN's ${P1(dry.wet)}: too few wet laps to learn from.`],
+    ["Small samples where it matters", `The new-teammate answer rests on ${R.e17.full.n} first-time pairings and ${R.e25.full.n} continuing 2026 pairs, so its intervals are wide.`],
+    ["What the data can't see", `Throttle and brake come at about ${A.sample_hz} Hz, the brake only as on or off, with no steering and no distance to the wall. A real risk index needs those.`],
+    ["Driver, or the driver's setup?", "Teammates share a car, but each picks some of its setup. A setup preference is still the driver's choice, but we can't separate it from technique."]];
+  box.innerHTML = ""; const g = document.createElement("div"); g.className = "lims"; box.appendChild(g);
+  rows.forEach((r, i) => { const e = document.createElement("div"); e.style.setProperty("--del", `${.1 + i * .1}s`); e.innerHTML = `<div class="ll">${r[0]}</div><div class="lt">${r[1]}</div>`; g.appendChild(e); });
+  kick(g);
+};
+
+DRAW.future = (box, sl) => {
+  const R = D.rq, w = R.where, S26 = D.seasons.find(r => r.year === 2026), port = s => D.portability.find(r => r.rung.startsWith(s)).share;
+  const cnnC = D.curves.lines.find(l => l.model.startsWith("M1")).pts, k50 = D.curves.ks.indexOf("50"), stb = ctl("Pedals only");
+  const rows = [
+    ["Recognise a driver the model has never seen, from one session of laps", `The CNN gets ${P1(cnnC[k50][0])} from only 50 laps per driver and season, and the triplet embedding (${P1(lad("Triplet embedding").v)}) already decides by distance to a driver's prototype.`, "One retrain per held-out group of drivers: GPU time"],
+    ["Which habits pay: tie style to lap time", `Style sits in the braking zones (${w.ig.toFixed(0)}% of the attribution), and in Turkey 2021 all of VER's gain over PER came there.`, "Time models per corner, and an engineer to check the readings"],
+    ["Follow style through a rule change", `The 2026 cars keep ${(100 * port("new regulations")).toFixed(0)}% of the margin, and within 2026 teammates are as distinct as before (${P1(S26.m1)}).`, "The rest of the 2026 season, so the paid feed"],
+    ["Junior series and simulators", `Speed and pedals alone get ${P1(stb.m)}, so the method doesn't need F1-only channels.`, "F2, F3 or sim-league data, from a partner who has it"]];
+  box.innerHTML = `<table class="dtab"><tr><th style="width:28%">Direction</th><th style="width:46%">Why we think it can work</th><th>What it needs</th></tr>${
+    rows.map((r, i) => `<tr style="--del:${.1 + i * .1}s"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}</table>
+    <div class="askline"><b>Worth writing up:</b> teammates as the control, plus the seat placebo and the sensor-only ceiling, make a clean test of whether it's really the driver.</div>
+    <div class="askline" style="margin-top:12px"><b>Our ask:</b> GPU hours for the runs we cut, and an introduction to anyone working on motorsport data.</div>`;
+  kick(box.querySelector(".dtab"));
+};
+
 function toast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), 2200); }
 
 /* ---------- colour schemes ---------- */
@@ -849,6 +1055,7 @@ function drawAll() {                                  // every slide in its fina
 
 /* ---------- navigation ---------- */
 const slides = [...document.querySelectorAll(".slide")];
+const MAIN = slides.findIndex(s => s.dataset.draw === "close") + 1;   // slides after the close are backup
 let cur = 0, step = 0;
 function fit() {
   const r = document.documentElement.style;
@@ -859,11 +1066,11 @@ function chrome() {
   slides.forEach((sl, i) => {
     const part = +sl.dataset.part;
     if (sl.dataset.chrome === "none") return;
-    const top = document.createElement("div"); top.className = "chrome-top";
-    top.innerHTML = `<span class="tag">${(PRINT && sl.dataset.tagPrint) || sl.dataset.tag || ((part ? "Part " + part + " · " : "") + PARTS[part])}</span><span class="lap">LAP <b>${String(i + 1).padStart(2, "0")}</b>/${String(slides.length).padStart(2, "0")}</span>`;
+    const lap = document.createElement("div"); lap.className = "lapc";
+    lap.innerHTML = i < MAIN ? `LAP <b>${String(i + 1).padStart(2, "0")}</b>/${String(MAIN).padStart(2, "0")}` : "BACKUP";
     const sec = document.createElement("div"); sec.className = "sectors";
     sec.innerHTML = PARTS.slice(1).map((p, k) => `<div class="${k + 1 < part ? "done" : k + 1 === part ? "now" : ""}"><span>${p}</span></div>`).join("");
-    sl.prepend(top); sl.appendChild(sec);
+    sl.appendChild(sec); sl.appendChild(lap);
   });
 }
 const nsteps = sl => +(sl.dataset.steps || 0);
@@ -876,6 +1083,8 @@ function show(i, k = 0, replay = true) {
   const sl = slides[i];
   slides.forEach((x, j) => x.classList.toggle("active", j === i));
   if (replay) paint(sl);
+  if (jumpBack && i !== jumpBack.to) jumpBack = null;   // wandered off: forget the way back
+  document.getElementById("backlink").classList.toggle("on", !!jumpBack);
   cur = i; step = k; applyStep(sl, k);
   history.replaceState(null, "", "#" + (i + 1));
   const cnt = document.getElementById("count");
@@ -883,7 +1092,10 @@ function show(i, k = 0, replay = true) {
   const nb = document.getElementById("notesbox"), notes = sl.querySelector(".notes");
   nb.innerHTML = `<h3>Notes · slide ${i + 1}${k ? " · build " + k : ""}</h3>` + (notes ? notes.innerHTML : "<p>—</p>");
 }
-function next() { if (step < nsteps(slides[cur])) show(cur, step + 1, false); else if (cur < slides.length - 1) show(cur + 1, 0); }
+let jumpBack = null;                                   // a click-through (feedback, a question's evidence) remembers where it came from
+function jumpTo(k) { jumpBack = { i: cur, k: step, to: k }; show(k); toast("→ at the end, or B, comes back"); }
+function goBack() { if (!jumpBack) return false; const j = jumpBack; jumpBack = null; show(j.i, j.k); return true; }
+function next() { if (step < nsteps(slides[cur])) show(cur, step + 1, false); else if (!goBack() && cur < slides.length - 1) show(cur + 1, 0); }
 function prev() { if (step > 0) show(cur, step - 1, false); else if (cur > 0) show(cur - 1, nsteps(slides[cur - 1])); }
 
 function toggleOverview(force) {
@@ -906,7 +1118,8 @@ if (PRINT) {
     else if (e.key === "o" || e.key === "O" || (e.key === "Escape" && document.body.classList.contains("overview"))) toggleOverview();
     else if (e.key === "f" || e.key === "F") toggleFull();
     else if (e.key === "c" || e.key === "C") cycleTheme();
-    else if (e.key === "q" || e.key === "Q") { const k = slides.findIndex(s => s.dataset.draw === "rq"); if (k >= 0) show(k); }
+    else if (e.key === "q" || e.key === "Q") { const k = slides.findIndex(s => s.dataset.draw === "rq"); if (k >= 0 && k !== cur) jumpTo(k); }
+    else if (e.key === "b" || e.key === "B") goBack();
     else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && slides[cur]._pick) { e.preventDefault(); slides[cur]._pick(e.key === "ArrowUp" ? -1 : 1); }
     else if (e.key === "Home") show(0); else if (e.key === "End") show(slides.length - 1);
   });
@@ -915,10 +1128,19 @@ if (PRINT) {
       const sl = e.target.closest(".slide"); if (sl) { toggleOverview(false); show(slides.indexOf(sl)); }
     } else next();
   });
-  let uiT;                                            // the control bar shows while the mouse moves, then hides
-  addEventListener("mousemove", () => { document.body.classList.add("ui"); clearTimeout(uiT); uiT = setTimeout(() => document.body.classList.remove("ui"), 2500); });
+  // The control bar shows only while the mouse is within 120 px of it, so moving the
+  // mouse while presenting doesn't flash it over the slide; it hides 0.4 s after leaving.
+  const bar = document.querySelector(".controls"); let uiT;
+  addEventListener("mousemove", e => {
+    const r = bar.getBoundingClientRect();
+    const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right), dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
+    clearTimeout(uiT);
+    if (Math.hypot(dx, dy) < 120) document.body.classList.add("ui");
+    else uiT = setTimeout(() => document.body.classList.remove("ui"), 400);
+  });
+  document.documentElement.addEventListener("mouseleave", () => { clearTimeout(uiT); document.body.classList.remove("ui"); });
   const on = (id, f) => { const b = document.getElementById(id); if (b) b.addEventListener("click", e => { e.stopPropagation(); f(); b.blur(); }); };
-  on("b-prev", prev); on("b-next", next); on("b-over", () => toggleOverview()); on("b-theme", cycleTheme); on("b-full", toggleFull); on("b-notes", toggleNotes); on("b-rq", () => { const k = slides.findIndex(s => s.dataset.draw === "rq"); if (k >= 0) show(k); });
+  on("b-prev", prev); on("b-next", next); on("b-over", () => toggleOverview()); on("b-theme", cycleTheme); on("b-full", toggleFull); on("b-notes", toggleNotes); on("b-rq", () => { const k = slides.findIndex(s => s.dataset.draw === "rq"); if (k >= 0 && k !== cur) jumpTo(k); }); on("backlink", goBack);
   document.addEventListener("fullscreenchange", () => document.getElementById("b-full").setAttribute("aria-pressed", !!document.fullscreenElement));
   show((parseInt(location.hash.slice(1)) || 1) - 1);
 }
