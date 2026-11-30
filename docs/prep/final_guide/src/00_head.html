@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SMAI final · slide-by-slide guide</title>
+<style>
+:root{
+  --navy:#1d3557; --rust:#b4532a; --ink:#22262b; --muted:#5c6670;
+  --line:#d9dee4; --soft:#f4f6f8;
+  --green:#2f7d4f; --greenbg:#eef7f1;
+  --amber:#a86a00; --amberbg:#fdf5e6;
+  --red:#a83232; --redbg:#fbeeee;
+  --blue:#2b5f8a; --bluebg:#eef4fa;
+  --purple:#5b3f8c; --purplebg:#f3effa;
+}
+@page{
+  size:A4; margin:18mm 17mm 18mm 17mm;
+  @bottom-left{content:counter(page); font-family:Lato; font-size:8.5pt; color:#8a939c;}
+  @bottom-right{content:"SMAI final evaluation · slide-by-slide guide"; font-family:Lato; font-size:8.5pt; color:#8a939c;}
+}
+@page cover{ @bottom-left{content:none} @bottom-right{content:none} }
+html{background:#fff;}
+body{font-family:Lato,sans-serif; font-size:10.4pt; line-height:1.5; color:var(--ink); margin:0;}
+h1,h2,h3,h4{font-family:"Noto Serif",serif; color:var(--navy); line-height:1.25;}
+h1{font-size:21pt; margin:0 0 4pt;}
+h2{font-size:14pt; margin:16pt 0 6pt; break-after:avoid;}
+h3{font-size:11.6pt; margin:12pt 0 4pt; break-after:avoid;}
+h4{font-size:10.6pt; margin:9pt 0 3pt; break-after:avoid;}
+p{margin:4pt 0 6pt;}
+ul,ol{margin:3pt 0 7pt; padding-left:17pt;}
+li{margin:1.5pt 0;}
+li>ul,li>ol{margin:2pt 0 3pt;}
+a{color:var(--blue); text-decoration:none;}
+b,strong{font-weight:700;}
+.small{font-size:9pt; color:var(--muted);}
+.muted{color:var(--muted);}
+
+/* cover */
+.cover{page:cover; break-after:page; padding-top:62mm;}
+.kicker{font-family:Lato; font-weight:700; letter-spacing:.22em; font-size:8.6pt; color:var(--rust); text-transform:uppercase; margin-bottom:6pt;}
+.cover h1{font-size:31pt; margin-bottom:8pt;}
+.cover .sub{font-family:"Noto Serif"; font-size:12.5pt; color:#3d4a57; margin-bottom:20pt;}
+.cover .meta{border-top:1px solid var(--line); padding-top:10pt; font-size:9.4pt;}
+.cover .meta p{margin:3pt 0;}
+
+/* section openers */
+.section{break-before:page;}
+.section .kicker{margin-top:0;}
+.section h1{margin-bottom:6pt;}
+.sources{font-size:9.2pt; color:var(--muted); margin-bottom:10pt;}
+
+/* boxes */
+.box{border-radius:5px; padding:8pt 11pt; margin:8pt 0 10pt; break-inside:avoid;}
+.box>*:first-child{margin-top:0;}
+.box>*:last-child{margin-bottom:0;}
+.box .bt{font-family:Lato; font-weight:700; font-size:8.4pt; letter-spacing:.14em; text-transform:uppercase; margin-bottom:4pt;}
+.minute{background:var(--soft); border-left:4px solid var(--navy);}
+.minute .bt{color:var(--navy);}
+.slide{background:var(--bluebg); border-left:4px solid var(--blue);}
+.slide .bt{color:var(--blue);}
+.key{background:var(--greenbg); border-left:4px solid var(--green);}
+.key .bt{color:var(--green);}
+.warn{background:var(--redbg); border-left:4px solid var(--red);}
+.warn .bt{color:var(--red);}
+.note{background:var(--amberbg); border-left:4px solid var(--amber);}
+.note .bt{color:var(--amber);}
+.intro-bank{background:var(--bluebg); border:1px solid #c9d9ea;}
+.intro-bank .bt{color:var(--blue);}
+.lim-bank{background:var(--amberbg); border:1px solid #ecd6ad;}
+.lim-bank .bt{color:var(--amber);}
+.concl-bank{background:var(--greenbg); border:1px solid #c4e0cf;}
+.concl-bank .bt{color:var(--green);}
+.quote{background:var(--purplebg); border-left:4px solid var(--purple);}
+.quote .bt{color:var(--purple);}
+.split{break-inside:auto;}
+
+.bg{display:inline-block; font-family:Lato; font-weight:700; font-size:7pt; letter-spacing:.1em; color:#fff; background:#8a6d3b; border-radius:3px; padding:0.5pt 4pt; vertical-align:1px; margin-right:3pt;}
+.mk{display:inline-block; font-family:Lato; font-weight:700; font-size:8pt; color:#fff; background:var(--rust); border-radius:3px; padding:0 4pt; margin-left:3pt; vertical-align:1px;}
+.imp{display:inline-block; font-family:Lato; font-weight:700; font-size:7.5pt; letter-spacing:.08em; color:#fff; background:var(--red); border-radius:3px; padding:0.5pt 5pt; vertical-align:2px; margin-left:5pt;}
+.tag{display:inline-block; font-family:Lato; font-weight:700; font-size:7.5pt; color:var(--navy); border:1px solid var(--navy); border-radius:3px; padding:0 3pt; vertical-align:1px;}
+
+/* tables */
+table{border-collapse:collapse; width:100%; margin:6pt 0 10pt; font-size:9.6pt; break-inside:auto;}
+th,td{border:1px solid var(--line); padding:4pt 6pt; vertical-align:top; text-align:left;}
+th{background:#eaeef2; font-weight:700; color:var(--navy);}
+tr{break-inside:avoid;}
+td>ul{margin:0; padding-left:12pt;}
+thead{display:table-header-group;}
+thead tr{break-after:avoid;}
+tbody tr:first-child{break-before:avoid;}
+td.w20{width:20%;} td.w25{width:25%;} td.w30{width:30%;} td.w15{width:15%;}
+table.words td:first-child{width:24%; font-weight:700;}
+
+/* short-note cards */
+.card{border:1px solid #c9d1da; border-radius:6px; margin:9pt 0 11pt; break-inside:avoid; overflow:hidden;}
+.card .ch{background:var(--navy); color:#fff; font-family:"Noto Serif"; font-weight:700; padding:5pt 10pt; font-size:10.6pt;}
+.card table{margin:0; border:none; font-size:9.5pt;}
+.card td{border:none; border-top:1px solid var(--line); padding:4pt 9pt;}
+.card td:first-child{width:22%; font-weight:700; color:var(--navy); background:#f6f8fa;}
+
+/* question plans */
+.plan{border:1px solid #c9d1da; border-radius:6px; padding:8pt 11pt; margin:10pt 0 12pt; break-inside:auto;}
+.plan .q{font-family:"Noto Serif"; font-weight:700; color:var(--navy); margin-bottom:5pt;}
+.plan ol>li{margin-bottom:3pt;}
+
+.check li{list-style:none; position:relative;}
+.check li::before{content:"☐"; position:absolute; left:-14pt; color:var(--navy);}
+
+.toc table td{border:none; border-bottom:1px dotted #c4cbd2; padding:4pt 2pt;}
+.toc table td:last-child{text-align:right; width:8%;}
+.toc .tsub{font-size:9pt; color:var(--muted);}
+.model{border:1px solid #c9d1da; border-radius:6px; padding:9pt 12pt; background:#fcfcfd; font-family:"Noto Serif"; font-size:10pt;}
+.model p{margin:4pt 0 7pt;}
+.model .lab{font-family:Lato; font-weight:700; font-size:8pt; color:var(--rust); letter-spacing:.1em; text-transform:uppercase;}
+.pb{break-before:page;}
+.avoid{break-inside:avoid;}
+/* SMAI additions: who presents, slide headers */
+.who{display:inline-block; font-family:Lato; font-weight:700; font-size:7.6pt; letter-spacing:.08em; text-transform:uppercase; color:#fff; border-radius:3px; padding:0.5pt 5pt; vertical-align:2px; margin-left:5pt;}
+.wA{background:var(--blue);} .wN{background:var(--amber);} .wT{background:var(--green);}
+.st{display:inline-block; font-family:Lato; font-weight:700; font-size:7.6pt; letter-spacing:.06em; text-transform:uppercase; border:1px solid currentColor; border-radius:3px; padding:0 4pt; vertical-align:2px; margin-left:4pt;}
+.st.rec{color:var(--muted);} .st.new{color:var(--rust);}
+.slidehead{break-before:page; border-bottom:2px solid var(--navy); padding-bottom:4pt; margin-bottom:6pt;}
+.slidehead.soft{break-before:auto; margin-top:22pt;}
+.slidehead .kicker{margin-bottom:3pt;}
+.slidehead h2{margin:0; font-size:15pt;}
+.mind{background:var(--purplebg); border-left:4px solid var(--purple);}
+.mind .bt{color:var(--purple);}
+.qa p{margin:3pt 0 7pt;}
+.qa p b.q{display:block; color:var(--navy); margin-bottom:1pt;}
+table.nums td:first-child{width:62%;}
+</style>
+</head>
+<body>

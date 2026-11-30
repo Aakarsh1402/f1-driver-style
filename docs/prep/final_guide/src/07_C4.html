@@ -1,0 +1,70 @@
+<div class="slidehead"><div class="kicker">Slide 22 · Limits and next steps <span class="who wA">Aakarsh</span><span class="st new">new</span></div><h2>We also ran these, and most of them came back no</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>Eleven smaller questions and ideas we tested, each in one line. Most of them came back negative, and we keep them on the slide because each one had a written prediction before it ran, and an honest project reports its misses. Read out two or three, and leave the rest for questions.</p></div>
+<h3>The eleven, explained</h3>
+<table>
+<tr><th style="width:30%">What we tested</th><th>Result, in plain words</th></tr>
+<tr><td>Does a driver's style drift within a season?</td><td>A little. A model trained on one half of a season loses 2.6 points on the other half. A pair's classifier used a year later keeps 92.5% of its accuracy.</td></tr>
+<tr><td>Do long-term teammates become more alike?</td><td>No. Only 15 of 23 long-term pairs moved closer, which isn't enough to beat chance (p = 0.21).</td></tr>
+<tr><td>Is the faster teammate the steadier one?</td><td>No. The faster driver was steadier lap to lap in only 45 of 81 pair-seasons (p = 0.37), about half.</td></tr>
+<tr><td>A per-lap risk index</td><td>We built a score for how risky a lap was (late braking, high corner speed, early throttle, corrections). The check was: laps the stewards deleted at pace should score higher. They don't (AUC 0.50, where 0.5 means no relation). So the index failed, and we claim nothing from it.</td></tr>
+<tr><td>Self-supervised pretraining</td><td>No help: fine-tuned 91.5% against the CNN's 93.2% from scratch; frozen 69.0%.</td></tr>
+<tr><td>Time-warping nearest neighbour (DTW)</td><td>61.2% → 56.1% when corners may shift: warping hides where you brake (section B8).</td></tr>
+<tr><td>A triplet embedding with prototypes</td><td>94.7%, our best single number, one seed (slide 16).</td></tr>
+<tr><td>Throttle clipped at 100</td><td>93.5%, no drop: the car's throttle reading quirks aren't the signal.</td></tr>
+<tr><td>The 2026 cars within their own season</td><td>88.6%, inside the 2018 to 2025 range of 87.3% to 97.4%: the new cars haven't made teammates harder to separate (backup slide 31).</td></tr>
+<tr><td>Eigen-braking-zones</td><td>66.3%: a classical model on the main patterns (PCA) of the braking zones, below every other classical model.</td></tr>
+<tr><td>Best wet drive: Turkey 2021</td><td>Verstappen beat Pérez on 67% of their wet laps, and all of his gain came in the braking zones.</td></tr>
+</table>
+<div class="box warn qa"><div class="bt">Questions you might get</div>
+<p><b class="q">What exactly is AUC?</b>The chance that a randomly picked deleted lap scores higher on the risk index than a randomly picked kept lap. 0.5 means the index can't tell them apart at all.</p>
+<p><b class="q">The backup slide says AUC 0.31 for the risk index. Which is it?</b>Both, for different sets of laps. 0.31 compares all deleted laps with kept laps, but most deleted laps were abandoned (the driver gave up on them), so they're slow and score low. 0.50 uses only laps deleted while the driver was still pushing, which is the fair test. Both are at or below 0.5, so the index fails either way.</p>
+<p><b class="q">On the risk index, is the faster driver less risky?</b>The index usually scores the faster driver as riskier: lower in only 16 of 91 pair-seasons. But since the index failed its check, we don't claim anything either way.</p></div>
+
+<div class="slidehead"><div class="kicker">Slide 23 · Limits and next steps <span class="who wA">Aakarsh</span><span class="who wT">Both</span><span class="st new">new</span></div><h2>Two laptop CPUs, a paid data sign-in and few wet races set our limits</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>An honest list of what held us back and what we can't claim. We had no GPU: everything ran on our two laptops' CPUs, about 90 hours in total. Halfway through, F1 closed its free data feed, and we had to pay for an F1TV Access subscription to keep downloading. There are few wet races. Some answers rest on small numbers of pairs. The telemetry is coarse. And we can't fully separate a driver's technique from his setup choices.</p></div>
+<h3>Each limit, explained</h3>
+<ul>
+<li><b>Compute: no GPU.</b> By the mid-eval we had measured about 32 hours of laptop CPU: Neel about 18.5 hours training and tuning the deep models, and Aakarsh about 13.5 hours, almost all of it the data download. After the mid-eval our plan estimated about 60 more hours of runs. That is roughly 90 hours in total. The 32 is measured; the 60 is our plan's estimate, not a log, so say "about". We used at most 8 CPU threads and ran long jobs overnight. Because of this, most models have only one seed, hyperparameters were tuned on fold 0 only, and we cut two extra pretraining seeds that would have taken about 14 hours.</li>
+<li><b>Data: a paid sign-in.</b> In October 2026, Formula 1 put its live-timing data behind a login. The FastF1 library (version 3.9.0, 24 October) added a sign-in that needs an F1TV Access account or higher. Our downloads started failing on 11 November. Aakarsh bought an F1TV Access subscription, signed in on 12 November, and each sign-in lasts about four days. Until then we couldn't get the weather data, the race-control messages or the 2026 sessions. <b>Know the price you paid; the slide doesn't show it.</b></li>
+<li><b>Few wet races.</b> A model trained only on wet laps gets 78.7% on wet races, below the dry model's 89.7%, because there are too few wet laps to learn from.</li>
+<li><b>Small samples where it matters.</b> The new-teammate answer rests on 11 first-time pairings, and the 2026 answer on 9 pairs who continued from 2025. Their intervals are wide.</li>
+<li><b>What the data can't see.</b> Throttle and brake are recorded only about 4 times a second, the brake is just on or off (not how hard), and there's no steering angle and no distance to the wall. A real risk index would need those.</li>
+<li><b>Driver or the driver's setup?</b> Teammates share a car, but each can choose parts of its setup (wing angles, suspension). A setup preference is still the driver's choice, but we can't separate it from pure technique.</li>
+</ul>
+<div class="box warn qa"><div class="bt">Questions you might get</div>
+<p><b class="q">What would you do with a GPU?</b>Three seeds for every model, a proper search over hyperparameters across all folds, the pretraining seeds we cut, and the "unseen driver" experiment on the next slide.</p>
+<p><b class="q">How much did the data cost?</b>Say the F1TV Access price you paid. If you're unsure, say "an F1TV Access subscription, the cheapest tier that works".</p></div>
+
+<div class="slidehead"><div class="kicker">Slide 24 · Limits and next steps <span class="who wA">Aakarsh</span><span class="st new">new</span></div><h2>Next we would recognise drivers the model has never seen, and our results say it can work</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>Four directions this work could go, and for each, the result of ours that makes us think it's possible, and what it would need. At the bottom: what we think is worth writing up, and our ask. End the talk's content here, on the ask, then go to the close.</p></div>
+<h3>The four directions, explained</h3>
+<table>
+<tr><th style="width:26%">Direction</th><th style="width:44%">Why we think it can work</th><th>What it needs</th></tr>
+<tr><td><b>Recognise a driver the model has never seen</b>, from one session of his laps</td><td>The CNN already gets 92.0% with only 50 laps per driver and season, so one session might be enough to "enrol" a new driver. The triplet embedding (94.7%) already works by comparing a lap with each driver's typical lap, which is exactly what you'd do with a new driver.</td><td>Retraining once for every held-out group of drivers: too slow on a laptop, so GPU time.</td></tr>
+<tr><td><b>Which habits pay off</b>: link style to lap time</td><td>We know style sits in the braking zones (94% of the attention), and in Turkey 2021 all of Verstappen's gain over Pérez came there. So we could ask which braking habits gain time.</td><td>Models of time gained per corner, and a race engineer to check that the findings make sense.</td></tr>
+<tr><td><b>Follow style through a rule change</b></td><td>The 2026 cars keep 58% of the advantage, and within 2026 teammates are as distinct as before (88.6%). We could track how drivers adapt as the season goes on.</td><td>The rest of the 2026 season, which needs the paid data feed.</td></tr>
+<tr><td><b>Junior series and simulators</b></td><td>Speed and pedals alone get 85.1%, so the method doesn't need F1-only channels.</td><td>Data from F2, F3 or a sim-racing league, from a partner who has it.</td></tr>
+</table>
+<p><b>Worth writing up:</b> using teammates as the control, plus the seat placebo and the sensor-only ceiling, is a clean way to test "is it really the driver?". We think that design could make a short workshop paper.</p>
+<p><b>Our ask:</b> GPU hours for the runs we had to cut, and an introduction to anyone working on motorsport data.</p>
+<div class="box warn qa"><div class="bt">Questions you might get</div>
+<p><b class="q">Has anyone done this before?</b>Be honest: we haven't surveyed the literature fully. Identifying drivers from vehicle signals has been studied for road cars. Our twist is the teammate control, the placebo and the sensor ceiling.</p></div>
+
+<div class="slidehead"><div class="kicker">Slide 25 · Close <span class="who wA">Aakarsh</span></div><h2>Who's driving? One lap tells you.</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>Three takeaways, then questions. One: 94.7% of single laps go to the right teammate on unseen circuits, against 52.0% for lap time. Two: it's the driver, because it survives every control, the seat placebo, and it looks at the braking zones. Three: it travels partly, keeping 87% of its advantage a season later, 62% with a new teammate and 58% in the 2026 cars. Then "Questions?".</p></div>
+<div class="box note"><div class="bt">Careful</div><p>94.7% is the triplet embedding's number (our best, one seed). If asked about the main model, it's the CNN at 93.2% (three seeds).</p></div>
+
+<div class="slidehead"><div class="kicker">Backups · after the close</div><h2>The five backup slides</h2></div>
+<p>You only show these if a question needs them. Press <b>Q</b> from anywhere to jump to the questions slide.</p>
+<ul>
+<li><b>Slide 30, the questions slide.</b> Every research question in a list. Click one (or use the up and down arrows) to see its answer, what we predicted on 8 October, a small chart and the facts behind it, plus buttons that jump to the evidence slide. Use it to answer "what about Q6?" or "what did you predict?".</li>
+<li><b>Slide 31, the 2026 cars within each season.</b> A CNN trained and tested within each season: 2026 gets 88.6%, inside the 2018 to 2025 range of 87.3% to 97.4%. The 2026 cars "clip" much more: in our definition, a stretch where the driver is at full throttle with the brake off, but the car is slowing down anyway (the power unit has stopped pushing). In qualifying it covers 8.3% of the lap in 2026 against 0.5% in 2025. But clipping alone separates teammates at only 50%: the car clips, not the driver.</li>
+<li><b>Slide 32, the scorecard.</b> Each hypothesis we wrote on 8 October, with its verdict: 13 met, 1 partly, 2 not met (both about data efficiency and pretraining: hand-made features never won with little data, and pretraining didn't help), and 2 "as expected" (tests designed to fail, like the all-driver model learning the car). The old prep guides said "14 met"; use the slide's count.</li>
+<li><b>Slide 33, metrics.</b> Balanced accuracy against macro-F1 for every model: they match except for lap time, which leans towards one driver.</li>
+<li><b>Slide 34, what didn't work.</b> Six one-line negatives: convergence, the risk index, eigen-braking-zones, pretraining, DTW, and the capped Transformer.</li>
+</ul>
+<div class="box note"><div class="bt">Careful about the scorecard</div><p>The scorecard counts "H4 where" (style lives in the braking zones) as met. That verdict was set after seeing the result, using the 94.4% against 79.0% comparison. If someone pushes on it, the honest version is "met for location; the corner-by-corner agreement is weak (ρ = 0.18)".</p></div>

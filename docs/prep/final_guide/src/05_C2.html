@@ -1,0 +1,130 @@
+<div class="slidehead"><div class="kicker">Slide 28 · Feedback 3 of 4 <span class="who wN">Neel</span><span class="who wT">Both</span><span class="st new">new</span></div><h2>You asked for an RNN, and a bidirectional GRU ties our CNN without beating it</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>At the mid-eval you suggested trying an RNN, because RNNs are built for sequences and a lap is a sequence. We built both common kinds, an LSTM and a GRU, reading the lap in both directions. The GRU gets 94.0% and the CNN 93.2%. The paired difference is +0.8 points, but its interval runs from −0.3 to +1.9, which includes zero, so the two are level. Both LSTMs are level with the CNN too. The RNN did well, but it didn't beat the much simpler CNN, and it costs about twice as much to train and run.</p></div>
+<h3>Ideas you need</h3>
+<p><b>What an RNN is.</b> A recurrent neural network reads a sequence one step at a time, from start to end. At each step it combines the new input with a <b>memory</b> (called the hidden state) of what it has seen so far, and updates that memory. At the end, the memory summarises the whole sequence. This is why RNNs are the textbook choice for sequences like text, speech or, here, a lap.</p>
+<p><b>The problem with a plain RNN.</b> Over long sequences, the information from early steps fades away, and during training the gradients that flow back through many steps either shrink to nothing or explode. LSTMs and GRUs were invented to fix this.</p>
+<p><b>LSTM (long short-term memory).</b> Adds a separate memory cell and three <b>gates</b>, small learned switches that decide, at each step, what to forget from the memory, what new information to write into it, and what to output. This lets it keep information over many steps.</p>
+<p><b>GRU (gated recurrent unit).</b> A simpler version of the same idea: two gates and no separate cell. It has fewer weights (ours has 59,808 against the LSTM's 72,352) and often works just as well.</p>
+<p><b>Bidirectional.</b> We run one RNN forwards along the lap and another backwards, and combine them. Then every point "knows" both what came before it and what comes after. That helps here: a braking point makes more sense once you know the corner exit that follows it.</p>
+<p><b>The stem.</b> Before the RNN, a small convolution with a stride of 4 shrinks the 1024 points to 256 steps of about 20 metres each. Without it, the RNN has to take 1024 steps per lap, which is very slow on a CPU, and its gradients have to travel back through 1024 steps.</p>
+<p><b>Pooling.</b> Instead of using only the RNN's final memory, we take the average and the maximum of its outputs over all 256 steps. The textbook way (just the last memory) did worse on validation, because by the end of a long lap the memory has partly forgotten the start.</p>
+<h3>What you see on the slide</h3>
+<ul><li>Four dots with intervals: CNN 93.2% (3 seeds), GRU 94.0% (3 seeds), LSTM over all 1024 points 93.9%, LSTM with the stem 93.5%.</li>
+<li>Below: a strip showing how the RNN reads a lap, from the 10 input channels, through the stem, the two-way RNN and the pooling, to the teammate head.</li>
+<li>On the right: the big +0.8 and the explanation.</li></ul>
+<div class="box mind"><div class="bt">What should be running through your mind</div>
+<p><b>Why does it tie, here, in our problem?</b> The stem is itself a small convolution, so before the RNN even starts, it already finds the corner-sized patterns the CNN uses. What the RNN adds is reading those patterns in order and remembering across the lap. That turns out to add little, because a driver's style shows up corner by corner (where he brakes, how he picks up the throttle), and repeats at every corner. It doesn't build up over the lap in a way that needs long memory.</p>
+<p><b>Was it a suitable model?</b> Yes. It reaches the top group of models, so the professor's suggestion was a good one. But for the same accuracy it costs more: training takes 87 minutes against the CNN's 48, and it takes 0.38 milliseconds per lap against the CNN's 0.19, because an RNN must process steps one after another while a CNN processes them all at once.</p>
+<p><b>The stem mattered a lot:</b> the LSTM without the stem took 4.9 hours to train; with the stem, 66 minutes, with the same accuracy.</p></div>
+<div class="box key"><div class="bt">Numbers on this slide</div>
+<table class="nums"><tr><td>GRU, with stem, 3 seeds</td><td>94.0%, 59,808 weights, 87 min, 0.38 ms per lap</td></tr>
+<tr><td>LSTM over all 1024 points (no stem)</td><td>93.9%, 58,112 weights, 4.9 h, 1.17 ms per lap</td></tr>
+<tr><td>LSTM with the stem</td><td>93.5%, 72,352 weights, 66 min, 0.27 ms per lap</td></tr>
+<tr><td>1D CNN, 3 seeds</td><td>93.2%, 140,064 weights, 48 min, 0.19 ms per lap</td></tr>
+<tr><td>GRU minus CNN, paired over circuits</td><td>+0.8 points [−0.3, +1.9]: level</td></tr></table></div>
+<div class="box warn qa"><div class="bt">Questions you might get</div>
+<p><b class="q">How did you tune it?</b>We tried learning rates of 0.001 and 0.002 with 64 or 128 hidden units, on fold 0's validation circuits only, and kept the best. Then 5 folds, and 3 seeds for the GRU. Gradient clipping at 1.0 because RNN gradients can explode.</p>
+<p><b class="q">Why is the GRU in tier 1 and the CNN in tier 2 if they are level?</b>Tiers are built down from the best model, the triplet embedding. The GRU is level with the triplet; the CNN is clearly below the triplet. Directly against each other, the GRU and CNN are level. Both statements are true.</p>
+<p><b class="q">Why bidirectional?</b>A braking point means more once you know what follows it. Reading both ways gives every step both sides of the corner.</p></div>
+<div class="box note"><div class="bt">Careful</div><p>Don't say "the RNN is better". It has the higher number, but the difference is inside the noise. Say "level with the CNN".</p></div>
+
+<div class="slidehead"><div class="kicker">Slide 29 · Feedback 4 of 4 <span class="who wN">Neel</span><span class="who wT">Both</span><span class="st new">new</span></div><h2>Our Transformer is a patch Transformer, and even with every lap it stays below the CNN</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>You asked us to make sure we were using the right type of Transformer. Ours is an encoder-only <b>patch Transformer</b>, the same design used for images and for time series. At the mid-eval it was trained on at most 25 laps per driver per session to save time, and got 89.9%. We reran it on every lap: it rose to 91.2%, but it is still below the CNN's 93.2%, with 4.5 times as many weights and nearly five times the training time.</p></div>
+<h3>Ideas you need</h3>
+<p><b>What a Transformer does.</b> It treats its input as a list of <b>tokens</b> (in language, roughly words). Its key part is <b>self-attention</b>: every token looks at every other token and decides how much each one matters to it, then mixes in information from the ones that matter. This lets it connect things that are far apart, such as a corner early in the lap and one late in the lap.</p>
+<p><b>Why patches.</b> Attention compares every token with every other token, so the work grows with the square of the number of tokens. If every one of our 1024 points were a token, that would be 1,048,576 comparisons per layer. So we cut the lap into 64 <b>patches</b> of 16 points each (about 70 metres at Montréal), and each patch is one token: only 4,096 comparisons. This is exactly how the Vision Transformer handles images (patches of pixels) and PatchTST handles time series.</p>
+<p><b>Encoder-only.</b> There are two halves in the original Transformer: an encoder that reads, and a decoder that generates text. For classification you only need the reading half.</p>
+<p><b>Position.</b> Attention by itself doesn't know the order of the tokens, so each patch gets a learned "position" vector added to it, telling the model where on the lap the patch is.</p>
+<p><b>Our exact design:</b> 64 patches, each turned into 128 numbers by a linear layer, plus the position; 3 layers of self-attention with 4 heads each (4 heads means it can attend to 4 kinds of relationships at once); average over the patches; then the same teammate head every model uses. Dropout 0.1, learning rate 0.0005 with a warm-up during the first epoch.</p>
+<div class="box mind"><div class="bt">What should be running through your mind</div>
+<p><b>Why does it do worse, here?</b> A CNN starts with a built-in assumption that nearby points belong together, because its filters only ever look at short stretches. For our problem that assumption is exactly right, because style is local (a corner's braking and exit). A Transformer has no such assumption. It could connect any patch with any other, so it has to <b>learn</b> from data that nearby things matter. That needs more data. With 634,624 weights against the CNN's 140,064, and our limited laps, it doesn't fully get there.</p>
+<p><b>Is it overfitting?</b> Partly. In fold 0's training log, the training loss keeps falling while the validation accuracy levels off at about 90% and dips at the end; early stopping stops it there. But the main issue is that it lacks the CNN's built-in locality, not that training ran too long.</p>
+<p><b>The evidence that it's data-hungry:</b> removing the 25-lap cap (more laps) raised it from 89.9% to 91.2%.</p>
+<p><b>Was it a suitable model?</b> Reasonable to try, and we tried the right modern design for time series. But for our amount of data on a CPU, the CNN suits the problem better.</p></div>
+<div class="box key"><div class="bt">Numbers on this slide</div>
+<table class="nums"><tr><td>Patch Transformer, every lap</td><td>91.2%, 634,624 weights, 3.8 h to train, 0.31 ms per lap</td></tr>
+<tr><td>Patch Transformer, capped at 25 laps a session (mid-eval)</td><td>89.9%, 2.1 h</td></tr>
+<tr><td>1D CNN</td><td>93.2%, 140,064 weights, 48 min</td></tr>
+<tr><td>Comparisons per attention layer</td><td>1,048,576 over points; 4,096 over patches</td></tr></table></div>
+<div class="box warn qa"><div class="bt">Questions you might get</div>
+<p><b class="q">What did "the right type of Transformer" mean?</b>We asked the TA and haven't had an answer yet, so we didn't build a second type without knowing what was meant. If the professor names one now, say: "We'd try that next. Our guess is it would still lack the CNN's built-in locality."</p>
+<p><b class="q">Why a warm-up?</b>Transformers are unstable if they start training with full-size steps, so the learning rate rises gradually during the first epoch.</p>
+<p><b class="q">Would a bigger Transformer do better?</b>Probably not with this much data: the trend we saw is that it needs more laps, not more weights.</p></div>
+
+<div class="slidehead"><div class="kicker">Slide 9 · Is it really the driver? <span class="who wN">Neel</span><span class="who wT">Both</span><span class="st new">partly new</span></div><h2>Take away pace, traffic, tyres, gears or the race itself: teammates stay far above chance</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>This slide starts the "is it really the driver?" part. Each row removes or changes one thing the model could be using instead of the driver's style, and we check whether accuracy falls. Blue is the logistic regression on 12 numbers, green is the CNN. Without traffic, with matched tyres, with pace added or with only the pedals, the CNN stays between 85% and 94%. Even trained on races and tested on qualifying laps, it gets 86%. None of these shortcuts explains the result.</p></div>
+<h3>What you see on the slide, row by row</h3>
+<table>
+<tr><th style="width:34%">Row</th><th style="width:16%">LR / CNN</th><th>What it tests</th></tr>
+<tr><td>All lap information</td><td>87.2 / 93.2</td><td>The reference: everything included.</td></tr>
+<tr><td>Pedals only</td><td>78.7 / 85.1</td><td>Only speed, throttle and brake: no gear, no RPM.</td></tr>
+<tr><td>Gears and RPM only</td><td>78.9 / 92.3</td><td>Only gear and engine speed (slide 10 explains why this is high).</td></tr>
+<tr><td>No session centring</td><td>81.6 / 87.9</td><td>Raw laps without subtracting the session average.</td></tr>
+<tr><td>Clean-air laps only</td><td>87.0 / 93.1</td><td>Only laps at least 2 seconds behind the car ahead, at the start and end of the lap: no traffic.</td></tr>
+<tr><td>Same tyres as the teammate</td><td>87.1 / 93.3</td><td>Only laps where the teammate was on the same compound within 3 laps of tyre age, in the same race. New since the mid-eval.</td></tr>
+<tr><td>Trained on races, tested on qualifying</td><td>78.7 / 86.3</td><td>A completely different kind of session, with low fuel and maximum attack.</td></tr>
+<tr><td>+ pace (lap time, speeds)</td><td>87.6 / 93.7</td><td>Adding pace barely helps, so the model wasn't missing pace. New since the mid-eval.</td></tr>
+<tr><td>Lap time corrected for fuel and tyres</td><td>53.8</td><td>The best pace-only baseline, for comparison. New since the mid-eval.</td></tr>
+</table>
+<div class="box mind"><div class="bt">What should be running through your mind</div>
+<p>Every row is an objection someone could raise, answered with a test. "It's just traffic": clean-air laps change nothing. "It's just tyres": matched tyres change nothing. "It's just pace": pace alone is 54% and adding it to the CNN doesn't help. "It only works in races": trained on races, it still gets 86% on qualifying laps, a different kind of driving. The only things that lower accuracy are removing information (pedals only, no centring), which is expected.</p>
+<p>The row that will catch the professor's eye is "gears and RPM only: 92.3%". That leads straight to the next slide.</p></div>
+<div class="box warn qa"><div class="bt">Questions you might get</div>
+<p><b class="q">Gears and RPM alone get 92%. Isn't that just the car?</b>Next slide. Teammates share the same car and the same gear ratios, so a difference in which gear they choose and when is a difference between the drivers.</p>
+<p><b class="q">Why does removing centring hurt?</b>Without it, the model has to separate drivers while also coping with differences between circuits and days. Centring removes those, which is worth about 5 to 6 points.</p>
+<p><b class="q">Why is qualifying lower?</b>The model never trained on qualifying laps, which are driven differently: low fuel, new tyres, maximum risk. 86% shows the style carries across.</p></div>
+
+<div class="slidehead"><div class="kicker">Slide 10 · Is it really the driver? <span class="who wN">Neel</span><span class="st new">new</span></div><h2>Gear choice carries much of it; the car's sensor quirks alone get only 60.1%</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>The obvious challenge to the last slide is: "gear and RPM are the car's channels, so that's the car". This slide answers it. A CNN given only speed gets 70.9%; given only gear, 82.2%; speed plus gear, 88.8%; gear plus RPM, 92.3%; everything, 93.0%. And a model given only five features describing how a car's sensors read (its "quirks") gets just 60.1%. So gear choice is a big part of the driver's fingerprint, and the car's sensors alone can't explain the result.</p></div>
+<h3>Ideas you need</h3>
+<p><b>Why gear choice is the driver.</b> Both teammates have the same car, with the same gearbox and the same gear ratios. But each driver decides when to change gear and which gear to use in each corner. One might take a corner in third, the other in fourth. Those are choices, so a difference in gear use between teammates is a difference between drivers.</p>
+<p><b>Isn't RPM just speed?</b> In a known gear, engine speed (RPM) is tied to road speed, so you might think RPM adds nothing. But gear plus RPM (92.3%) beats speed plus gear (88.8%). The extra information is <b>where in the rev range</b> a driver shifts: some short-shift (change up early), others hold the gear longer. That's another choice.</p>
+<p><b>Sensor quirks.</b> Each car's sensors read slightly differently. For example, one car might log full throttle as 99 instead of 100. If the model were learning these quirks, it would be learning the car, not the driver. So we built five features that describe only these quirks, and trained a logistic regression on them. It gets 60.1%, far below the real models. And clipping the throttle at 100 (removing that quirk) leaves the CNN at 93.5%, no drop.</p>
+<div class="box mind"><div class="bt">What should be running through your mind</div>
+<p>The bars build up from weak to strong as channels are added. The yellow bars (gear only, gear plus RPM) show how much gear choice alone carries. The grey bar at the top shows the ceiling of the "it's the car's sensors" explanation: 60%, nowhere near 93%.</p></div>
+<div class="box warn qa"><div class="bt">Questions you might get</div>
+<p><b class="q">Couldn't the teams set the gear ratios differently for each driver?</b>Teammates share the car and the team's gearbox, and the ratios are set per circuit for the car. What differs is when each driver shifts. That's what the model reads.</p>
+<p><b class="q">What exactly are the sensor-quirk features?</b>Five numbers describing how the car's sensors report values, such as the maximum throttle value logged. They contain no information about how the lap was driven.</p></div>
+
+<div class="slidehead"><div class="kicker">Slide 11 · Is it really the driver? <span class="who wN">Neel</span><span class="who wT">Both</span><span class="st new">new</span></div><h2>A new driver in the same seat is spotted; the same driver across the two periods mostly isn't</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>This is our cleverest control, the <b>seat placebo</b>. Sometimes a team replaces a driver in the middle of a season, for example Albon replaced by Gasly at Red Bull in 2019. We ask the model to tell the old driver from the new driver in the same seat: it gets 82.5% on average. But when a driver is replaced, the car also gets upgraded, the circuits change and the weather changes. So we also run a "placebo": we take the teammate who <b>stayed</b>, and ask the model to tell his laps before the swap from his laps after. If the model were only detecting the change in car and calendar, the placebo would score as high as the real test. It gets only 58.5%. So the model is detecting the new person, not the new conditions.</p></div>
+<h3>Ideas you need</h3>
+<p><b>What a placebo is.</b> In medicine, a placebo is a fake treatment given to a control group, so you can see how much of the effect comes from everything except the real treatment. Here, the "everything except" is the change in car, circuits and weather that happens around a driver swap. The teammate who stayed experiences all of that change, but with no change of driver. So the placebo measures how much the model can detect from conditions alone.</p>
+<p><b>The sign test.</b> We have 6 team-years with a mid-season swap. In all 6, the real test beats the placebo. If there were no real effect, each would be a coin flip, and getting 6 out of 6 by chance has a probability of about 3%: that is the p = 0.031. It's the smallest p-value possible with only six cases.</p>
+<div class="box mind"><div class="bt">What should be running through your mind</div>
+<p>The weakness of a plain teammate comparison is that it can't rule out everything that differs between two drivers' laps. The placebo isolates exactly the confound people would worry about, using a driver as his own control. The gap between 82.5% and 58.5% is the part that belongs to the person.</p>
+<p>The placebo is above 50% because the car really does change during a season (upgrades), and a little of that is detectable. That's fine: the point is that the real test is far above it.</p></div>
+<div class="box key"><div class="bt">Numbers on this slide</div>
+<ul><li>Real (driver 1 against driver 2, same seat): 82.5% average over the swaps.</li><li>Placebo (the teammate who stayed, before against after): 58.5%.</li><li>Real beats placebo in 6 of 6 team-years; sign test p = 0.031.</li>
+<li>The swaps include Albon to Gasly (2019), de Vries to Lawson and to Ricciardo (2023), Lawson and Ricciardo (2023, 2024), Colapinto and Sargeant (2024), and Colapinto and Doohan (2025).</li></ul></div>
+<div class="box warn qa"><div class="bt">Questions you might get</div>
+<p><b class="q">Six is a small number. Is this convincing?</b>It's six independent cases all going the same way, and the effect is large (24 points). We say it's strong evidence, not proof, and it agrees with every other control.</p>
+<p><b class="q">Why does the placebo score above 50%?</b>The car is developed during the season, so before and after a swap the car really is slightly different. The placebo measures exactly that, so we can subtract it.</p></div>
+
+<div class="slidehead"><div class="kicker">Slide 12 · Is it really the driver? <span class="who wN">Neel</span><span class="who wT">Both</span><span class="st new">new</span></div><h2>The CNN looks where the drivers brake</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>This answers "where in the lap does style live?". We used a method called integrated gradients to see which parts of the lap the CNN relies on. For Leclerc against Sainz at Montréal, almost all of it is in the braking zones, the stretches where drivers brake for corners. Across every pair, the braking zones make up 64.8% of the lap and contain 79.0% of how laps differ from the average, but they get 94.4% of the CNN's attention. And one difference can be read off in plain metres: at turn 10, Leclerc starts braking 15.2 metres later than Sainz.</p></div>
+<h3>Ideas you need</h3>
+<p><b>Integrated gradients (IG).</b> A way of asking a neural network "which inputs made you say this?". You start from a neutral reference lap (we use the session's average lap) and move step by step towards the real lap, adding up how much each point of the lap changes the model's score along the way. The result is a share of the decision for every point of the lap, and the shares add up to the total difference in score. We check that they do ("completeness"): 20 out of 20 checks were within 5%.</p>
+<p><b>Why the session average as the reference.</b> The usual reference is all zeros, but a lap with zero speed and zero throttle isn't a real lap. The session average is a natural "typical lap" to compare against.</p>
+<p><b>Braking zones.</b> For each corner, we find where drivers start braking on the session's average lap, and take a window from 300 metres before to about 200 metres after. The windows are found from the average lap, so they are the same for both drivers and don't use any labels.</p>
+<p><b>Why 79.0% is the fair comparison.</b> Laps differ from the average mostly in corners anyway, because straights are similar for everyone. So saying "the zones get most of the attention" would be unsurprising if the zones simply contain most of the differences. The fair question is: do the zones get more attention than their share of the differences (79.0%)? They get 94.4%, which is 15.4 points more. So the CNN focuses on braking zones even more than the data alone would suggest.</p>
+<h3>What you see on the slide</h3>
+<ul><li>The Montréal track with circles at each braking zone, sized by how much attention it gets. Turn 10 is highlighted in yellow.</li>
+<li>Bars on the right: the share of attention per braking zone for this pair. Everything outside the zones together gets only 3.5%.</li>
+<li>The box: "A difference you can read straight off the braking-zone features: T10: LEC starts braking 15.2 ± 4.3 m later than SAI." This comes from a separate analysis that turns the per-corner features into statements in metres.</li></ul>
+<div class="box mind"><div class="bt">What should be running through your mind</div>
+<p>This is the slide that makes the result feel real: it says what the model looks at, and it matches what an F1 fan would expect. Braking is where drivers differ most: when they start braking, how hard, how they release the brake into the corner.</p>
+<p>The turn 10 sentence is a separate check. It doesn't come from the CNN; it comes from simple per-corner features, with a t-statistic of 3.5 over that race's laps, which is clearly more than noise. It agrees with where the CNN looks.</p></div>
+<div class="box key"><div class="bt">Numbers on this slide</div>
+<ul><li>Braking-zone windows: 64.8% of the lap, 79.0% of how laps differ from the average, 94.4% of the CNN's attribution.</li>
+<li>One braking zone on its own separates teammates 71.6% of the time (median over 11,518 zones).</li>
+<li>The CNN and a per-corner classifier agree only weakly on which corners matter: Spearman ρ = +0.18, positive in 64% of cases.</li></ul></div>
+<div class="box warn qa"><div class="bt">Questions you might get</div>
+<p><b class="q">Is the turn 10 sentence statistically significant?</b>Yes for that race: |t| = 3.5 over the laps. Across all pairs, 27% of the per-corner feature differences pass |t| &gt; 3.</p>
+<p><b class="q">Do the CNN and the simple per-corner model agree on which corners matter?</b>Only weakly (ρ = +0.18). We say that openly: the location claim (braking zones, not straights) is strong; the corner-by-corner agreement is weak.</p></div>

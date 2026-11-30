@@ -1,0 +1,159 @@
+<div class="section">
+<div class="kicker">Section C</div>
+<h1>Slide by slide</h1>
+<div class="sources">In the order you will present them: slides 1 to 8, then the four feedback slides you open from slide 8 (26, 27, 28, 29), then 9 to 25, then the backups.</div>
+
+<div class="slidehead soft"><div class="kicker">Slide 1 · Title <span class="who wA">Aakarsh</span><span class="st rec">recap</span></div><h2>Who's driving?</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>The title slide. A set of F1 start lights comes on column by column, half a second apart, holds for a short random time, then all go out, and the title appears. This copies a real race start (a real start uses one second per column and a hold of up to three seconds; we sped it up). Wait for the lights to go out, about 3 seconds, before you speak.</p></div>
+<p>Nothing to explain here. Introduce yourselves and say the question in one sentence: can one lap of F1 telemetry tell two teammates apart?</p>
+
+<div class="slidehead"><div class="kicker">Slide 2 · The hook <span class="who wA">Aakarsh</span><span class="st rec">recap</span></div><h2>Same car, same lap, 0.003 s apart. One is Leclerc. Which one?</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>We show two real laps: Leclerc and Sainz, both in a Ferrari, at Montréal in 2023, lap 51. Their lap times differ by only three thousandths of a second. On the left is the track map; on the right are the speed, throttle and brake traces of both laps drawn on top of each other, and two dots replay the laps live. The point is simple: <b>the lap times are identical, but the way the laps were driven is not</b>, and a model can tell them apart.</p></div>
+<h3>What you see on the slide</h3>
+<ul>
+<li><b>Before any click:</b> the heading asks "One is Leclerc. Which one?". The timing tower at the top right shows "Driver A" and "Driver B" with their lap times, and a yellow "interval" box that shows, as the dots move, which driver is ahead at that point of the lap and by how much.</li>
+<li><b>First click:</b> the heading changes to "LEC is blue, SAI is orange", the names appear in the tower, and a yellow band highlights the stretch of the lap where their speeds differ most.</li>
+<li><b>Second click:</b> a line at the bottom says that the CNN, which never trained on Montréal, names both laps correctly.</li>
+</ul>
+<div class="box mind"><div class="bt">What should be running through your mind</div>
+<p>This slide is the whole project in one picture. If you only looked at lap times, these two laps would be impossible to separate. But look at the traces: the drivers brake at slightly different points and pick up the throttle differently. That is driving style, and it is what our models learn.</p>
+<p>The model that gets these laps right never trained at Montréal, because Montréal is one of the test circuits in fold 1. So this is a genuine test, not a memory.</p></div>
+<div class="box key"><div class="bt">Numbers on this slide</div>
+<ul><li>Lap times: 76.191 s (LEC) and 76.188 s (SAI), so 0.003 s apart.</li><li>The yellow band: where LEC was up to 9 km/h faster, about 1.86 km into the lap.</li></ul></div>
+<div class="box warn qa"><div class="bt">Questions you might get</div>
+<p><b class="q">Did you cherry-pick this lap?</b>We picked it because the two lap times are only 3 milliseconds apart, which makes the point clearly. We did not pick it for its score. The numbers that matter are the averages over every scored lap, on the next slides.</p>
+<p><b class="q">Did you ever train and test on the same track to see how close to 100% it gets?</b>See section B16. In short: we never report a random split because it leaks, and the closest upper limits we have are 95.7% to 97.4% for known pairs at unseen circuits, and 98.7% on same-lap pairs.</p></div>
+
+<div class="slidehead"><div class="kicker">Slide 3 · Where we left off <span class="who wA">Aakarsh</span><span class="st rec">recap</span></div><h2>At the mid-eval, one lap of telemetry already named the right teammate 93.2% of the time</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>This is the first of five quick slides that remind the professor where we were at the mid-eval. Three bars race from zero to their final accuracy, all at the same speed. Lap time alone stops at 52.0%, barely past the 50% coin-flip line. A logistic regression on our 12 hand-made numbers stops at 87.2%. The 1D CNN on the full traces reaches 93.2%. All three were scored on the same laps, at circuits the models never trained on.</p></div>
+<h3>What you see on the slide</h3>
+<ul><li>Three lanes, like a race: grey for lap time, blue for the classical model, green for the CNN. A dashed line marks the 50% coin flip; a solid line marks 100%; the chequered flag is the finish.</li>
+<li>The note at the bottom: unseen circuits, 126,343 race laps, 86 teammate pairs and seasons.</li></ul>
+<div class="box mind"><div class="bt">What should be running through your mind</div>
+<p>This is our headline from the mid-eval, and the professor has seen it. Go through it quickly. The two jumps are the story: from lap time to 12 hand-made numbers is a huge jump (52% to 87%), and from those numbers to the full traces is another big one (87% to 93%). The rest of the talk is about whether we should believe that 93%: is it really the driver, how far does it carry, and which model to use.</p></div>
+<div class="box warn qa"><div class="bt">Questions you might get</div>
+<p><b class="q">What exactly is the accuracy here?</b>Balanced single-lap accuracy: for each pair-season, the average of "share of driver A's laps called A" and "share of driver B's laps called B", then averaged over the 86 pair-seasons. Chance is 50%. Section B2 explains it fully.</p>
+<p><b class="q">Why 86 pair-seasons when the data has 95?</b>All 95 are used for training. Only the 86 with at least 20 test laps per driver are scored, so that every score rests on enough laps.</p></div>
+
+<div class="slidehead"><div class="kicker">Slide 4 · Where we left off <span class="who wA">Aakarsh</span><span class="st rec">recap</span></div><h2>Ask a model to name the driver, and it mostly names the car</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>This slide explains why we compare teammates. We trained a CNN to name the driver out of all 22 drivers of 2024. It gets 87% right. That sounds impressive, but look at its mistakes: 48% of them name the driver's own teammate, when only 4.3% would if mistakes were random. The model has mostly learned the car. So from then on, every test is teammate against teammate.</p></div>
+<h3>What you see on the slide</h3>
+<ul><li>A grid (a confusion matrix). Each row is the true driver; each column is who the model said. Drivers are grouped by team, so each team is a little 2-by-2 block on the diagonal.</li>
+<li>Most of the colour is on the diagonal (correct answers). The mistakes cluster inside the team blocks. After the click, the team blocks are outlined in yellow and everything else fades.</li>
+<li>On the right: 87% correct, then (after the click) 48% of mistakes to the teammate against 4.3% by chance.</li></ul>
+<div class="box mind"><div class="bt">What should be running through your mind</div>
+<p>The car is the loudest signal in the data. A model that can see every driver will use the car first, because it's easiest. That's why naming the driver among everyone is the wrong test. Teammates share the car, so between teammates the car can't help, and the model is forced to use the driver.</p>
+<p>The 87% here is not our main result. It's the warning that leads to our design.</p></div>
+<div class="box key"><div class="bt">Numbers on this slide</div>
+<ul><li>2024: 87% right among 22 drivers; 48% of mistakes to the teammate; 4.3% if mistakes were spread evenly.</li>
+<li>Over all seasons: 87.4% right; 46.4% of mistakes to the teammate; 4.85% by chance.</li>
+<li>A CNN asked to name the team instead: 94.6% right, where chance is 10%.</li></ul></div>
+<div class="box warn qa"><div class="bt">Questions you might get</div>
+<p><b class="q">46% isn't that high. Why not 90%?</b>See section B12. The teammate is about 17 times more likely to be picked than any other single driver. Most other mistakes go to cars sharing parts with the driver's car, like Haas and Sauber, which both used Ferrari engines in 2024. So they are still "car" mistakes.</p>
+<p><b class="q">Why not just solve the all-driver problem?</b>Because it rewards recognising the car. Teammate against teammate is the only test where the model has to use the driver.</p></div>
+
+<div class="slidehead"><div class="kicker">Slide 5 · Where we left off <span class="who wA">Aakarsh</span><span class="st rec">recap</span></div><h2>Every lap becomes the same shape: five traces at 1024 points along the distance</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>The data pipeline in one picture. At the top, four counters: 367 sessions from 2018 to 2025, 181,865 laps with telemetry, 151,100 clean laps, 95 teammate pairs and seasons. Below, the Montréal track map "unrolls" into a straight line, and five traces (speed, throttle, brake, gear, RPM) appear along it, each sampled at 1024 points. At the bottom are the 12 hand-made numbers the classical models use instead.</p></div>
+<div class="box mind"><div class="bt">What should be running through your mind</div>
+<p>Three ideas make every lap comparable. <b>Distance, not time:</b> at the same moment two drivers are at different places on track, but at the same distance they are at the same corner, so point 300 always means the same place. <b>1024 points:</b> fine enough to show where each braking point is (our proposal had 200, which was too coarse in slow corners). <b>Session centring:</b> subtract the average lap of that session, so the circuit, the weather and the day's grip cancel out.</p>
+<p>The professor saw this at the mid-eval, so keep it quick. Two things he may ask about that are worth knowing well: why distance, and why we dropped DRS.</p></div>
+<div class="box key"><div class="bt">Numbers on this slide</div>
+<ul><li>367 sessions (races, qualifying, sprints), 2018 to 2025.</li><li>181,865 laps with telemetry; 151,100 clean.</li><li>95 pair-seasons; 86 of them scored.</li><li>CNN at 200 points: 86.6%; at 1024 points: 93.2%.</li></ul></div>
+<div class="box warn qa"><div class="bt">Questions you might get</div>
+<p><b class="q">What is a clean lap?</b>No pit stop in or out, under green flags, not the first lap, not deleted by the stewards, and within 107% of the session's best lap (103% in qualifying). Training uses a looser set of laps to have more data; testing uses only clean laps.</p>
+<p><b class="q">Where do 107% and 103% come from?</b>From F1's own 107% rule. Section B10.</p>
+<p><b class="q">Why no DRS channel?</b>Because in a race it opens only within one second of the car ahead, so it records traffic, not style. Section B1.</p>
+<p><b class="q">Isn't session centring cheating?</b>No. It subtracts the average lap of everyone in the session, without using who drove which lap, and works the same way on a brand new circuit.</p>
+<p><b class="q">What are the 12 numbers, and which matter most?</b>Section B13 has the list. We didn't rank them one by one; as groups, the 3 gear and RPM features carry as much as the other 9.</p></div>
+
+<div class="slidehead"><div class="kicker">Slide 6 · Where we left off <span class="who wA">Aakarsh</span><span class="st rec">recap</span></div><h2>Two ways to score: a lap on its own, or against the teammate's same lap</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>How we turn a model's output into a score. The model gives every lap one number, s. Positive means the first driver, negative means the second. <b>Single lap:</b> the lap is right if the sign of s points to the driver who drove it. <b>Same-lap pair:</b> take both drivers' laps from the same lap number of the same race; the pair is right if the first driver's lap has the higher s. The pair is easier, so it scores higher: 98.8% against 94.7% for our best model.</p></div>
+<div class="box mind"><div class="bt">What should be running through your mind</div>
+<p>Single lap is our headline because it's the hardest and cleanest test. Same-lap pair matters because the two laps share the same fuel, tyres, track and weather, so it is how a race engineer would compare two drivers. At the mid-eval we couldn't define this clearly on the spot, so this slide exists to make it obvious.</p>
+<p>Both scores come from the same model. The pair is not a different model, just a different way of reading its numbers (section B4).</p></div>
+<div class="box warn qa"><div class="bt">Questions you might get</div>
+<p><b class="q">Is the pair score cheating?</b>No. It never sees a label. It just compares two laps that were driven under identical conditions.</p>
+<p><b class="q">What is a "same lap" in qualifying?</b>Each driver's first clean fast lap, second clean fast lap, and so on.</p></div>
+
+<div class="slidehead"><div class="kicker">Slide 7 · Where we left off <span class="who wA">Aakarsh</span><span class="st rec">recap</span></div><h2>Every number is measured on circuits the model has never seen</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>How we split training and testing. The circuits are split into 5 folds. In each fold, some circuits (red) are the test circuits, 3 others are used to choose settings (validation), and the rest are used for training. The slide steps through the 5 folds. Each circuit is a test circuit exactly once, so every result in the talk is on circuits the model never trained on.</p></div>
+<div class="box mind"><div class="bt">What should be running through your mind</div>
+<p>Why not split laps at random? Because laps from the same race are very similar: same fuel strategy, same tyres, same traffic, same weather. If one lap of a race is in training and the next lap is in testing, the model can recognise the race, and the score is falsely high. Splitting by whole circuits stops that. It's also the honest question: does the style carry to a new place?</p>
+<p>Validation circuits are how we choose settings such as the learning rate, without ever looking at the test circuits. That rule matters: the test circuits never influence any choice.</p></div>
+<div class="box warn qa"><div class="bt">Questions you might get</div>
+<p><b class="q">Why not split by season?</b>We do that too, as a separate test of portability (slide 13). Within a season, circuits are the hardest fair split.</p>
+<p><b class="q">How did you pick hyperparameters?</b>On fold 0's validation circuits only. The split files were frozen on the first day.</p></div>
+
+<div class="slidehead"><div class="kicker">Slide 8 · Since the mid-eval <span class="who wA">Aakarsh</span><span class="who wT">Both</span><span class="st new">new</span></div><h2>At the mid-eval, one of nine questions was answered. Now all nine are, six more were added, and each piece of feedback has its own slide</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>This is the bridge from the mid-eval to today, and the most important slide for showing progress. Before you click, it shows our mid-eval status slide, word for word: Q1 done; Q2, Q5 and Q7 half done; Q4 a first look; Q3, Q6, Q8 and Q9 not started. When you click, every progress bar fills up, each card shows its answer, and six new questions appear (N1 to N6). On the right are the four pieces of feedback from the mid-eval. Clicking one opens its slide; the right arrow at the end of that slide, or B, brings you back here.</p></div>
+<h3>What you see on the slide</h3>
+<ul><li><b>The nine original questions</b> as cards with progress bars. Before the click, the bars show the mid-eval status (green for done, yellow for partly done, empty for not started).</li>
+<li><b>After the click:</b> all bars full and green, each card showing its one-line answer, and six new cards.</li>
+<li><b>The feedback column</b> on the right: "To do" before the click, "Done" with a one-line result after.</li></ul>
+<div class="box mind"><div class="bt">What should be running through your mind</div>
+<p>The professor remembers the mid-eval. This slide answers his first question, "what have you done since?", in one click. Then it shows that we listened: each feedback point has a slide.</p>
+<p>The six new questions came from our own review on 15 November of what a careful examiner would ask after hearing "93%". Most of them close a way the result could be something other than the driver: is it the seat (N1), the car's sensors (N2), gear choice (N3), the tyres (N5)? N4 asks how many laps are needed, and N6 asks whether the 2026 cars changed anything.</p>
+<p>Order of the click-throughs: Aakarsh opens lap time (26) and weather (27). Then Neel takes over and opens the RNN (28) and the Transformer (29), and carries on to slide 9.</p></div>
+<h3>The answers on the cards, explained</h3>
+<table>
+<tr><th style="width:9%">Card</th><th style="width:38%">Question</th><th>Answer, in plain words</th></tr>
+<tr><td>Q1</td><td>Can one lap tell teammates apart?</td><td>Yes: 93.2% on unseen circuits (CNN, 3 seeds).</td></tr>
+<tr><td>Q2</td><td>Does it work on unseen circuits and seasons?</td><td>Yes: trained on 2018 to 2023, tested on 2024 to 2025 at unseen circuits, the CNN gets 87.1%.</td></tr>
+<tr><td>Q3</td><td>Does style follow a driver to a new team?</td><td>Partly: on 11 pairings the model never saw together, 75.0%, against 95.7% for pairs it knows.</td></tr>
+<tr><td>Q4</td><td>Where on the lap does style live?</td><td>In the braking zones: they get 94% of the CNN's attention.</td></tr>
+<tr><td>Q5</td><td>Classical or modern?</td><td>Deep models win; the small CNN is the best value.</td></tr>
+<tr><td>Q6</td><td>Does style drift?</td><td>A little: a model trained on one half of a season loses 2.6 points on the other half.</td></tr>
+<tr><td>Q7</td><td>Do long-term teammates converge?</td><td>No.</td></tr>
+<tr><td>Q8</td><td>Is the faster teammate steadier?</td><td>No, and our risk index failed its own check.</td></tr>
+<tr><td>Q9</td><td>Is style clearer in the rain?</td><td>No change: −1.0 points on the same pairs.</td></tr>
+<tr><td>N1–N6</td><td>The new questions</td><td>N1 the seat placebo (slide 11), N2 the car's sensor quirks and N3 gear choice (slide 10), N4 laps needed (slide 18), N5 matched tyres (slide 9), N6 the 2026 cars (backup slide 31).</td></tr>
+</table>
+<div class="box warn qa"><div class="bt">Questions you might get</div>
+<p><b class="q">Why did you add questions instead of just finishing the old ones?</b>We finished all nine. The new ones came from asking what would make someone doubt the headline. A result is only convincing if it survives the obvious objections, so we tested them.</p>
+<p><b class="q">Can I see the evidence for one of these?</b>Click its card. Q1 to Q9 open the questions slide at that question; N1 to N6 open their evidence slide. Press B to come back.</p></div>
+
+<div class="slidehead"><div class="kicker">Slide 26 · Feedback 1 of 4 (opened from slide 8) <span class="who wA">Aakarsh</span><span class="who wT">Both</span><span class="st new">new</span></div><h2>Lap time alone scores 50.1% in macro-F1, and it only works when one teammate is about a second faster</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>The TA said our 52% lap-time result didn't make sense as shown, and asked for an F1 score and for the cases where lap time works. This slide answers all three. In F1 score, lap time gets 50.1%. It fails because one driver's lap times jump around by much more than the gap between teammates. It only works when one teammate is about a second faster. And the telemetry doesn't need a gap at all.</p></div>
+<h3>What you see on the slide</h3>
+<ul><li>A scatter plot. Each dot is one pair-season. Left to right: the pace gap between the teammates, in seconds per lap. Bottom to top: accuracy.</li>
+<li><b>Grey dots</b> are lap time only. They sit near 50% except on the far right, where the gap is big.</li>
+<li><b>After the click,</b> green dots jump up: the CNN on the same pairs, almost all near the top, wherever they are left to right.</li></ul>
+<div class="box mind"><div class="bt">What should be running through your mind</div>
+<p>One lap's time is a noisy measure. Within one race, a driver's own laps spread by 0.89 seconds, from fuel burning off, tyres wearing and traffic. Half of all teammate gaps are only 0.06 to 0.28 seconds. You can't see a 0.2-second difference through 0.9 seconds of noise using one lap.</p>
+<p>The green dots are the real point: the telemetry separates teammates whether or not one of them is faster. So our model is not secretly measuring pace. It's reading how the lap was driven.</p></div>
+<div class="box key"><div class="bt">Numbers on this slide</div>
+<ul><li>Lap time: 52.0% balanced accuracy, 50.1% macro-F1.</li>
+<li>One driver's lap-to-lap spread in a race: 0.89 s. Half of teammate gaps: 0.06 to 0.28 s per lap.</li>
+<li>Tsunoda and Verstappen 2025, 1.01 s apart: 66.0% single lap, 91.5% same-lap pairs.</li>
+<li>Verstappen and Hadjar 2026, 0.83 s apart: 65.3%.</li>
+<li>Lap time corrected for fuel and tyres: 53.8%. With top and average speed: 54.0%.</li></ul></div>
+<div class="box warn qa"><div class="bt">Questions you might get</div>
+<p><b class="q">Why is the F1 score lower than the accuracy?</b>The lap-time model tends to guess the same driver more often. Macro-F1 punishes that more than balanced accuracy does. For every telemetry model the two agree to three decimals.</p>
+<p><b class="q">Did you correct lap time for fuel and tyres?</b>Yes: 53.8%, still near chance.</p>
+<p><b class="q">What is macro-F1?</b>For each driver, F1 combines precision (when the model says this driver, how often it is right) and recall (of this driver's laps, how many it finds). Macro means we average the two drivers' F1 scores.</p></div>
+
+<div class="slidehead"><div class="kicker">Slide 27 · Feedback 2 of 4 <span class="who wA">Aakarsh</span><span class="who wT">Both</span><span class="st new">new</span></div><h2>Sending each lap to a wet or a dry model added +0.5 points, which is nothing</h2></div>
+<div class="box minute"><div class="bt">The slide in one minute</div>
+<p>You suggested training a classifier per weather condition and sending each lap to the right one, since the condition is known at test time. We did exactly that. A lap's condition comes from its tyres. We trained dry, wet, pooled and fine-tuned models, routed each lap by its tyres, and compared with one pooled model. Routing adds +0.5 points, and its interval includes zero, so it adds nothing. Rain also doesn't change how distinct teammates are.</p></div>
+<h3>What you see on the slide</h3>
+<ul><li>One row per model. The hollow ring is its accuracy on dry races; the filled dot is its accuracy on wet races.</li>
+<li>Logistic regression: 87.1% dry, 83.8% wet. CNN trained on dry laps: 93.0% dry, 89.7% wet. CNN on all laps: 93.0% dry, 90.8% wet. CNN trained dry then fine-tuned on wet: 91.5% on wet. CNN on wet laps only: 78.7% on wet.</li>
+<li>The sentence at the bottom gives the two real answers: routing +0.5 [−0.4, +1.3], and like for like −1.0 [−3.3, +0.9].</li></ul>
+<div class="box mind"><div class="bt">What should be running through your mind</div>
+<p>Careful: the rings and dots compare all dry races with all wet races, and those are not the same pairs of drivers (only some pairs raced in the rain). So the 3-point drop for the dry model is partly about who raced in the wet. The fair comparison is like for like: wet and dry laps of the same 58 pair-seasons. That difference is −1.0 points with zero inside the interval. So rain doesn't make teammates harder or easier to tell apart.</p>
+<p>Routing adds nothing because the pooled model has already learned to handle wet laps. The wet-only model is worst because there are too few wet laps to train a model on its own.</p></div>
+<p>Section B5 explains every step of how we did this.</p>
+<div class="box warn qa"><div class="bt">Questions you might get</div>
+<p><b class="q">How did you know which laps were wet?</b>From the tyres: intermediates or full wets. The tyre is known before the lap, so a router can use it. The weather feed's rain flag misses wet tracks after the rain stops.</p>
+<p><b class="q">Why not always use the fine-tuned wet model on wet laps?</b>It's close: with three seeds it is level with or slightly ahead of the dry model on wet laps. The routing result says the gain is too small to detect.</p>
+<p><b class="q">Did temperature matter?</b>No: splitting dry laps by track temperature added nothing (+0.000).</p></div>
+</div>

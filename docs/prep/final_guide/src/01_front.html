@@ -1,0 +1,71 @@
+<div class="cover">
+<div class="kicker">SMAI · final evaluation · Tuesday 1 December 2026, 18:30</div>
+<h1>Who's Driving? The Slide-by-Slide Guide</h1>
+<div class="sub">Our F1 teammate project explained from scratch, one slide at a time, in plain language, for Aakarsh and Neel to study together</div>
+<div class="meta">
+<p><b>Covers:</b> the final deck as it stands after the 1 December restructure. That is 25 main slides, 4 feedback slides that you open by clicking on slide 8, and 5 backup slides after the close.</p>
+<p><b>For each slide:</b> what is on it, what it is trying to prove, the ideas you need to understand it, the numbers on it, the questions it invites (with full answers), and the traps to avoid. What exactly to say out loud is yours to decide.</p>
+<p><b>Also inside:</b> today's plan, who presents and studies which slides, Aakarsh's doubts answered one by one, and a section of things you must know about the project that no slide shows.</p>
+<p><b>Built from:</b> <code>report/slides/data.js</code>, which the script <code>scripts/83_deck_data.py</code> writes from <code>results/summary.csv</code> and the tables in <code>results/tables/</code>. Every number here is the same number the slide shows. If the slide and this guide ever disagree, trust the slide and tell the other person.</p>
+</div>
+</div>
+
+<div class="section">
+<h1>Before you start</h1>
+
+<h2>How to use this guide</h2>
+<p>Keep the deck open beside you while you read. Open <code>report/slides/deck.html</code> in Chrome. The keys you need are: the right arrow or space for the next slide or build, the left arrow to go back, <b>N</b> to show the speaker notes, <b>O</b> for an overview of every slide, <b>Q</b> to jump to the questions slide, <b>B</b> to come back after you have clicked through to another slide, <b>C</b> to change the colour scheme, and <b>F</b> for full screen.</p>
+<p>Every slide in section C is laid out the same way, so you always know where to look:</p>
+<ul>
+<li><b>The slide in one minute</b> (grey box): the whole slide in a few plain sentences. Read this first. If you only have time for one thing per slide, read this.</li>
+<li><b>What you see on the slide:</b> a walk through everything on screen, so nothing on it surprises you while you present.</li>
+<li><b>What should be running through your mind</b> (purple box): the chain of reasoning behind the slide. Why it exists, what it proves, what it does not prove, and how it leads to the next slide. This is what lets you answer questions you did not prepare for.</li>
+<li><b>Ideas you need:</b> any concept on the slide that was not in the mid-eval talk, explained from zero.</li>
+<li><b>Numbers on this slide</b> (green box): every number you might be asked about, with what it means.</li>
+<li><b>Questions you might get</b> (red box): likely questions with full answers you can say as they are.</li>
+<li><b>Careful</b> (amber box): things that are easy to say wrongly.</li>
+</ul>
+<p>The coloured tags next to each slide title tell you who presents it: <span class="who wA">Aakarsh</span>, <span class="who wN">Neel</span>, or <span class="who wT">Both</span> for the slides you both need to know properly. The outlined tag says whether the slide was already in the mid-eval talk (<span class="st rec">recap</span>) or is <span class="st new">new</span> since then.</p>
+
+<h2>Today's plan</h2>
+<table>
+<tr><th style="width:16%">When</th><th style="width:42%">Neel</th><th>Aakarsh</th></tr>
+<tr><td><b>Now to 10:00</b></td><td><b>About 1.5 to 2 hours on your own: the model slides.</b> Read slide 28 (the RNN), slide 29 (the Transformer), slide 17 (the CNN), slide 16 (the ladder of every model), slide 20 (accuracy against cost) and slide 21 (the choices we made against the usual recipe). Then say each one out loud once.</td><td>Sleep.</td></tr>
+<tr><td><b>10:00 to 12:30</b></td><td><b>2.5 hours on your own.</b> Read slides 9 to 12 (is it really the driver?), slides 13 to 15 (how far it carries) and slides 18 and 19 (laps needed, learning curves). Then present all of slides 28, 29 and 9 to 21 out loud once, timed. Aim for about 11 minutes.</td><td><b>2.5 hours on your own.</b> Read section A (the project from scratch, 20 minutes) and section B (your doubts, 30 minutes). Then slides 1 to 8 (40 minutes; you already know 1 to 7 from the mid-eval). Then slides 26 and 27, the lap-time and weather feedback (30 minutes). Then slides 22 to 25 (30 minutes). Present yours out loud once, timed. Aim for about 8 minutes.</td></tr>
+<tr><td><b>12:30 to 13:15</b></td><td colspan="2"><b>Together: a first run-through, not timed.</b> Each of you presents his own slides. Whoever is listening stops the speaker at anything the listener could not answer a question on, and writes it down.</td></tr>
+<tr><td><b>13:15 to 15:30</b></td><td colspan="2"><b>Together: the common slides</b> (the list below, tagged <span class="who wT">Both</span> in section C). For each one, one of you explains it from this guide and the other asks its questions. Then swap. About 10 minutes per slide.</td></tr>
+<tr><td><b>15:30 to 16:30</b></td><td colspan="2"><b>Together: cross-questions and cuts.</b> Each of you asks the other 10 questions from section D and from the other person's slides. If there is a slide neither of you can defend, cut it. Decide all cuts by 16:30.</td></tr>
+<tr><td><b>16:30 to 17:45</b></td><td colspan="2"><b>Rehearse.</b> Two full run-throughs on the final deck, timed, aiming for 17 to 18 minutes. Practise both handovers. Only fix real mistakes. Freeze the deck at 17:30 and rebuild the PDF.</td></tr>
+<tr><td><b>17:45 to 18:15</b></td><td colspan="2">Eat and pack: laptop and charger, HDMI adapter, the deck PDF on a USB stick and on both laptops. Open the deck once with Wi-Fi off to check it works offline. Be in the room by 18:15.</td></tr>
+</table>
+
+<h2>Who presents what, in order</h2>
+<table>
+<tr><th style="width:13%">Slides</th><th style="width:55%">What happens</th><th style="width:15%">Who</th><th>Time</th></tr>
+<tr><td>1 to 7</td><td>The title, the two-laps hook, then five quick "where we left off" slides that remind the professor of the mid-eval: the headline result, the car trap, the data pipeline, how we score, and the circuit folds.</td><td><span class="who wA">Aakarsh</span></td><td>about 3 min</td></tr>
+<tr><td>8, 26, 27</td><td>The progress slide: the mid-eval status, then one click fills every progress bar to today. From slide 8, click the lap-time feedback (slide 26), come back, click the weather feedback (slide 27), come back.</td><td><span class="who wA">Aakarsh</span></td><td>about 2.5 min</td></tr>
+<tr><td>28, 29</td><td><b>First handover.</b> Still on slide 8, Neel clicks the RNN feedback (slide 28), comes back, clicks the Transformer feedback (slide 29), comes back, then presses the right arrow to go to slide 9.</td><td><span class="who wN">Neel</span></td><td>about 1.7 min</td></tr>
+<tr><td>9 to 21</td><td>Is it really the driver? How far does it carry? Which model, and why? (the ladder, the CNN, laps needed, learning curves, accuracy against cost, our design choices)</td><td><span class="who wN">Neel</span></td><td>about 9.5 min</td></tr>
+<tr><td>22 to 25</td><td><b>Second handover.</b> The smaller things we also tested, our limits, the next steps and our ask, and the close.</td><td><span class="who wA">Aakarsh</span></td><td>about 2 min</td></tr>
+<tr><td></td><td><b>Total</b></td><td></td><td><b>about 19 min</b></td></tr>
+</table>
+
+<div class="box note">
+<div class="bt">If you are running over time</div>
+<p>Cut slides in this order. Each one saves about 40 seconds: slide 14 (new teammate against new team), slide 19 (learning curves), slide 18 (laps needed), slide 22 (smaller things we tested), slide 15 (first-time pairings). To cut one, move its <code>&lt;section&gt;</code> block in <code>deck.html</code> to after the close slide, or ask Claude to do it. The deck renumbers itself.</p>
+<p><b>Never cut</b> slides 2, 3, 8 and the four feedback slides, 9, 11, 12, 16, 17, 20, 21, 23 or 25. These carry the main story and the professor's own feedback.</p>
+</div>
+
+<h2>The common slides: both of you must know these properly</h2>
+<p>These are the slides where the professor is most likely to ask questions, and where either of you might have to step in if the other freezes:</p>
+<ul>
+<li>The <b>four feedback slides</b> (26 lap time, 27 weather, 28 RNN, 29 Transformer), because they answer points the professor and the TA raised themselves.</li>
+<li><b>Slide 8</b> (progress), <b>9</b> (the controls), <b>11</b> (the seat placebo), <b>12</b> (the braking zones), <b>16</b> (the ladder of models), <b>17</b> (why a CNN), <b>20</b> (accuracy against cost), <b>21</b> (our design choices) and <b>23</b> (our limits).</li>
+</ul>
+<div class="box key">
+<div class="bt">Three lines for helping each other</div>
+<p><b>To step in when the other is stuck:</b> "To add one thing to that…", then give the one-line answer.</p>
+<p><b>To hand a question over:</b> "Neel ran that part; Neel?" (or "Aakarsh built that; Aakarsh?").</p>
+<p><b>To buy yourself a second:</b> "Good question. The short answer is…", then the first sentence of the answer in this guide.</p>
+</div>
+</div>

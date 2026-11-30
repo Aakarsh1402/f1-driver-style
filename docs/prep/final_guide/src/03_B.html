@@ -1,0 +1,114 @@
+<div class="section">
+<div class="kicker">Section B</div>
+<h1>Aakarsh's doubts, answered one by one</h1>
+<div class="sources">In the order of his two lists. The slide where each doubt matters is in brackets.</div>
+
+<h2>B1. Why did we drop DRS? (slides 5 and 21)</h2>
+<p><b>What DRS is.</b> DRS stands for drag reduction system. It is a flap in the car's rear wing that the driver can open on certain straights. Opening it cuts air resistance, so the car goes faster in a straight line.</p>
+<p><b>Why it is a problem for us.</b> In a race, a driver is only allowed to open DRS if he is within one second of the car in front at a set point on the track. So the DRS signal really says "this driver was close behind another car". That is information about <b>traffic</b>, not about how the driver drives. If we kept it, the model could use it as a shortcut: for example, if one teammate is usually slower, he spends more laps stuck behind other cars, so his DRS opens more often, and the model could learn that instead of learning his driving.</p>
+<p><b>What we did.</b> We removed the DRS channel and kept five: speed, throttle, brake, gear and RPM. There is no accuracy number for this choice, because the point was to remove a leak, not to gain accuracy.</p>
+
+<h2>B2. Balanced accuracy (slides 3 and 6)</h2>
+<p>Imagine a pair-season where Leclerc has 600 test laps and Sainz has 400. A lazy model that always answers "Leclerc" would be right on 600 of 1000 laps, which is 60%. That looks better than chance, but the model has learned nothing.</p>
+<p>Balanced accuracy fixes this. We work out two numbers separately: the share of Leclerc's laps that the model called Leclerc, and the share of Sainz's laps that it called Sainz. Then we take their average. For the lazy model that is 100% and 0%, so the average is 50%, which is exactly chance. With balanced accuracy, chance is always 50%, however uneven the lap counts are.</p>
+<p>We compute this for each pair-season, and then take the average over all 86 scored pair-seasons, so each pair-season counts once.</p>
+
+<h2>B3. The lap-time doubt from the mid-eval (slide 26)</h2>
+<p><b>What the TA was asking, as far as we can tell.</b> "If teammates have different pace, why does lap time only get 52%? That doesn't seem to make sense. Show it with an F1 score, and show the pairs where lap time does work."</p>
+<p><b>Why lap time fails.</b> Within one race, a single driver's own clean lap times move around a lot. The typical spread (the median standard deviation) is <b>0.89 seconds</b>, because of fuel burning off (the car gets lighter and faster), tyres wearing out (the car gets slower), and traffic. Meanwhile, half of all teammate pace gaps are only between <b>0.06 and 0.28 seconds per lap</b>. So the noise in one lap's time is three to fifteen times bigger than the difference you are trying to detect. One lap's time simply cannot tell you which teammate drove it.</p>
+<p><b>Where it does work.</b> Only when one driver is much faster. Tsunoda and Verstappen in 2025 were 1.01 seconds apart per lap. There lap time gets 66.0% on single laps and 91.5% on same-lap pairs. Verstappen and Hadjar in 2026 were 0.83 seconds apart, and lap time gets 65.3%.</p>
+<p><b>The F1 score.</b> Lap time's macro-F1 is 50.1%, a bit lower than its 52.0% balanced accuracy. The difference happens because the lap-time model tends to guess the same driver more often, and F1 punishes that. For every telemetry model, F1 and balanced accuracy agree to three decimals, so the F1 score changes nothing else.</p>
+<p><b>Stronger versions of lap time didn't help either.</b> Adding top speed and average speed: 54.0%. Correcting lap time for fuel and tyre wear: 53.8%.</p>
+
+<h2>B4. "One model for a pair" against "same-lap pair" (slides 6 and 21)</h2>
+<p>These sound alike but are two completely different things.</p>
+<p><b>The first is about the model.</b> The classical models (C1) are trained separately for each pair-season: one small model for Leclerc against Sainz in 2023, another for Hamilton against Russell in 2023, and so on. The global logistic regression (C2) and all our deep models are different: there is <b>one model for every pair</b>. It turns a lap into 64 numbers, and each driver has his own row of weights. For a lap from Leclerc and Sainz's race, the model only compares Leclerc's row with Sainz's row and picks the closer one.</p>
+<p><b>The second is about scoring.</b> "Single lap" and "same-lap pair" are two ways to read the scores of the same model. The same-lap pair takes the score of Leclerc's lap 51 and the score of Sainz's lap 51 from the same race and checks that Leclerc's is higher. It is not a different model, just a different question asked of the same scores.</p>
+
+<h2>B5. Weather: what we did, step by step (slide 27)</h2>
+<ol>
+<li><b>Deciding which laps are wet.</b> A lap is wet if the car is on intermediate or wet tyres. The tyre is known before the lap starts, so a system could use it in real time. We didn't use the weather feed's "rain" flag, because it stops saying rain as soon as the rain stops, even while the track is still wet.</li>
+<li><b>Keeping fair wet laps.</b> Our usual rule throws away laps slower than 107% of the session's best lap. In a race that dries out, the best lap is on dry tyres, so almost every wet lap would be thrown away. For wet laps we compare against the best lap on the same kind of tyre instead.</li>
+<li><b>Training five models.</b> A logistic regression; a CNN trained only on dry laps; a CNN trained on all laps together (the "pooled" model); a CNN trained on dry laps and then fine-tuned on wet laps; and a CNN trained only on wet laps.</li>
+<li><b>Routing.</b> This is exactly what the TA suggested: send each lap to the dry model or the wet model depending on its tyres, and compare that with simply using one pooled model for everything.</li>
+</ol>
+<p><b>What we found.</b> Routing beats the pooled model by <b>+0.5 points [−0.4, +1.3]</b>. The interval includes zero, so routing adds nothing we can detect. Comparing wet and dry laps of the <b>same</b> 58 pair-seasons, wet laps score <b>−1.0 points [−3.3, +0.9]</b>: again zero is inside, so rain doesn't make teammates easier or harder to tell apart. The model trained only on wet laps gets 78.7%, because there are too few wet laps to learn from. Splitting dry laps by track temperature also changed nothing (+0.000).</p>
+<p><b>A nice example.</b> In the wet 2021 Turkish Grand Prix, Verstappen beat Pérez on 67% of their wet laps, and all of his advantage came in the braking zones.</p>
+
+<h2>B6. InceptionTime</h2>
+<p>It has been removed from every slide. If anyone asks: "It was an InceptionTime-style CNN, with filters of three different widths side by side. It got 91.5%, below the plain CNN, and it was slower to train, so we left it out of the talk."</p>
+
+<h2>B7. AdamW, and the rest of how we trained (slides 17 and 21)</h2>
+<p><b>What an optimiser is.</b> Training a neural network means repeatedly nudging its weights so it makes fewer mistakes. The optimiser is the rule that decides how big each nudge is and in which direction.</p>
+<p><b>Adam</b> is the most common optimiser for deep learning. It keeps a running average of each weight's recent gradients (which direction helps) and of their sizes, and uses these to give every weight its own step size. This means it works well without much tuning.</p>
+<p><b>AdamW</b> is Adam with <b>weight decay</b> done properly. Weight decay gently shrinks all the weights towards zero at every step. It stops any weight from growing very large, which makes the model simpler and helps it generalise. The "W" means the shrinking is applied directly to the weights, instead of being mixed into the loss, which Adam would otherwise distort.</p>
+<p><b>Our settings.</b> Learning rate 0.002 for the CNN (we tried 0.001 and 0.002, each with width 32 and 64, and picked the best on fold 0's validation circuits). Weight decay 0.01. Batches of 256 laps. At most 15 passes over the training data (epochs). We stop early if accuracy on the validation circuits hasn't improved for 2 epochs in a row.</p>
+<p><b>Different models, small differences.</b> The Transformer uses a smaller learning rate (0.0005), a warm-up over the first epoch (Transformers can blow up if they start with big steps), and dropout of 0.1 (randomly switching off 10% of connections during training). The RNNs clip their gradients at 1.0, because gradients that flow back through many steps can suddenly become huge.</p>
+<p><b>Why these choices.</b> AdamW is the standard default for deep networks. Weight decay and early stopping are our two ways of preventing overfitting. Early stopping on unseen validation circuits is especially fitting, because it stops training exactly when the model stops improving on new circuits, which is what we test.</p>
+
+<h2>B8. What DTW is, and why it was "only a probe" (slides 21 and 22)</h2>
+<p><b>Dynamic time warping (DTW)</b> is a way of comparing two sequences that might be out of step. Imagine two people saying the same word, one slowly and one quickly. DTW stretches and squeezes one recording so the matching sounds line up, then measures how different they are. For our laps, it would stretch or squeeze one lap along the track so that corners line up.</p>
+<p>A classic baseline for time-series problems is "nearest neighbour with DTW": to classify a lap, find the training lap that is most similar after warping and copy its driver. Our proposal planned to use it as a strong baseline.</p>
+<p><b>What we found.</b> Nearest neighbour on speed gets 61.2% with no warping and 56.1% when warping of up to 250 metres is allowed. Warping makes it worse. That makes sense: warping lines corners up by moving them, and that hides exactly what we are looking for, which is <b>where</b> each driver brakes. So DTW became a probe that tested one idea (does letting corners shift help?) rather than a model we use, and we also dropped the warping-based data augmentation the proposal planned.</p>
+
+<h2>B9. The pace baseline (slides 3, 9 and 26)</h2>
+<p><b>C0</b> is a logistic regression that sees only the lap's time (after subtracting the session average). It gets 52.0%. It is there to show what pace alone can do, so that we know our telemetry models are doing something beyond measuring who is faster.</p>
+<p>We built two stronger versions. <b>pace3</b> adds the lap's top speed and average speed: 54.0%. <b>pace_adj</b> corrects the lap time for fuel and tyres, using a regression on how far into the session the lap was, the tyre's age and the tyre compound: 53.8%. Both are still close to chance.</p>
+<p>And the reverse check: adding pace information to the CNN gives 93.7%, against 93.2% without it. So the CNN isn't relying on pace.</p>
+
+<h2>B10. Where do 107% and 103% come from? (slide 5)</h2>
+<p>From Formula 1's own rules. The sport has a <b>107% rule</b>: in qualifying, a car slower than 107% of the fastest time may not start the race without special permission. It is the sport's own line for "this lap is not representative".</p>
+<p>We borrowed the idea. In races and sprints, we drop laps slower than 107% of the session's best lap, because those laps were affected by something other than normal driving: a safety car, a problem with the car, a slow lap to cool the tyres. In qualifying, drivers alternate fast laps and slow cool-down laps, and a fast lap that the driver gave up on is only a few percent slower, so we use a tighter <b>103%</b>.</p>
+<p>Both numbers were written into our plan before we saw any results, and we never tuned them. Wet laps use their own 107%, measured against the best lap on the same type of tyre.</p>
+
+<h2>B11. Did we try one model for a pair across all their seasons together?</h2>
+<p>Yes, in effect: the shared models do this already. Each driver has <b>one row of weights for all his seasons</b>, and the CNN trains on all seasons at once. So Leclerc's row learns from every season he raced.</p>
+<p>The averaging over pair-seasons is only how we <b>report</b> the result: we score each pair-season separately, then take the average, so a pair with lots of laps doesn't dominate the number. (An earlier guide said "each pair counts once". Strictly, each pair-season counts once.)</p>
+<p>The classical per-pair models are trained per pair-season on purpose, because the car changes every year. Taking a pair's model to the next season is one of our portability tests (slide 13): it keeps 87% of its advantage over chance.</p>
+
+<h2>B12. "46.4% of the mistakes go to the teammate": isn't that still low? (slide 4)</h2>
+<p><b>Do the arithmetic first.</b> The all-driver CNN is right 87.4% of the time, so it is wrong on 12.6% of laps. Of those mistakes, 46.4% name the teammate. That's 5.8% of all laps going to the teammate. The remaining 6.8% of laps are spread across about 20 other drivers, which is about 0.34% each. So <b>the teammate is about 17 times more likely to be picked than any other single driver</b>, and about 10 times more than if mistakes were spread evenly (that "even" share would be 4.85%).</p>
+<p><b>Why it isn't 90%.</b> Look at where the other mistakes go in the 2024 matrix on slide 4. They mostly go to cars that share parts with the driver's own car:</p>
+<ul>
+<li>The Haas drivers' mistakes go to Bottas at Sauber. Both teams used Ferrari engines in 2024.</li>
+<li>Stroll's mistakes (Aston Martin) go to Hamilton and Russell (Mercedes). Aston Martin uses Mercedes engines.</li>
+<li>Pérez's mistakes go to Verstappen and to the RB drivers. RB is Red Bull's sister team, with the same engine.</li>
+</ul>
+<p>So the mistakes are still "the car", just a similar car. That supports the slide's point rather than weakening it. And a CNN asked to name the <b>team</b> instead of the driver is right 94.6% of the time.</p>
+
+<h2>B13. The 12 hand-made features, and how important each one is (slide 5)</h2>
+<table>
+<tr><th style="width:22%">Feature</th><th>What it measures</th></tr>
+<tr><td>full_thr</td><td>The share of the lap spent at full throttle.</td></tr>
+<tr><td>partial_thr</td><td>The share at partial throttle (between off and full).</td></tr>
+<tr><td>coast</td><td>The share with neither pedal pressed.</td></tr>
+<tr><td>brake_frac</td><td>The share of the lap spent braking.</td></tr>
+<tr><td>brake_events_km</td><td>How many separate times the driver brakes, per kilometre.</td></tr>
+<tr><td>thr_mean</td><td>The average throttle over the lap.</td></tr>
+<tr><td>thr_jerk</td><td>How abruptly the throttle moves (big, fast changes give a high value).</td></tr>
+<tr><td>upshift_rpm</td><td>The engine speed when the driver changes up a gear.</td></tr>
+<tr><td>downshift_rpm</td><td>The engine speed when the driver changes down a gear.</td></tr>
+<tr><td>decel_mean</td><td>How hard the car slows down when braking, on average.</td></tr>
+<tr><td>brake_to_thr_s</td><td>The time from letting go of the brake to pressing the throttle.</td></tr>
+<tr><td>min_gear_mean</td><td>The lowest gear used in corners, on average.</td></tr>
+</table>
+<p><b>Be honest: we did not run feature selection.</b> The 12 features were fixed in the plan before any results, so no test result chose them. We never measured each feature's importance one by one, so don't claim a ranking.</p>
+<p><b>What we can say</b> comes from tests on groups of features (slide 9, logistic regression). The throttle, brake and speed features alone get 78.7%. The gear and RPM features alone get 78.9%. All 12 together get 87.2%. So the three gear and RPM features carry about as much information as the other nine put together. Adding 10 more features per corner raises it to 88.4%. Session centring raises it from 81.6% to 87.2%.</p>
+
+<h2>B14. Why a 1D CNN, why it does so well, and accuracy against training time (slides 17 and 20)</h2>
+<p>Slide 17 explains this fully. In short: a lap on our distance grid is a one-dimensional signal, like a sound recording or a heart trace (ECG), and a 1D CNN is the standard first model for signals like that. It finds short patterns, like a braking point followed by a turn-in, anywhere along the lap. It got 93.2% with only 140,064 weights, and trained on all five folds in 48 minutes on a laptop. Slide 20 compares every model's accuracy with its training time.</p>
+
+<h2>B15. Was the Transformer bad because it overfitted? What type was it? (slide 29)</h2>
+<p><b>The type, which you must know:</b> an encoder-only <b>patch Transformer</b>. It cuts the lap into 64 pieces of 16 points each, turns each piece into 128 numbers plus a marker of where on the lap it is, and passes them through 3 layers of 4-headed self-attention. This is the same design used for images (Vision Transformer, ViT) and for time series (PatchTST).</p>
+<p><b>Overfitting: partly.</b> Overfitting means the model learns the training laps too specifically and does worse on new ones. In fold 0's training log, the training loss keeps falling (from 0.49 to 0.03) while the validation accuracy levels off at about 90% and dips at the end. Early stopping ends training there. So there is some overfitting, but the bigger reason is that a Transformer starts with no idea that neighbouring points belong together, while a CNN has that built in. The Transformer has to learn it from our data, with 4.5 times as many weights as the CNN. Removing the 25-lap cap gave it more data and raised it by 1.3 points, which fits a model that needs a lot of data.</p>
+
+<h2>B16. Did we ever train and test on the same track and pair, to see how close to 100% it gets? (slide 2)</h2>
+<p>We never report a random split of laps. Laps from the same race share the same fuel loads, tyres and traffic, so a model would recognise the race rather than the driver, and the score would be falsely high. We went straight to unseen circuits on purpose.</p>
+<p>The closest "upper limits" we do have:</p>
+<ul>
+<li>The same pair, which the model saw in training, tested at a circuit it didn't see: <b>95.7%</b> for the pairs in the new-pairing test, and <b>97.4%</b> for the 2025 pairs. These are the "best possible" numbers that the portability slide divides by.</li>
+<li>Same-lap pairs: the CNN gets <b>98.7%</b>.</li>
+<li>Many individual pairs are at 99% or above (the green dots near the top of slide 26).</li>
+</ul>
+<p>And slide 2's own lap: Montréal is a test circuit in fold 1, so the CNN that classifies it never trained there, and it still gets both laps right.</p>
+</div>
