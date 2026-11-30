@@ -370,7 +370,7 @@
 <section class="slide s-wide" data-part="3" data-draw="attention">
   <h1>The CNN looks where the drivers brake</h1>
   <div class="body"><div class="fig"></div>
-    <div class="att-box panel"><div class="k">Read as a sentence (E21)</div><div class="att-fact" style="margin-top:10px"></div></div></div>
+    <div class="att-box panel"><div class="k">A difference you can read straight off the braking-zone features:</div><div class="att-fact" style="margin-top:10px"></div></div></div>
   <aside class="notes"><p>Integrated gradients (E20) for the CNN on LEC vs SAI at Montréal 2023. Circles and bars: the share of the attribution in each braking zone.</p>
   <p>Across all pairs, counting each grid point once (T36): the zone windows cover 64.8% of the lap and get 94.4% of the attribution, 15.4 points more than the input's own deviation there (79.0%), on 99.9% of laps and at every circuit.</p>
   <p class="q">Q: Is the sentence significant? A: |t| > 3 over the race's laps; across all pairs, 27% of zone-feature cells pass |t| > 3.</p></aside>
@@ -496,16 +496,6 @@
   <aside class="notes"><p>Three lines, then questions. The backup slides follow: the four feedback slides, the questions slide (Q), 2026 within each season, the scorecard, the metrics and what didn't work.</p></aside>
 </section>
 
-<!-- feedback · try an RNN -->
-<section class="slide s-model" data-part="2" data-draw="rnn">
-  <h1>You asked for an RNN, and a bidirectional GRU ties our CNN without beating it</h1>
-  <div class="body"><div class="fig"></div><div class="side"></div></div>
-  <aside class="notes"><p>Feedback point 1. We built a bidirectional LSTM and GRU, tuned learning rate × hidden size on fold 0's validation circuits, ran 5 folds, and the GRU at 3 seeds.</p>
-  <p>Gradient clipping at 1.0 for the RNNs only (recurrent gradients can blow up); the rest of the recipe is the CNN's.</p>
-  <p class="q">Q: Why bidirectional? A: A braking point means more once you know the exit that follows; reading both ways gives every step both sides of the corner.</p>
-  <p class="q">Q: Why mean and max, not the last state? A: The last state forgets the start of a 256-step lap; it did worse on validation, so we kept it only as the first attempt.</p></aside>
-</section>
-
 <!-- feedback · the lap-time baseline -->
 <section class="slide s-pace" data-part="2" data-draw="pace" data-steps="1">
   <h1>Lap time alone scores <span class="v-c0f1"></span> in macro-F1, and it only works when one teammate is about a second faster</h1>
@@ -532,6 +522,16 @@
   <aside class="notes"><p>E30. The headline is like for like: wet against dry laps of the same pair-seasons (seed 0, E30 Q4). The dots pool every dry race and every wet race, so part of their gap is who happened to race in the wet. Fine-tuning on wet laps gets <span class="v-rainft"></span> on wet races.</p>
   <p>The condition is known before the lap (tyres and weather), so a router can send wet laps to a wet model. Training on wet laps alone fails: there are too few.</p>
   <p class="q">Q: Why not always use the pooled model? A: It's close; with three seeds the fine-tuned wet arm is level with or ahead of the dry arm on wet laps.</p></aside>
+</section>
+
+<!-- feedback · try an RNN -->
+<section class="slide s-model" data-part="2" data-draw="rnn">
+  <h1>You asked for an RNN, and a bidirectional GRU ties our CNN without beating it</h1>
+  <div class="body"><div class="fig"></div><div class="side"></div></div>
+  <aside class="notes"><p>Feedback point 1. We built a bidirectional LSTM and GRU, tuned learning rate × hidden size on fold 0's validation circuits, ran 5 folds, and the GRU at 3 seeds.</p>
+  <p>Gradient clipping at 1.0 for the RNNs only (recurrent gradients can blow up); the rest of the recipe is the CNN's.</p>
+  <p class="q">Q: Why bidirectional? A: A braking point means more once you know the exit that follows; reading both ways gives every step both sides of the corner.</p>
+  <p class="q">Q: Why mean and max, not the last state? A: The last state forgets the start of a 256-step lap; it did worse on validation, so we kept it only as the first attempt.</p></aside>
 </section>
 
 <!-- feedback · the right Transformer -->

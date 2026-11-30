@@ -811,9 +811,9 @@ DRAW.progress = (box, sl) => {
     ["N5", "Are matched tyres a shortcut?", `No · ${P1(R.tyres.m.v)} on matched tyres`, "controls"],
     ["N6", "Are the 2026 cars harder to read?", `Not yet · ${P1(S26.m1)} within 2026`, "seasons"]];
   const FB = [
-    ["Try an RNN: it suits sequences", "rnn", `LSTM and GRU built; the GRU gets ${P1(lad("Bidirectional GRU").v)}, level with the CNN`],
     ["Lap time: use F1, and show where it works", "pace", `macro-F1 ${P1(X.pace.c0_f1)}; it works only near a 1 s gap`],
     ["Weather: a classifier per condition, routed", "rain", `routing adds ${sgn(R.wet.routed.v)} points ${ciT(R.wet.routed)}`],
+    ["Try an RNN: it suits sequences", "rnn", `LSTM and GRU built; the GRU gets ${P1(lad("Bidirectional GRU").v)}, level with the CNN`],
     ["Use the right type of Transformer", "transformer", `a patch Transformer: ${P1(X.transformer.uncapped)} on every lap`]];
   const ids = rqList().map(q => q.id);
   const cards = [...Q.map(q => ({ id: q[0], q: q[1], mid: q[2], f: q[3], now: q[4], go: () => { rqSel = ids.indexOf(q[0]); jumpTo(slideOf("rq")); } })),

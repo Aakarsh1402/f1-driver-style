@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Final eval guide · slide by slide</title>
+<style>
+@font-face { font-family: Tit; src: url(../../../report/slides/fonts/titillium-400.woff2); font-weight: 400; }
+@font-face { font-family: Tit; src: url(../../../report/slides/fonts/titillium-600.woff2); font-weight: 600; }
+@font-face { font-family: Tit; src: url(../../../report/slides/fonts/titillium-700.woff2); font-weight: 700; }
+@font-face { font-family: Tit; src: url(../../../report/slides/fonts/titillium-900.woff2); font-weight: 900; }
+@page { size: A4; margin: 12mm 13mm 13mm; }
+:root { --red: #c80500; --ink: #16161a; --mut: #5c5c66; --line: #d9d9de; --tint: #f4f4f6; --green: #1f7a3a; --amber: #a86400; --blue: #1f5fbf; }
+* { box-sizing: border-box; }
+body { font: 9.3pt/1.42 "Noto Sans", sans-serif; color: var(--ink); margin: 0; background: #fff; }
+h1, h2, h3, h4 { font-family: Tit, "Noto Sans", sans-serif; margin: 0; line-height: 1.12; }
+h2 { font-size: 18pt; font-weight: 700; margin: 0 0 2mm; }
+h2 .n { color: var(--red); margin-right: 2.5mm; }
+h3 { font-size: 11.5pt; font-weight: 700; margin: 3mm 0 1.2mm; border-bottom: 1.2px solid var(--red); padding-bottom: .6mm; break-after: avoid; }
+.part { break-before: page; }
+p { margin: 0 0 1.5mm; }
+ul { margin: 0 0 1.5mm; padding-left: 4.4mm; }
+li { margin: 0 0 .6mm; }
+li::marker { color: var(--red); }
+b { font-weight: 700; }
+.m { font-family: "DejaVu Sans Mono", monospace; font-size: 8.1pt; }
+table { border-collapse: collapse; width: 100%; margin: 1mm 0 2.2mm; font-size: 8.3pt; line-height: 1.32; break-inside: avoid; }
+th { text-align: left; font-weight: 700; background: var(--ink); color: #fff; padding: 1mm 1.6mm; font-family: Tit, sans-serif; font-size: 8.8pt; }
+td { padding: .85mm 1.6mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:nth-child(even) td { background: var(--tint); }
+td.r, th.r { text-align: right; white-space: nowrap; }
+.cover { border-bottom: 3px solid var(--red); padding-bottom: 3mm; margin-bottom: 3mm; }
+.cover .k { font: 700 8pt Tit, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--red); }
+.cover h1 { font-size: 24pt; font-weight: 900; text-transform: uppercase; margin: .6mm 0 .8mm; }
+.cover h1 span { color: var(--red); }
+.cover .w { color: var(--mut); font-size: 8.6pt; margin-top: 1mm; }
+.box { border: 1px solid var(--line); border-left: 3px solid var(--red); background: var(--tint); padding: 2mm 3mm; margin: 1.5mm 0 2.5mm; break-inside: avoid; }
+.box.y { border-left-color: #d79a00; background: #fff8e6; }
+.box h4 { margin: 0 0 1mm; font: 700 10pt Tit, sans-serif; }
+.who { display: inline-block; font: 700 7.6pt Tit, sans-serif; letter-spacing: .05em; text-transform: uppercase; padding: .2mm 1.6mm; border: 1px solid; border-radius: 2px; margin-left: 1.5mm; vertical-align: 1px; }
+.A { color: var(--blue); } .N { color: var(--amber); } .T { color: var(--green); } .new { color: var(--red); } .rec { color: var(--mut); }
+/* one slide */
+.sl { border-top: 2px solid var(--ink); padding-top: 1.6mm; margin: 3.2mm 0 1mm; break-inside: avoid-page; }
+.sl h4 { font-size: 12pt; font-weight: 700; }
+.sl h4 .no { color: var(--red); margin-right: 2mm; }
+.sl .tt { font: 400 9pt/1.3 Tit, sans-serif; color: var(--mut); margin: .6mm 0 1.4mm; }
+.sl .g { display: grid; grid-template-columns: 1fr 1fr; gap: 1mm 5mm; }
+.sl .lab { font: 700 8pt Tit, sans-serif; text-transform: uppercase; letter-spacing: .08em; color: var(--red); margin: 1mm 0 .4mm; }
+.say { border-left: 2px solid var(--ink); padding: .4mm 0 .4mm 2.4mm; font-style: italic; margin: 0 0 1.5mm; }
+.qa p { margin: 0 0 1.1mm; } .qa p b:first-child { color: var(--ink); }
+.cut { font-size: 8.2pt; color: var(--mut); margin-top: .8mm; }
+.small { font-size: 8pt; color: var(--mut); }
+.mem { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.6mm; margin: 1.5mm 0 2.5mm; }
+.mem div { border: 1px solid var(--line); padding: 1.3mm 2mm; break-inside: avoid; }
+.mem div b { display: block; font: 900 13pt/1.05 Tit, sans-serif; color: var(--red); }
+.mem div span { font-size: 7.7pt; line-height: 1.25; display: block; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="k">SMAI final evaluation · Tue 1 Dec 2026, 18:30 · Aakarsh and Neel</div>
+  <h1>Who's <span>driving?</span> The slide-by-slide guide</h1>
+  <div>The deck as it stands after the 1 Dec restructure (25 main slides, 4 feedback slides reached by clicking, 5 backups). For each slide: what it shows, what to say, what you need to know, and the questions it invites.</div>
+  <div class="w">Every number is from <span class="m">report/slides/data.js</span>, which <span class="m">scripts/83_deck_data.py</span> writes from <span class="m">results/summary.csv</span> and <span class="m">results/tables/</span>. Open the deck beside this guide: <span class="m">report/slides/deck.html</span> in Chrome. Keys: → next, ← back, N notes, O overview, Q the questions slide, B back after a click-through, C colours, F full screen.</div>
+</div>
+
+<h2><span class="n">1</span>Today's plan</h2>
+<table>
+<tr><th style="width:17%">When</th><th style="width:38%">Neel</th><th>Aakarsh</th></tr>
+<tr><td><b>Now – 10:00</b></td><td><b>1.5–2 h alone: the model slides.</b> Section 3's slides 28 (RNN), 29 (Transformer), 17 (CNN), 16 (ladder), 20 (trade-off), 21 (design choices). Say each one out loud once.</td><td>Sleep.</td></tr>
+<tr><td><b>10:00 – 12:30</b></td><td><b>2.5 h alone.</b> Slides 9–12 (is it the driver?), 13–15 (how far it carries), 18–19 (laps, learning curves). Then say all of 28, 29 and 9–21 out loud once, timed. Target: 11 minutes.</td><td><b>2.5 h alone.</b> Section 2 (your doubts, 30 min). Slides 1–8 (45 min: you know 1–7 already). Slides 26–27, the lap-time and weather feedback (30 min). Slides 22–25 (30 min). Say yours out loud once, timed. Target: 8 minutes.</td></tr>
+<tr><td><b>12:30 – 13:15</b></td><td colspan="2"><b>Together: a first run-through, untimed.</b> Each presents his own slides. The listener stops the speaker at anything he couldn't answer a question on, and writes it down.</td></tr>
+<tr><td><b>13:15 – 15:30</b></td><td colspan="2"><b>Together: the common slides</b> (section 1's list, marked <span class="who T">both</span> in section 3). For each: one explains it, the other asks its questions from this guide, then swap. About 10 minutes each.</td></tr>
+<tr><td><b>15:30 – 16:30</b></td><td colspan="2"><b>Together: cross-questions and cuts.</b> Each asks the other 10 questions from section 4 and the other's slides. Any slide neither of you can defend: cut it (move it after the close). Decide by 16:30.</td></tr>
+<tr><td><b>16:30 – 17:45</b></td><td colspan="2"><b>Rehearse.</b> Two full timed run-throughs on the final deck (target 17–18 min). Practise both handovers. Fix only real mistakes; freeze the deck at 17:30 and rebuild the PDF.</td></tr>
+<tr><td><b>17:45 – 18:15</b></td><td colspan="2">Eat, pack: laptop and charger, HDMI adapter, the PDF on a USB stick and both laptops. Open the deck offline once. Be in the room by 18:15.</td></tr>
+</table>
+
+<h3>Who presents what, and in what order</h3>
+<table>
+<tr><th style="width:12%">Slides</th><th style="width:44%">What</th><th style="width:10%">Who</th><th class="r">Time</th></tr>
+<tr><td>1–7</td><td>Title, the duel, then "where we left off": headline, the car trap, the pipeline, how we score, circuit folds</td><td><span class="who A">Aakarsh</span></td><td class="r">3:05</td></tr>
+<tr><td>8, 26, 27</td><td>The progress slide (mid-eval status → now). Click lap time (26), come back, click weather (27), come back</td><td><span class="who A">Aakarsh</span></td><td class="r">2:30</td></tr>
+<tr><td>28, 29</td><td><b>Handover 1.</b> From slide 8, click the RNN (28), come back, click the Transformer (29), come back, then → to slide 9</td><td><span class="who N">Neel</span></td><td class="r">1:40</td></tr>
+<tr><td>9–21</td><td>Is it the driver? How far it carries. Which model, and why (ladder, CNN, laps, curves, trade-off, design choices)</td><td><span class="who N">Neel</span></td><td class="r">9:30</td></tr>
+<tr><td>22–25</td><td><b>Handover 2.</b> What else we ran, limits, next steps and our ask, close</td><td><span class="who A">Aakarsh</span></td><td class="r">2:10</td></tr>
+<tr><td></td><td><b>Total</b></td><td></td><td class="r"><b>≈ 18:55</b></td></tr>
+</table>
+<div class="box y"><h4>If you're over time, cut in this order</h4>14 (new teammate vs new team), 19 (learning curves), 18 (laps to identify), 22 (what else we ran), 15 (first-time pairings). Each saves about 40 s. To cut a slide, tell me or move its <span class="m">&lt;section&gt;</span> after the close; the deck renumbers itself. <b>Never cut:</b> 2, 3, 8 and the four feedback slides, 9, 11, 12, 16, 17, 20, 21, 23, 25.</div>
+
+<h3>The common slides: both of you must know these properly</h3>
+<p>The four feedback slides (26–29), because they answer the professor's own points. Then 8 (progress), 9 (controls), 11 (seat placebo), 12 (braking zones), 16 (ladder), 17 (CNN), 20 (trade-off), 21 (design choices), 23 (limits). These are where the questions will come, and either of you may have to answer when the other freezes.</p>
+<p><b>Rescue lines.</b> To step in: "To add one thing to that…". To hand over: "Neel ran that part; Neel?" (or the reverse). To buy a second: "Good question. The short answer is…", then the one-line answer from this guide.</p>
+
+<!-- ============ DOUBTS ============ -->
+<h2 class="part"><span class="n">2</span>Your doubts, answered</h2>
+<p class="small">Aakarsh's two lists, in his order. The slide where each one comes up is in brackets.</p>
+
+<h3>Why did we drop DRS? (slides 5, 21)</h3>
+<ul><li><b>DRS</b> (drag reduction system) is a flap in the rear wing that opens on certain straights to cut drag. In a race a driver may open it only when within 1 s of the car ahead at a detection point.</li>
+<li>So "DRS open" means "was close behind another car". That's <b>traffic</b>, not driving style. A model could use it as a shortcut (e.g. the slower teammate spends more laps behind someone). We dropped the channel, leaving 5: speed, throttle, brake, gear, RPM.</li></ul>
+
+<h3>1. Balanced accuracy (slides 3, 6)</h3>
+<ul><li>For one pair-season: the share of A's laps called A, and the share of B's laps called B, averaged. <span class="m">½ (recall_A + recall_B)</span>.</li>
+<li>Why: if A has 600 test laps and B 400, a model that always says "A" gets 60% plain accuracy but 50% balanced. With balancing, chance is always 50%.</li>
+<li>Then we average over pair-seasons (each pair-season counts once). 86 pair-seasons are scored (95 exist; 86 have at least 20 test laps per driver).</li>
+<li><b>Same-lap pair accuracy</b> is the other score: the share of same-lap pairs (LEC's lap 51 and SAI's lap 51) where the model scores the right one higher.</li></ul>
+
+<h3>2. The lap-time doubt from the mid-eval (slide 26)</h3>
+<ul><li>What we think the TA meant: "if teammates differ in pace, why does lap time only get 52%? Show it with an F1 score, and show where it does work."</li>
+<li><b>Why it fails:</b> within one race a driver's own clean lap times have a spread (median SD) of <b>0.89 s</b>, from fuel burn, tyre wear and traffic. Half the teammate gaps are only <b>0.06–0.28 s</b> a lap. One lap's time can't tell you who's faster.</li>
+<li><b>Where it works:</b> only with a big gap. TSU–VER 2025, 1.01 s apart: 66.0% single lap, 91.5% on same-lap pairs. VER–HAD 2026, 0.83 s apart: 65.3%.</li>
+<li><b>F1:</b> macro-F1 is 50.1% against 52.0% balanced accuracy, because the lap-time model leans towards one driver. For every telemetry model the two agree to the third decimal.</li>
+<li>Stronger pace baselines barely help: lap time + top and mean speed 54.0%; lap time corrected for fuel and tyres 53.8%.</li></ul>
+
+<h3>3. "One model for a pair" vs "same-lap pair" (slides 6, 21)</h3>
+<p>These are two different things.</p>
+<ul><li><b>The model.</b> The classical models C1 are one classifier per pair-season. The global logistic regression (C2) and every deep model are <b>one shared model for all pairs</b>: one weight row per driver; for a lap from LEC and SAI's team-session, a softmax over just LEC and SAI. The score s = (w_LEC − w_SAI) · z.</li>
+<li><b>The scoring.</b> "Single lap" and "same-lap pair" are two ways to read the same model's scores. A same-lap pair compares s for LEC's lap 51 with s for SAI's lap 51. It isn't a different model.</li></ul>
+
+<h3>4. Weather (slide 27)</h3>
+<ul><li><b>Wet label from the tyres:</b> a lap on intermediates or wets is wet. The tyre is known before the lap, so a router can use it. The weather feed's rain flag misses wet tracks after the rain stops.</li>
+<li><b>"Wet-clean" laps:</b> the 107% rule is measured against the best lap on the same tyre class. In a drying race the best lap is on slicks, so the normal rule would drop nearly every wet lap.</li>
+<li><b>Five models:</b> logistic regression; CNN on dry laps; CNN on all laps (pooled); CNN trained dry, then fine-tuned on wet; CNN on wet laps only. The router sends each lap to the dry or the wet model by its tyre.</li>
+<li><b>Results:</b> routing against one pooled model: <b>+0.5 points [−0.4, +1.3]</b>, nothing. Like for like, wet against dry laps on the same 58 pair-seasons: <b>−1.0 points [−3.3, +0.9]</b>, so rain doesn't change how far apart teammates are. Wet laps only: 78.7% (too few wet laps). Fine-tuned on wet: 91.5% on wet races, against 89.7% for the dry model. Splitting dry laps by track temperature (E31): +0.000.</li>
+<li><b>Case study, Turkey 2021:</b> VER beat PER on 67% of their wet laps, and all of his gain came in the braking zones.</li></ul>
+
+<h3>5. InceptionTime</h3>
+<p>Gone from every slide (ladder, trade-off, questions, scorecard). If someone asks anyway: "an InceptionTime-style CNN with filters of three widths. It got 91.5%, below the plain CNN, and was slower, so we left it out of the talk."</p>
+
+<h3>6. AdamW (slides 17, 21)</h3>
+<ul><li><b>Adam</b> gives every weight its own step size, from running averages of its gradients and squared gradients, so it needs little tuning. <b>AdamW</b> adds <b>decoupled weight decay</b>: each step shrinks the weights directly, instead of adding an L2 term to the loss (which Adam's per-weight scaling would distort).</li>
+<li><b>Our recipe:</b> learning rate 0.002 for the CNN (chosen from 0.001 and 0.002 × width 32 and 64 on fold 0's validation circuits); weight decay 0.01; batches of 256; at most 15 epochs; early stopping when validation accuracy hasn't improved for 2 epochs.</li>
+<li>Transformer: learning rate 5e-4 with a warm-up over the first epoch (Transformers are unstable early), dropout 0.1. RNNs: 0.002 with gradient clipping at 1.0 (recurrent gradients can blow up).</li>
+<li><b>Why:</b> it's the standard default for deep nets. Weight decay plus early stopping on unseen validation circuits are our regularisers, and stopping on unseen circuits targets exactly what we test.</li></ul>
+
+<h3>7. What is DTW, and why "only as a probe"? (slides 21, 22)</h3>
+<ul><li><b>Dynamic time warping</b> aligns two sequences by stretching and squeezing one of them (here, along the distance) to match the other, then measures the distance. "1-nearest-neighbour with DTW" is a classic strong baseline for time series.</li>
+<li>We used it to test one idea: does letting corners shift help? Nearest neighbour on speed: <b>61.2%</b> with no warping, <b>56.1%</b> with up to ±250 m of warping. Warping erases <b>where</b> a driver brakes, which is exactly the signal. So DTW stayed a probe, not a model, and we dropped the warping augmentations the proposal planned.</li></ul>
+
+<h3>9. The pace baseline (slides 3, 9, 26)</h3>
+<ul><li><b>C0</b> = logistic regression on the lap's time alone (centred per session): 52.0%. It is the floor every model must beat.</li>
+<li>Two stronger versions: pace3 (lap time + top speed + mean speed) 54.0%; pace_adj (lap time corrected for fuel and tyres by a per-session regression on time in session, tyre age and compound) 53.8%.</li>
+<li>And the other direction: adding pace to the CNN gives 93.7% against 93.2%. So pace isn't what the CNN uses.</li></ul>
+
+<h3>Guide doubt 1. Where do 107% and 103% come from? (slide 5)</h3>
+<ul><li>From F1's own <b>107% rule</b>: in qualifying, a car slower than 107% of the fastest Q1 time may not start the race without the stewards' permission. It's the sport's own line for "not a representative lap".</li>
+<li>We borrowed it: a race or sprint lap slower than 107% of the session's best is dropped (safety car, a problem, a cool-down). In qualifying, laps come in push and cool-down pairs, and an aborted push lap is only a few % off, so we use a tighter <b>103%</b>.</li>
+<li>Both were fixed in the plan before any result (PLAN §3.3), never tuned. Wet laps get their own 107% against the best lap on the same tyre class.</li></ul>
+
+<h3>Guide doubt 2. Did we try one model for a pair across all their seasons together?</h3>
+<ul><li>The shared models already do: a driver has <b>one weight row across every season</b>, and the CNN trains on all seasons at once. So LEC's row learns from all his seasons.</li>
+<li>Averaging over pair-seasons is only how we <b>report</b>: each pair-season gets one balanced accuracy, then we take the mean, so pairs with many laps don't dominate. (The old guide said "each pair counts once"; strictly, each pair-season does.)</li>
+<li>The classical per-pair models are per pair-season on purpose: the car changes every season. Carrying a pair's classifier to the next season is a test in Part 3 (slide 13): it keeps 87% of its margin.</li></ul>
+
+<h3>Guide doubt 3. "46.4% of mistakes go to the teammate": isn't that still low? (slide 4)</h3>
+<ul><li>Do the arithmetic. The all-driver CNN is right 87.4% of the time, so 12.6% of laps are mistakes. 46.4% of those name the teammate: 5.8% of all laps. The other 6.8% is spread over about 20 other drivers, 0.34% each. <b>The teammate is about 17× more likely than any other single driver</b>, and 9.6× the chance share (4.85%).</li>
+<li><b>Why not 90%?</b> Most of the other mistakes go to cars that share parts with the driver's car. In the 2024 matrix on slide 4: the Haas drivers' errors go to Sauber's BOT (both Ferrari engines); STR's go to HAM and RUS (Aston Martin uses Mercedes engines); PER's go to VER and to the RB drivers (Red Bull's sister team, same engine). So the errors are still "the car", just a similar car.</li>
+<li>And a CNN asked for the <b>team</b> instead of the driver gets it 94.6% of the time (chance 10%). The car is the loudest signal, which is why we compare teammates.</li></ul>
+
+<h3>Guide doubt 4. The 12 hand-built features, and how important each is (slide 5)</h3>
+<table><tr><th>Feature</th><th>What it measures</th><th>Feature</th><th>What it measures</th></tr>
+<tr><td>full_thr</td><td>share of the lap at full throttle</td><td>thr_jerk</td><td>how abruptly the throttle moves</td></tr>
+<tr><td>partial_thr</td><td>share at partial throttle</td><td>upshift_rpm</td><td>RPM at upshifts</td></tr>
+<tr><td>coast</td><td>share with neither pedal</td><td>downshift_rpm</td><td>RPM at downshifts</td></tr>
+<tr><td>brake_frac</td><td>share of the lap braking</td><td>decel_mean</td><td>mean deceleration under braking</td></tr>
+<tr><td>brake_events_km</td><td>brake applications per km</td><td>brake_to_thr_s</td><td>time from releasing the brake to throttle</td></tr>
+<tr><td>thr_mean</td><td>mean throttle</td><td>min_gear_mean</td><td>lowest gear used, averaged over corners</td></tr></table>
+<ul><li><b>We didn't do per-feature selection.</b> The 12 were fixed in the plan, so no test result chose them. Don't claim a ranking we haven't measured.</li>
+<li>What we can say from group tests (slide 9, logistic regression): <b>throttle, brake and speed features only: 78.7%</b>; <b>gear and RPM features only: 78.9%</b>; all 12: 87.2%. So the three gear and RPM features carry about as much as the rest put together. Adding the 10 per-corner features: 88.4%. Session centring: 81.6% → 87.2%.</li></ul>
+
+<h3>Guide doubt 5. Why a 1D CNN, why is it so good, and accuracy against training time (slides 17, 20)</h3>
+<ul><li><b>Why we chose it:</b> a lap on the distance grid is a 1D signal, like audio or an ECG, where a 1D CNN is the standard first model. Style looked local in our first checks (braking points, throttle pick-up), and a CNN is built to find local patterns anywhere.</li>
+<li><b>Why it's good here:</b> one output sees 69 of 1024 points, about 290 m: one corner's braking, turn-in and exit. The same filter reads every corner, so a habit learned at one corner counts everywhere, including at unseen circuits. Averaging over the lap means corners needn't line up.</li>
+<li><b>Numbers:</b> 93.2% (3 seeds), 140,064 weights, 48 min to train all five folds, 0.19 ms a lap. The GRU is +0.8 points (inside the noise) for 87 min and 0.38 ms; the Transformer 91.2% for 3.8 h with 634,624 weights. Full table: slide 20.</li></ul>
+
+<h3>Guide doubt 6. Was the Transformer bad because it overfit? What type was it? (slide 29)</h3>
+<ul><li><b>Type:</b> an encoder-only <b>patch Transformer</b> (the PatchTST/ViT design): 64 patches of 16 points, linear to 128 numbers plus a learned position, 3 layers of 4-head attention, average over patches, then the same teammate head as every model. Know this cold.</li>
+<li><b>Overfitting: partly.</b> In fold 0's training log the training loss keeps falling (0.49 → 0.03) while validation accuracy flattens at about 0.90 and dips at the end; early stopping ends it. But the bigger reason is that it has no built-in sense of "nearby" and must learn locality from our data, with 4.5× the CNN's weights. Removing the 25-lap cap added 1.3 points: more data helps it, which fits a data-hungry model.</li></ul>
+
+<h3>Guide doubt 7. Did we ever train and test on the same track and pair, to see how close to 100% it gets? (slide 2)</h3>
+<ul><li>We never report a random split of laps, because laps from one race share fuel, tyres and traffic, so it leaks. We went straight to unseen circuits by design.</li>
+<li>The closest "upper bounds" we do have: the same pair, seen in training, at an unseen circuit: <b>95.7%</b> (the pairs of the new-pairing test) and <b>97.4%</b> (the 2025 pairs, before the 2026 test). On same-lap pairs the CNN gets <b>98.7%</b>. Many single pairs are at 99%+ (the green dots on slide 26).</li>
+<li>Slide 2's lap itself: Montréal is a test circuit of fold 1, so the CNN never trained there, and it gets both laps right.</li></ul>
+
+<!-- ============ SLIDE BY SLIDE ============ -->
+<h2 class="part"><span class="n">3</span>Slide by slide</h2>
+<p class="small">Tags: <span class="who A">Aakarsh</span> <span class="who N">Neel</span> = who presents and studies it alone; <span class="who T">both</span> = a common slide. <span class="who rec">recap</span> = shown at the mid-eval; <span class="who new">new</span> = since the mid-eval. Times are speaking targets.</p>
+
+<div class="sl"><h4><span class="no">1</span>Title · Who's driving?<span class="who A">Aakarsh</span><span class="who rec">recap</span></h4>
+<div class="tt">10 s. Start lights: five columns half a second apart, then a short random hold, then lights out and the title.</div>
+<div class="say">"Wait for lights out. We're Aakarsh and Neel. Our question: can one lap of F1 telemetry tell two teammates apart?"</div></div>
+
+<div class="sl"><h4><span class="no">2</span>Same car, same lap, 0.003 s apart<span class="who A">Aakarsh</span><span class="who rec">recap</span></h4>
+<div class="tt">40 s. Two builds. LEC and SAI, Ferrari, Montréal 2023, lap 51. Speed, throttle and brake on top of each other; dots replay both laps.</div>
+<div class="g"><div><div class="lab">Say</div><div class="say">"Same car, same lap, three thousandths apart. One is Leclerc: which one?" Click: "LEC is blue, SAI is orange; the yellow band is where their speeds differ most." Click: "A CNN that never trained at Montréal gets both right. The lap times can't separate them; the way the lap is driven can."</div></div>
+<div class="qa"><div class="lab">Questions</div><p><b>Cherry-picked?</b> Picked because the two times are 3 ms apart, not for its score. The numbers that matter are averages over every scored lap.</p><p><b>Same track, same pair: how close to 100%?</b> See doubt 7.</p></div></div></div>
+
+<div class="sl"><h4><span class="no">3</span>At the mid-eval, one lap already named the right teammate 93.2% of the time<span class="who A">Aakarsh</span><span class="who rec">recap</span></h4>
+<div class="tt">35 s. Three bars race: lap time only 52.0%, logistic regression on 12 features 87.2%, the 1D CNN 93.2%. 126,343 race laps, 86 pair-seasons, unseen circuits.</div>
+<div class="g"><div><div class="lab">Say</div><div class="say">"Where we left off: lap time is a coin flip, 12 hand-built numbers get 87%, the full traces 93%. Today is what we did after this."</div></div>
+<div class="qa"><div class="lab">Questions</div><p><b>What is balanced accuracy?</b> Doubt 1.</p><p><b>Why 86 and not 95?</b> 95 pair-seasons exist; 86 have at least 20 test laps per driver.</p></div></div></div>
+
+<div class="sl"><h4><span class="no">4</span>Ask a model to name the driver, and it mostly names the car<span class="who A">Aakarsh</span><span class="who rec">recap</span></h4>
+<div class="tt">35 s. One build. 2024, a CNN choosing among 22 drivers: 87% right, 48% of its mistakes pick the teammate (chance 4.3%).</div>
+<div class="g"><div><div class="lab">Say</div><div class="say">"Impressive? Look where the mistakes go: inside the team blocks. The car is the strongest signal. So every test from here is teammate against teammate."</div>
+<div class="lab">Know</div><ul><li>Over all seasons: 87.4% top-1, 46.4% of errors to the teammate, chance 4.85%.</li><li>A CNN asked for the team: 94.6% (chance 10%).</li></ul></div>
+<div class="qa"><div class="lab">Questions</div><p><b>Why not 90% of errors on the teammate?</b> Doubt 3 (similar cars: shared engines).</p><p><b>Why not just do N-way?</b> It rewards recognising the car. Only teammate against teammate forces the model to use the driver.</p></div></div></div>
+
+<div class="sl"><h4><span class="no">5</span>Every lap becomes the same shape: five traces at 1024 points along the distance<span class="who A">Aakarsh</span><span class="who rec">recap</span></h4>
+<div class="tt">35 s. 367 sessions (2018–2025, FastF1), 181,865 laps with telemetry, 151,100 clean laps, 95 pair-seasons. The track unrolls into five traces; the 12 features are listed underneath.</div>
+<div class="g"><div><div class="lab">Know</div><ul><li><b>Clean lap:</b> no pit in or out, green flag, not lap 1, not deleted, within 107% (races, sprints) or 103% (qualifying) of the session's best. Training uses the looser "relaxed" laps; testing only clean ones.</li><li><b>On distance:</b> point k is the same place on track in every lap.</li><li><b>Session centring:</b> subtract the session's average lap; it removes the circuit and the day, uses no labels.</li><li>Deep models get 10 channels: the 5 traces standardised, and the 5 centred.</li></ul></div>
+<div class="qa"><div class="lab">Questions</div><p><b>Why distance, not time?</b> At the same moment the two drivers are at different places; on distance, they're compared at the same place.</p><p><b>Why 1024?</b> 200 points (the proposal) is coarser than the data in slow corners: CNN 86.6% at 200, 93.2% at 1024.</p><p><b>Why 107%?</b> Guide doubt 1. <b>Why no DRS?</b> First doubt.</p></div></div></div>
+
+<div class="sl"><h4><span class="no">6</span>Two ways to score: a lap on its own, or against the teammate's same lap<span class="who A">Aakarsh</span><span class="who rec">recap</span></h4>
+<div class="tt">35 s. Two builds. Each lap gets one number s; its sign names the driver (single lap). Same-lap pair: s(LEC's lap) > s(SAI's lap).</div>
+<div class="g"><div><div class="say">"Single lap is the headline. The same-lap pair compares two laps in identical conditions, a two-way choice, so it scores higher: 98.8% against 94.7% for our best model."</div></div>
+<div class="qa"><p><b>Is the pair score cheating?</b> No: it never sees a label, it compares two laps run under the same conditions, as an engineer would.</p><p><b>In qualifying?</b> The "same lap" is each driver's k-th clean push lap.</p></div></div></div>
+
+<div class="sl"><h4><span class="no">7</span>Every number is measured on circuits the model has never seen<span class="who A">Aakarsh</span><span class="who rec">recap</span></h4>
+<div class="tt">30 s. Five folds by circuit, animated: red = test circuits of this fold; 3 others choose settings (validation); the rest train. Each circuit is tested once.</div>
+<div class="qa"><p><b>Why not a random split?</b> Laps of one race share fuel, tyres and traffic, so a random split leaks.</p><p><b>Why not split by season?</b> We do, in Part 3 (slide 13). Within a season, circuits are the hardest fair split.</p></div></div>
+
+<div class="sl"><h4><span class="no">8</span>At the mid-eval one of nine questions was answered → now all nine are, six were added<span class="who A">Aakarsh</span><span class="who T">both</span><span class="who new">new</span></h4>
+<div class="tt">60 s, then the click-throughs. Build 0 is the mid-eval status slide, word for word: Q1 done; Q2, Q5, Q7 half done; Q4 a first look; Q3, Q6, Q8, Q9 not started. Click: every bar fills, each card shows its answer, and N1–N6 appear. Right: the four feedback points; click one to open its slide, then → or B returns here.</div>
+<div class="g"><div><div class="lab">Say</div><div class="say">"This is what we showed you on 4 November: one question done, four not started. [click] Now all nine are answered, we added six that a careful examiner would ask, and each of your four points has a slide." Then click lap time, weather; hand to Neel for the RNN and the Transformer.</div>
+<div class="lab">The answers, one line each</div><ul><li>Q1 yes, 93.2% · Q2 yes, 87.1% on later seasons · Q3 partly, 75.0% on new pairings · Q4 braking zones, 94% of attention · Q5 deep, the CNN is best value · Q6 a little, −2.6 points within a season · Q7 no · Q8 no, and the risk index failed · Q9 no change, −1.0 points.</li>
+<li>N1 seat placebo · N2 sensor quirks · N3 gear choice · N4 laps needed · N5 matched tyres · N6 the 2026 cars.</li></ul></div>
+<div class="qa"><div class="lab">Questions</div><p><b>Where did the six new questions come from?</b> A review on 15 Nov of what an examiner would ask after "93%": each one closes a way the result could be something other than the driver (seat, sensors, gears, tyres), or measures how much data it needs.</p><p><b>Clicking a question card</b> jumps to its evidence (Q1–Q9 open the questions slide at that question). Use it only if asked.</p></div></div></div>
+
+<div class="sl"><h4><span class="no">26</span>Lap time alone scores 50.1% in macro-F1, and only works when one teammate is about a second faster<span class="who A">Aakarsh</span><span class="who T">both</span><span class="who new">new</span></h4>
+<div class="tt">45 s (clicked from slide 8). One build. Grey dots: lap time per pair-season against the pair's pace gap. Click: the CNN on the same pairs jumps to the top.</div>
+<div class="g"><div><div class="say">"You asked us to make sense of the 52%. A driver's own laps spread by 0.89 s in a race; half the teammate gaps are 0.06 to 0.28 s. So lap time only works with a big gap, like Tsunoda and Verstappen in 2025. [click] The telemetry doesn't need a gap."</div></div>
+<div class="qa"><p>Everything is in doubts 2 and 9. Macro-F1 50.1% vs balanced 52.0%: it leans towards one driver.</p><p><b>Did you correct lap time for fuel and tyres?</b> Yes: 53.8%.</p></div></div></div>
+
+<div class="sl"><h4><span class="no">27</span>Sending each lap to a wet or a dry model added +0.5 points, which is nothing<span class="who A">Aakarsh</span><span class="who T">both</span><span class="who new">new</span></h4>
+<div class="tt">45 s. Each model's dry races (ring) and wet races (dot): LR 87.1 → 83.8; CNN dry-trained 93.0 → 89.7; pooled 93.0 → 90.8; fine-tuned on wet 91.5; wet laps only 78.7.</div>
+<div class="g"><div><div class="say">"You asked for a classifier per condition, routed. The condition comes from the tyres, known before the lap. Routing against one pooled model: +0.5 points, inside the noise. And rain doesn't change how far apart teammates are: −1.0 points like for like."</div></div>
+<div class="qa"><p>Doubt 4 has the rest.</p><p><b>Why does the dry model drop 3 points on wet races, if rain changes nothing?</b> The dots compare all dry races with all wet ones, which are different pairs. Like for like (same pairs) the gap is −1.0 [−3.3, +0.9].</p></div></div></div>
+
+<div class="sl"><h4><span class="no">28</span>You asked for an RNN, and a bidirectional GRU ties our CNN without beating it<span class="who N">Neel</span><span class="who T">both</span><span class="who new">new</span></h4>
+<div class="tt">50 s. Dots: CNN 93.2 (3 seeds), GRU 94.0 (3 seeds), LSTM over all 1024 points 93.9, LSTM with the stem 93.5. The architecture strip. Right: +0.8 points GRU − CNN [−0.3, +1.9].</div>
+<div class="g"><div><div class="lab">Say</div><div class="say">"We built both kinds of RNN: an LSTM and a GRU, read both ways. The GRU gets 94.0%, the CNN 93.2%; the paired difference is +0.8 points with zero inside the interval, so they're level. Both LSTMs are level too."</div>
+<div class="lab">Know</div><ul><li><b>LSTM:</b> a memory cell with three gates (input, forget, output). <b>GRU:</b> two gates (update, reset), no separate cell, so fewer weights (59,808 vs 72,352).</li><li><b>Stem:</b> a stride-4 convolution makes 256 steps of about 20 m. Without it the LSTM took 4.9 h to train, with it 66 min, same accuracy.</li><li><b>Pooling:</b> mean and max of the outputs over the lap. Last-state pooling (the textbook way) did worse on validation; the last state forgets the start of the lap.</li><li>Tuned learning rate × hidden size on fold 0's validation circuits; gradient clipping at 1.0; 5 folds; the GRU at 3 seeds.</li><li>Cost: GRU 87 min, 0.38 ms a lap; CNN 48 min, 0.19 ms.</li></ul></div>
+<div class="qa"><div class="lab">Questions</div><p><b>Why does it tie, here?</b> The stem is itself a small convolution, so it already finds the corner-sized patterns the CNN uses. Reading them in order adds little, because style repeats corner by corner rather than building up over a lap.</p><p><b>Why bidirectional?</b> A braking point means more once you know the exit after it; reading both ways gives each step both sides of the corner.</p><p><b>Was an RNN a good fit?</b> Yes, it reaches the top tier; it just costs twice as much to train and run as the CNN.</p><p><b>Why is the GRU "tier 1" and the CNN "tier 2" if they're level?</b> Tiers chain from the best model (the triplet embedding). The GRU is level with the triplet; the CNN is clearly below the triplet. GRU vs CNN directly: level.</p></div></div></div>
+
+<div class="sl"><h4><span class="no">29</span>Our Transformer is a patch Transformer, and even with every lap it stays below the CNN<span class="who N">Neel</span><span class="who T">both</span><span class="who new">new</span></h4>
+<div class="tt">50 s. The architecture strip; dots: CNN 93.2, Transformer on every lap 91.2, capped at 25 laps a session 89.9.</div>
+<div class="g"><div><div class="lab">Say</div><div class="say">"Ours is an encoder-only patch Transformer, the design used for time series and images. Each 16-point patch, about 70 m, is a token. At the mid-eval we capped it at 25 laps per session; with every lap it rises to 91.2%, still below the CNN."</div>
+<div class="lab">Know</div><ul><li>64 patches → linear to 128 + learned position → 3 layers, 4 heads → average → 64 numbers → teammate head. Dropout 0.1, learning rate 5e-4, warm-up in epoch 1.</li><li><b>Why patches:</b> attention compares every token with every other. 1024 points = 1,048,576 pairs per layer; 64 patches = 4,096.</li><li>634,624 weights (CNN 140,064). 3.8 h to train (CNN 48 min).</li></ul></div>
+<div class="qa"><div class="lab">Questions</div><p><b>Why is it worse here?</b> No built-in sense of "nearby" (a CNN has it), so it must learn locality from the laps; 4.5× the weights; data-hungry (uncapping helped).</p><p><b>Overfitting?</b> Partly: training loss keeps falling while validation flattens; early stopping ends it.</p><p><b>"The right type"?</b> We asked the TA which type was meant and have no answer, so we didn't build a second one. If the professor names one: "we'd try that; our guess is it would still lack the CNN's locality".</p></div></div></div>
+
+<div class="sl"><h4><span class="no">9</span>Take away pace, traffic, tyres, gears or the race itself: teammates stay far above chance<span class="who N">Neel</span><span class="who T">both</span><span class="who new">partly new</span></h4>
+<div class="tt">50 s. Logistic regression / CNN: all 87.2 / 93.2 · pedals only 78.7 / 85.1 · gears and RPM only 78.9 / 92.3 · no centring 81.6 / 87.9 · clean air 87.0 / 93.1 · same tyres 87.1 / 93.3 · trained on races, tested on qualifying 78.7 / 86.3 · + pace 87.6 / 93.7 · lap time corrected 53.8.</div>
+<div class="g"><div><div class="say">"Each row removes one thing the model could be using instead of the driver. Traffic, tyres, pace: nothing moves. Even trained on races and tested on qualifying, 86%."</div>
+<div class="lab">New since the mid-eval</div><ul><li>Same tyres: only laps where the teammate ran the same compound within 3 laps of tyre age in the same race (E35).</li><li>+ pace, lap time corrected (T03b).</li></ul></div>
+<div class="qa"><p><b>Gears and RPM alone get 92%: isn't that the car?</b> Next slide: teammates share the car and its gear ratios, so a difference in gear choice is the driver's.</p><p><b>Clean air?</b> Laps with no car close ahead, so no slipstream or dirty air.</p></div></div></div>
+
+<div class="sl"><h4><span class="no">10</span>Gear choice carries much of it; the car's sensor quirks alone get only 60.1%<span class="who N">Neel</span><span class="who new">new</span></h4>
+<div class="tt">45 s. CNN by channel: speed 70.9 · gear 82.2 · speed + throttle + brake 85.1 · speed + gear 88.8 · gear + RPM 92.3 · everything 93.0 · throttle clipped at 100: 93.5. Grey: sensor quirks only, 60.1%.</div>
+<div class="g"><div><div class="say">"Speed alone is weak; gear alone already gets 82%. When and into which gear a driver shifts is a big part of the fingerprint. And a model on the car's sensor quirks alone only gets 60%."</div></div>
+<div class="qa"><p><b>Isn't RPM just speed in a known gear?</b> Only partly: gear + RPM (92.3) beats speed + gear (88.8), so where in the rev range a driver shifts adds something.</p><p><b>Sensor quirks?</b> Five features describing only how a car's sensors read (e.g. full throttle logged as 99). Clipping throttle at 100 changes nothing for the CNN.</p></div></div></div>
+
+<div class="sl"><h4><span class="no">11</span>A new driver in the same seat is spotted; the same driver across the two periods mostly isn't<span class="who N">Neel</span><span class="who T">both</span><span class="who new">new</span></h4>
+<div class="tt">45 s. Mid-season driver swaps (ALB → GAS 2019, DEV → LAW, COL → SAR, …). Real: driver 1 vs driver 2 in the same seat, 82.5%. Placebo: the teammate who stayed, before against after, 58.5%.</div>
+<div class="g"><div><div class="say">"When a driver is replaced, the car, the calendar and the weather change too. The placebo measures exactly that change, on the teammate who stayed. Real 82.5%, placebo 58.5%: the model spots the new person, not the new conditions."</div></div>
+<div class="qa"><p><b>Significant?</b> Real beats placebo in 6 of 6 team-years; sign test p = 0.031, the smallest possible with six.</p><p><b>Why is the placebo above 50%?</b> The car does develop over a season, so a little is detectable. That's the point of measuring it.</p></div></div></div>
+
+<div class="sl"><h4><span class="no">12</span>The CNN looks where the drivers brake<span class="who N">Neel</span><span class="who T">both</span><span class="who new">new</span></h4>
+<div class="tt">50 s. Integrated gradients for LEC vs SAI at Montréal 2023: the share of attribution per braking zone. Box: "T10: LEC starts braking 15.2 ± 4.3 m later than SAI".</div>
+<div class="g"><div><div class="say">"Across all pairs, the braking-zone windows are 64.8% of the lap and hold 79.0% of how laps differ from the session's average, but 94.4% of the CNN's attribution. And it reads as a sentence: Leclerc brakes 15 metres later into turn 10."</div>
+<div class="lab">Know</div><ul><li><b>Integrated gradients:</b> walk from a baseline lap to the real lap and add up the gradients; each point's share sums to the score difference. Baseline: the session's average lap (zero speed isn't a meaningful lap). Completeness checked: 20 of 20 within 5%.</li><li>The fair comparison is 79.0% (where laps actually differ), not 64.8%. Hence +15.4 points.</li><li><b>The box</b> ("a difference you can read straight off the braking-zone features"): experiment E21 turns the per-corner features into statements in metres. At turn 10 Leclerc starts braking 15.2 ± 4.3 m later than Sainz, which agrees with where the CNN looks.</li></ul></div>
+<div class="qa"><p><b>One corner on its own?</b> Median 71.6% over 11,518 zones.</p><p><b>Do the CNN and a per-corner classifier agree on which corners matter?</b> Weakly: Spearman ρ = +0.18, positive in 64% of cells. We say so.</p><p><b>Is the sentence significant?</b> |t| = 3.5 over the race's laps.</p></div></div></div>
+
+<div class="sl"><h4><span class="no">13</span>Most of the fingerprint survives a new season; about 62% survives a new teammate<span class="who N">Neel</span><span class="who new">new</span></h4>
+<div class="tt">45 s. Share kept = (accuracy − 0.5) / (same-pair, same-season accuracy − 0.5). Next season, same pair 87% · later seasons 82% · first-time pairing 62% · 2026 cars 58%.</div>
+<div class="qa"><p><b>Each rung is a separate test:</b> E19 (a pair's classifier next season, 36 pairs), E16 (train 2018–23, test 2024–25 at unseen circuits: 87.2 of 95.3), E17 (pairings never seen together: 78.4 of 95.7, 10 pairs), E25 (2018–25 model on the 2026 cars: 77.6 of 97.4, 8 pairs).</p><p><b>Why 75.0% on slide 8 but 78.4% here?</b> Slide 8 averages all 11 new pairings; here 10, because LAW–VER 2025 has too few laps for its upper bound.</p></div></div>
+
+<div class="sl"><h4><span class="no">14</span>A new teammate hurts more than a new team<span class="who N">Neel</span><span class="who new">new</span></h4>
+<div class="tt">40 s. A classifier for driver d against one teammate, reused next season: same teammate 88.4% · driver moved team 73.9% · new teammate, same team 60.5%.</div>
+<div class="qa"><p><b>Meaning:</b> if the signal were the car, moving team would hurt most. A new person in the other seat hurts most, so the fingerprint is a difference between two people.</p><p><b>Confounded?</b> Yes, by who the new teammate is (moved − new teammate +0.134 [+0.002, +0.276]: only just). That's why the main test predicts through the teammate graph instead. Cuttable.</p></div></div>
+
+<div class="sl"><h4><span class="no">15</span>On teammates it has never seen together, the model is still mostly right<span class="who N">Neel</span><span class="who new">new</span></h4>
+<div class="tt">40 s. Left: each first-time pairing, ordered by distance in the teammate graph; white tick = what a model trained on that pair gets. Right: the continuing 2026 pairs, 2025 accuracy → 2026.</div>
+<div class="qa"><p><b>How can it score a pair it never saw?</b> Each driver has his own weight row, learned against his past teammates. For a new pair, use the two rows (the teammate graph links them).</p><p>New pairings: 75.0% on 11, sign-flip p = 0.005; speed and pedals only 65.8%. Cuttable.</p></div></div>
+
+<div class="sl"><h4><span class="no">16</span>Every deep model beats every classical one; two share the top tier<span class="who N">Neel</span><span class="who T">both</span><span class="who new">partly new</span></h4>
+<div class="tt">45 s. The timing tower. Triplet embedding 94.7 (1 seed) · GRU 94.0 (3) · LSTM 93.9 · CNN 93.2 (3) · pretrained CNN 91.5 · Transformer 91.2 · LR + corners 88.4 · LDA 87.4 · LR 87.2 · SVM 86.2 · random forest 85.5 · global LR 83.6 · eigen-zones 66.3 · lap time 52.0.</div>
+<div class="g"><div><div class="say">"Every deep model beats every classical one: the jump is from 12 numbers to the full traces. At the top, differences are inside the noise, so we group models into tiers by paired differences instead of ranking by the third decimal."</div></div>
+<div class="qa"><p><b>Tiers?</b> Paired bootstrap over circuits: if the difference's interval includes 0, same tier.</p><p><b>Triplet embedding?</b> A CNN trained so laps of the same driver sit close; decide by the nearer driver prototype. Best number, one seed.</p><p><b>New since the mid-eval:</b> GRU, LSTM, triplet, pretrained, uncapped Transformer, tiers.</p></div></div></div>
+
+<div class="sl"><h4><span class="no">17</span>A small 1D CNN suits this problem, because driving style is local and repeats at every corner<span class="who N">Neel</span><span class="who T">both</span><span class="who new">partly new</span></h4>
+<div class="tt">55 s. A red window slides along LEC's speed trace: 69 of 1024 points, about 290 m. Left: what it is and its numbers. Right: why it fits.</div>
+<div class="g"><div><div class="lab">Say</div><div class="say">"The professor was surprised to see a CNN here. A lap on the distance grid is a 1D signal; a 1D CNN slides small filters along it. One output sees about 290 m, one corner. 93.2% with 140 thousand weights and 48 minutes of training for all five folds."</div>
+<div class="lab">Know</div><ul><li>5 blocks: kernels 9, 7, 5, 5, 3; strides 2, 2, 1, 2, 1; widths 32 → 128; BatchNorm + ReLU; global average pool → 64 → teammate head.</li><li>Receptive field 69 points: 1 + 8·1 + 6·2 + 4·4 + 4·4 + 2·8.</li><li>AdamW, lr 0.002, weight decay 0.01, batch 256, ≤ 15 epochs, early stop (patience 2). Width 64 was a little better on validation but much slower, inside the noise.</li></ul></div>
+<div class="qa"><div class="lab">Questions</div><p><b>Why does it beat bigger models?</b> Style is local and repeats; weight sharing reads every corner with the same filter, which also transfers to unseen circuits; averaging means corners needn't line up; small enough to train well on our data.</p><p><b>Its weakness?</b> It never sees the whole lap at once. The RNNs and Transformer do, and none did clearly better, which says style here is mostly local.</p><p><b>Was it a suitable choice?</b> Yes: it's the standard first model for 1D signals (audio, ECG), and on a CPU it let us run 3 seeds and every control.</p></div></div></div>
+
+<div class="sl"><h4><span class="no">18</span>Pool three laps from one race and the best model goes from 94.3% to 96.1%<span class="who N">Neel</span><span class="who new">new</span></h4>
+<div class="tt">30 s. n consecutive laps of one driver averaged into one decision. GRU 94.3 → 96.1 (3 laps) → 97.1 (20). CNN 93.0 → 94.6 (3). LR 87.2 → 90.1 (3). Lap time stays at 52%.</div>
+<div class="qa"><p><b>Why consecutive?</b> They share fuel, tyres and traffic, the honest case; shuffled laps would look better and we don't quote them.</p><p><b>Why does it level off?</b> Laps in a row are correlated. Cuttable.</p></div></div>
+
+<div class="sl"><h4><span class="no">19</span>The CNN wins at every training size, even with 10 laps per driver; pretraining didn't help<span class="who N">Neel</span><span class="who new">new</span></h4>
+<div class="tt">35 s. Learning curves (laps per driver and pair-season: 10 → all). CNN 84.4 at 10 laps, 92.0 at 50, 93.0 at all; C2 78.1 → 83.6; pretrained + fine-tuned 77.6 → 91.5; frozen pretrained 59.8 → 69.0.</div>
+<div class="qa"><p><b>Your prediction?</b> We expected hand-built features to win with little data (H5). They never do: not met, reported.</p><p><b>Pretraining?</b> Self-supervised: hide parts of the lap, train to reconstruct them, then fine-tune. Stays below training from scratch. Cuttable.</p></div></div>
+
+<div class="sl"><h4><span class="no">20</span>Nothing we timed is clearly more accurate than the 1D CNN, and it trains fastest of the models it ties with<span class="who N">Neel</span><span class="who T">both</span><span class="who new">new</span></h4>
+<div class="tt">45 s. Left: accuracy against training time for all 5 folds (log scale), dots numbered by rank. Right: the ranked table.</div>
+<table><tr><th>#</th><th>Model</th><th class="r">Acc.</th><th class="r">Train</th><th class="r">ms/lap</th><th>Weights</th></tr>
+<tr><td>1</td><td><b>1D CNN</b></td><td class="r">93.2</td><td class="r">48 min</td><td class="r">0.19</td><td>140,064</td></tr>
+<tr><td>2</td><td>LSTM with the stem</td><td class="r">93.5</td><td class="r">66 min</td><td class="r">0.27</td><td>72,352</td></tr>
+<tr><td>3</td><td>GRU</td><td class="r">94.0</td><td class="r">87 min</td><td class="r">0.38</td><td>59,808</td></tr>
+<tr><td>4</td><td>LSTM, all 1024 points</td><td class="r">93.9</td><td class="r">4.9 h</td><td class="r">1.17</td><td>58,112</td></tr>
+<tr><td>5</td><td>Pretrained CNN (incl. pretraining)</td><td class="r">91.5</td><td class="r">6.9 h</td><td class="r">–</td><td>140,064</td></tr>
+<tr><td>6</td><td>Transformer</td><td class="r">91.2</td><td class="r">3.8 h</td><td class="r">0.31</td><td>634,624</td></tr>
+<tr><td>7</td><td>Transformer, capped</td><td class="r">89.9</td><td class="r">2.1 h</td><td class="r">0.35</td><td>634,624</td></tr>
+<tr><td>8</td><td>Global logistic regression</td><td class="r">83.6</td><td class="r">12 s</td><td class="r">–</td><td>12 per driver</td></tr></table>
+<div class="qa"><p><b>The rule:</b> 1–4 are level with the CNN (paired difference includes 0); among level models the cheapest wins; the rest by accuracy. Weights ≠ training time: the RNNs have fewer weights but run step by step, which is slow on a CPU.</p><p><b>Why not the GRU?</b> Level within noise, about twice the training and inference time. If one point mattered and compute didn't: the GRU.</p><p><b>The triplet embedding?</b> 94.7%, the one model clearly above the CNN, but we didn't time it.</p></div></div>
+
+<div class="sl"><h4><span class="no">21</span>Seven of our choices went against the usual recipe, and here is what each bought us<span class="who N">Neel</span><span class="who T">both</span><span class="who new">partly new</span></h4>
+<div class="tt">55 s. Table: what we did · the usual way · why we didn't · the evidence. Footer: the training recipe.</div>
+<ul><li><b>Teammates only</b> (not all 20 drivers): a CNN names the team from one lap 94.6% of the time (chance 10%).</li>
+<li><b>Distance, 1024 points</b> (not time, not the proposal's 200): CNN 86.6% → 93.2%.</li>
+<li><b>Session centring</b> (not raw): CNN 87.9% → 93.2%; logistic regression 81.6% → 87.2%. No labels used, so not leakage.</li>
+<li><b>Whole circuits held out</b> (not a random split): every number is on unseen circuits.</li>
+<li><b>One shared model, a weight row per driver</b> (not a classifier per pair): pools all pairs and can score pairings never seen. A pair classifier with a new teammate: 60.5%; the shared model on new pairings: 75.0% (two different tests).</li>
+<li><b>No DRS</b>: it encodes traffic. <b>No time-warping</b>: 61.2% → 56.1%.</li></ul>
+<div class="qa"><p><b>Which was most unorthodox?</b> Teammates only, and session centring; both were tested, not assumed.</p></div></div>
+
+<div class="sl"><h4><span class="no">22</span>We also ran these, and most of them came back no<span class="who A">Aakarsh</span><span class="who new">new</span></h4>
+<div class="tt">35 s. Eleven smaller results, two columns. Read two or three; the rest are there if asked.</div>
+<ul><li>Drift within a season: a little (−2.6 points; a year on a pair's classifier keeps 92.5%). Long-term teammates converge: no (15 of 23, p = 0.21). Faster teammate steadier: no (45 of 81, p = 0.37).</li>
+<li>Risk index: failed its own check (laps deleted at pace: AUC 0.50; the backup quotes 0.31 for all deleted laps: both ≤ 0.5). On that index the faster driver usually scores higher (lower in only 16 of 91), but since it fails, we claim nothing.</li>
+<li>Pretraining: no help. DTW: 61.2 → 56.1. Triplet: 94.7%. Throttle clipped: 93.5%. 2026 within its season: 88.6%, inside 2018–25's 87.3–97.4%. Eigen-braking-zones (PCA): 66.3%. Turkey 2021: VER beat PER on 67% of wet laps, all his gain in braking zones.</li></ul>
+<div class="cut">Cuttable.</div></div>
+
+<div class="sl"><h4><span class="no">23</span>Two laptop CPUs, a paid data sign-in and few wet races set our limits<span class="who A">Aakarsh</span><span class="who T">both</span><span class="who new">new</span></h4>
+<div class="tt">45 s. Six rows.</div>
+<ul><li><b>Compute:</b> no GPU. About 90 h of laptop CPU: 32 h measured by the mid-eval (Neel 18.5 h training the deep models; Aakarsh 13.5 h, mostly the download) plus about 60 h planned after it (an estimate from our plan, not a log). At most 8 threads, overnight. So most models have one seed, tuning used fold 0 only, two pretraining seeds (~14 h) were cut.</li>
+<li><b>Data:</b> in October 2026 F1 closed its timing feed; FastF1 now needs an F1TV Access account. We paid for a subscription on Aakarsh's account; each sign-in lasts about 4 days. Until then the weather, race-control messages and 2026 sessions were blocked. <b>Know the price you paid.</b></li>
+<li>Few wet races (wet-only model 78.7%). Small samples for Q3 (11 new pairings, 9 continuing 2026 pairs). Telemetry at about 4 Hz, brake only on/off, no steering, no distance to the wall. Driver vs driver's setup can't be separated.</li></ul></div>
+
+<div class="sl"><h4><span class="no">24</span>Next we would recognise drivers the model has never seen, and our results say it can work<span class="who A">Aakarsh</span><span class="who new">new</span></h4>
+<div class="tt">45 s. Four directions, each with our evidence and what it needs; then "worth writing up" and our ask.</div>
+<ul><li>Unseen drivers from one session: the CNN gets 92.0% from 50 laps per driver-season; the triplet embedding already decides by distance to a prototype. Needs GPU time.</li>
+<li>Which habits pay (style → lap time): 94% of attribution in braking zones; Turkey 2021. Needs per-corner time models and an engineer.</li>
+<li>Through a rule change: 2026 keeps 58% of the margin; within 2026 as distinct as before. Needs the paid feed.</li>
+<li>Junior series and sims: speed and pedals alone get 85.1%. Needs F2/F3 or sim data.</li>
+<li><b>Ask:</b> GPU hours for the runs we cut, and an introduction to anyone working on motorsport data.</li></ul></div>
+
+<div class="sl"><h4><span class="no">25</span>Close · One lap tells you<span class="who A">Aakarsh</span></h4>
+<div class="tt">20 s. Three lines: 94.7% of single laps on unseen circuits (lap time 52.0%); it's the driver (controls, seat placebo, braking zones); it travels partly (87% a season later, 62% new teammate, 58% in 2026). "Questions?"</div></div>
+
+<h3>Backups (after the close)</h3>
+<ul><li><b>30, the questions slide (Q from anywhere):</b> every research question with its answer, prediction, chart and links. Use it to answer "what about Q6?".</li>
+<li><b>31, 2026 within each season:</b> 88.6%, inside 2018–25's range; the 2026 cars clip more, but clipping alone separates teammates at 50%: the car clips, not the driver.</li>
+<li><b>32, scorecard:</b> 13 met, 1 partly, 2 not met (both in H5: hand-built features never win with little data; pretraining doesn't narrow the gap), 2 as expected. The old prep guides said "14 met": use the slide's count.</li>
+<li><b>33, metrics:</b> balanced accuracy vs macro-F1 for every model. <b>34, what didn't work:</b> six one-liners.</li></ul>
+
+<!-- ============ QUESTIONS ============ -->
+<h2 class="part"><span class="n">4</span>Questions about the whole project</h2>
+<div class="qa">
+<p><b>Why should I believe it's the driver and not the car?</b> Teammates share the car, team, circuits and weather. Then: sensor quirks alone 60.1%; the seat placebo (82.5% vs 58.5%); a new teammate hurts more than a new team; it looks at the braking zones.</p>
+<p><b>What's the single most surprising result?</b> Pick one: a small CNN beats a Transformer with 4.5× the weights; or a new teammate hurts more than a new team.</p>
+<p><b>What is new compared with what's out there?</b> Honest: we haven't surveyed the literature fully. Driver identification from vehicle signals is studied for road cars; our twist is teammates as the control, plus the placebo and the sensor ceiling.</p>
+<p><b>Is 93% good? What's the ceiling?</b> Same-lap pairs give 98.7%; pooling three laps 96.1%. On a single lap there's lap-to-lap noise no model can remove.</p>
+<p><b>What would you do with more time?</b> Slide 24: unseen drivers; seeds for every model; per-feature importance for the 12 features.</p>
+<p><b>Why were your hypotheses written in advance?</b> So we couldn't move the goalposts. Two were clearly not met and we report them.</p>
+<p><b>How do you know you didn't tune on the test set?</b> Settings chosen on fold 0's validation circuits only; split files frozen on day one; one evaluator scores every model on the same laps.</p>
+<p><b>Who did what?</b> Aakarsh: data pipeline (download, cleaning, features), evaluation, the deck. Neel: deep models, training and tuning. After the mid-eval both laptops ran experiments from one shared to-do list.</p>
+<p><b>Did you use AI tools?</b> Yes, honestly: Claude Code, an AI coding assistant, wrote and ran much of the code under written rules (AGENTS.md). The question, the design, the checks and the interpretation are ours, and we can explain every choice.</p>
+<p><b>Why F1 telemetry at all?</b> The teammate structure gives a natural control: two people, same machine. Few domains have that.</p>
+</div>
+
+<h2><span class="n">5</span>Numbers to know</h2>
+<div class="mem">
+<div><b>93.2%</b><span>1D CNN, single lap, unseen circuits, 3 seeds</span></div>
+<div><b>52.0%</b><span>lap time only (macro-F1 50.1%)</span></div>
+<div><b>94.0%</b><span>GRU, 3 seeds; +0.8 [−0.3, +1.9] vs CNN: level</span></div>
+<div><b>91.2%</b><span>patch Transformer, every lap (capped 89.9%)</span></div>
+<div><b>48 min</b><span>CNN, all 5 folds; 140,064 weights; 0.19 ms/lap</span></div>
+<div><b>98.7%</b><span>CNN on same-lap pairs</span></div>
+<div><b>94.4%</b><span>of attribution in braking zones (64.8% of lap, 79.0% of deviation)</span></div>
+<div><b>82.5 / 58.5</b><span>seat: real vs placebo, 6 of 6, p = 0.031</span></div>
+<div><b>60.1%</b><span>sensor quirks only</span></div>
+<div><b>+0.5</b><span>points from routing wet laps [−0.4, +1.3]</span></div>
+<div><b>87 / 82 / 62 / 58%</b><span>share kept: next season, later seasons, new teammate, 2026</span></div>
+<div><b>~90 h</b><span>laptop CPU, no GPU; F1TV Access paid</span></div>
+<div><b>151,100</b><span>clean laps; 367 sessions; 2018–2025</span></div>
+<div><b>86</b><span>scored pair-seasons; 126,343 scored race laps</span></div>
+<div><b>94.6%</b><span>team-ID CNN (chance 10%)</span></div>
+<div><b>46.4%</b><span>N-way errors to the teammate (chance 4.85%)</span></div>
+</div>
+<p class="small">Built 1 Dec 2026 from <span class="m">report/slides/data.js</span>. If a slide and this guide ever disagree, the slide is right (it reads the results directly); tell the other person.</p>
+</body>
+</html>
