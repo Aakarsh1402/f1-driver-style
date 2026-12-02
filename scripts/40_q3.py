@@ -140,7 +140,7 @@ def write(name, lines):
 
 def q3_list():
     """T3's pairings, with lineage, movers and graph distance from lineups.q3_pairings. On the full data they must
-    match the frozen splits/t3.json (AGENTS rule 1); the pilot has no earlier seasons, so it has none (G4)."""
+    match the frozen splits/t3.json; the pilot has no earlier seasons, so it has none (G4)."""
     q = lineups.q3_pairings(laps)
     q = q[q.predictable].reset_index(drop=True) if len(q) else q
     if not args.subset:

@@ -7,3 +7,14 @@ __pycache__/
 .ipynb_checkpoints/
 ff1_cache*/
 results/pilot/preds/
+results/pilot/figures/
+
+# Private working notes, plans and prep material (kept locally, not published)
+AGENTS.md
+CLAUDE.md
+docs/
+report/midterm/
+.claude/
+.env
+.env.*
+*.token

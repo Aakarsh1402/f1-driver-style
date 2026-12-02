@@ -1,7 +1,7 @@
 """T28: every number and shape the HTML deck draws, written to report/slides/data.js (window.DECK = {...}).
 
 The deck (report/slides/deck.html) only draws. Accuracies come from summary.csv through evaluate.report_row, or
-from the result tables the report also quotes, so a slide and the report can't disagree (AGENTS rule 11).
+from the result tables the report also quotes, so a slide and the report can't disagree.
 Traces and track shapes come from the lap table and the raw position feed, downsampled for the browser.
 
     python scripts/83_deck_data.py            -> report/slides/data.js

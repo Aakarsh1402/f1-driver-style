@@ -30,7 +30,4 @@ for sub in ["results", "results/pilot"]:
     if j.exists():
         json.loads(j.read_text(), object_pairs_hook=no_dup_pairs)
         print(f"ok {sub}/summary_inputs.json: valid, no duplicate keys")
-for line in (ROOT / "docs/decisions.md").read_text().splitlines():
-    assert not line.startswith(("<<<<<<< ", ">>>>>>> ")), "conflict markers in docs/decisions.md"
-print("ok docs/decisions.md: no conflict markers")
 sys.exit(0)

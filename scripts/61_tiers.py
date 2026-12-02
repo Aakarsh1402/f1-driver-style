@@ -113,7 +113,7 @@ def note(kind, a, b):
     detail.append(T.assign(kind=kind, a=a, b=b)); return c
 
 
-for name, g in P.items():                              # a model's value, checked against summary.csv (AGENTS rule 11)
+for name, g in P.items():                              # a model's value, checked against summary.csv
     exp, model, variant = key[name]; v = []
     for seed, e in g.items():
         d = ev.paired_diff(e, e, n_boot=2, seed=0)

@@ -1,6 +1,6 @@
 """T21 steps 1-3 (PLAN P5.9): the cost table (E24), the five-axis "classical or modern?" table and the hypothesis
 scorecard. No training and no scoring: every number is read from summary.csv (evaluate.report_row), from a
-*_folds.csv cost file, or from a results table that a pipeline script wrote (AGENTS rule 11). A number that can't be
+*_folds.csv cost file, or from a results table that a pipeline script wrote. A number that can't be
 found stops the script, so a table that changes its layout can't leave a stale or empty cell behind. A verdict that
 depends on a threshold is computed from the number, not typed.
 
