@@ -46,7 +46,7 @@ to show an effect.
 | `scripts/` | Numbered pipeline scripts, one per stage or experiment |
 | `splits/` | The frozen circuit folds and transfer splits |
 | `results/` | `summary.csv` (every reported number), result tables, figures and per-lap predictions |
-| `report/slides/` | The final presentation: open `deck.html` in a browser, or see `final.pdf` |
+| `report/slides/` | The final presentation (open `deck.html` in a browser, or see `final.pdf`) and the mid-evaluation slides (`mideval.pdf`) |
 | `notebooks/` | Data-quality checks and the final figures |
 | `tests/` | Checks run before every push |
 
