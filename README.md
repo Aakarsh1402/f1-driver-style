@@ -73,10 +73,3 @@ laptop CPUs.
 **Data access:** since October 2026 FastF1 (3.9+) needs an F1TV Access account to download timing data.
 Run `python -m fastf1 auth f1tv --authenticate` once before downloading. No data, credentials or model
 checkpoints are stored in this repository.
-
-## AI tool usage
-
-We used Claude Code (an AI coding assistant) for implementation support, under fixed rules: frozen
-splits and metrics, every number from one evaluator, pilot runs before full runs, no tuning on test
-circuits, and faithful reporting of negative results. The research questions, design decisions and
-interpretation are ours, and we can explain every part of the code.
